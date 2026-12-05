@@ -32,10 +32,11 @@ more configuration options.
 
 **Go 1.26.5 is required**
 
+templ and sqlc are pinned as Go tools in `go.mod`, so `go tool templ` and `go tool sqlc` always use the versions the
+code expects. Nothing to install for them. The `migrate/*` targets need the goose CLI:
+
 ```sh
 go install github.com/pressly/goose/v3/cmd/goose@latest
-go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
-go install github.com/a-h/templ/cmd/templ@latest
 ```
 
 ### Commands
@@ -47,8 +48,7 @@ All commands have shortcuts in `Makefile`. Here are some common ones:
 - `make migrate/create my_migration`, create a new migration
 
 > [!IMPORTANT]
-> `templ generate` and `sqlc generate` must run before `go build`. `make generate` will run both `templ generate` and
-`sqlc generate`.
+> `go tool templ generate` and `go tool sqlc generate` must run before `go build`. `make generate` runs both.
 
 ### Running
 

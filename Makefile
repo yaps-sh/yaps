@@ -4,8 +4,8 @@ GOOSE_ENV := GOOSE_DRIVER=sqlite3 GOOSE_DBSTRING=./data/yaps.db
 
 .PHONY: generate
 generate:
-	sqlc generate
-	templ generate
+	go tool sqlc generate
+	go tool templ generate
 
 .PHONY: migrate/up
 migrate/up:
