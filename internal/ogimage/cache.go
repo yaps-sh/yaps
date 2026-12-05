@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -33,15 +34,41 @@ type Cache struct {
 	ids      map[string]*entryState
 }
 
+// designVersion is part of every cached file name. Bump it whenever Generate's
+// output changes, so images rendered by an older design are regenerated
+// instead of being served until their paste expires.
+const designVersion = "v2"
+
 func NewCache(dir, siteName string) (*Cache, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, fmt.Errorf("ogimage: create cache dir: %w", err)
 	}
+	removeStale(dir)
 	return &Cache{dir: dir, siteName: siteName, ids: make(map[string]*entryState)}, nil
 }
 
+// removeStale deletes cached images from older designs.
+func removeStale(dir string) {
+	files, err := filepath.Glob(filepath.Join(dir, "*.png"))
+	if err != nil {
+		return
+	}
+	removed := 0
+	for _, f := range files {
+		if strings.HasSuffix(f, "."+designVersion+".png") {
+			continue
+		}
+		if err := os.Remove(f); err == nil {
+			removed++
+		}
+	}
+	if removed > 0 {
+		slog.Info("ogimage: removed images from an older design", "count", removed)
+	}
+}
+
 func (c *Cache) path(id string) string {
-	return filepath.Join(c.dir, id+".png")
+	return filepath.Join(c.dir, id+"."+designVersion+".png")
 }
 
 func (c *Cache) acquire(id string) *entryState {
