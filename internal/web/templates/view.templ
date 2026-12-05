@@ -1,6 +1,8 @@
 package templates
 
 import (
+	"time"
+
 	"github.com/dustin/go-humanize"
 	"github.com/yaps-sh/yaps/internal/paste"
 )
@@ -143,6 +145,7 @@ templ view(entry *paste.Entry, hightlighted string) {
 			} else {
 				<span class="view-tag">{ entry.ViewCount } views</span>
 			}
+			<span class="view-tag" id="expiryTag" data-expires-at={ entry.ExpiresAt.UTC().Format(time.RFC3339) } title={ "Expires " + entry.ExpiresAt.UTC().Format("Jan 2, 2006 15:04 MST") }>{ expiresIn(entry.ExpiresAt, time.Now()) }</span>
 		</div>
 		<div class="bottom-bar-right">
 			<button type="button" class="action-link copy-link" onclick="copyPasteContent(this)">Copy</button>
@@ -173,6 +176,14 @@ templ view(entry *paste.Entry, hightlighted string) {
             btn.setAttribute('aria-pressed', String(wrapped));
             try { localStorage.setItem('yaps.wrap', wrapped ? '1' : '0'); } catch (_) {}
         }
+
+        (function localizeExpiry() {
+            const tag = document.getElementById('expiryTag');
+            if (!tag) return;
+            const at = new Date(tag.dataset.expiresAt);
+            if (isNaN(at)) return;
+            tag.title = 'Expires ' + at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+        })();
 
         (function initWrap() {
             const chroma = document.querySelector('.chroma');

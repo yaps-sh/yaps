@@ -2,6 +2,7 @@ package templates
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/yaps-sh/yaps/internal/build"
 	"github.com/yaps-sh/yaps/internal/paste"
@@ -12,9 +13,9 @@ const (
 	aboutDescription = "About yaps.sh - a small, self-hostable pasting service."
 )
 
-templ Index(baseURL string) {
+templ Index(baseURL string, maxExpiry time.Duration) {
 	@layout("yaps.sh", indexHead(baseURL)) {
-		@index(PrimaryLanguages, AllLanguages())
+		@index(PrimaryLanguages, AllLanguages(), ExpiryOptions(maxExpiry))
 	}
 }
 
