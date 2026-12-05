@@ -32,6 +32,7 @@ const (
 	accentH        = 2
 	maxLines       = 16
 	codeAreaPx     = imgWidth - 2*codePadX
+	siteNameGap    = 24
 )
 
 var (
@@ -82,8 +83,6 @@ func Generate(entry *paste.Entry, siteName string) ([]byte, error) {
 		image.NewUniform(colAccent), image.Point{}, draw.Src,
 	)
 
-	drawString(face, img, siteName, codePadX, 36, colFg)
-
 	lang := entry.DetectedLanguage
 	if lang == "" {
 		lang = "plaintext"
@@ -93,6 +92,10 @@ func Generate(entry *paste.Entry, siteName string) ([]byte, error) {
 	badgeRect := image.Rect(badgeX-12, 18, imgWidth-codePadX, 44)
 	draw.Draw(img, badgeRect, image.NewUniform(colBg), image.Point{}, draw.Src)
 	drawString(face, img, lang, badgeX, 36, colFgMuted)
+
+	// Keep a long site name clear of the language badge.
+	nameMaxW := badgeRect.Min.X - codePadX - siteNameGap
+	drawString(face, img, truncateToWidth(face, siteName, nameMaxW), codePadX, 36, colFg)
 
 	lines := splitLines(entry.Content)
 	bottom := imgHeight - 30
@@ -149,20 +152,24 @@ func splitLines(content string) []string {
 }
 
 func truncateLine(face font.Face, ln string) string {
-	if measureString(face, ln) <= codeAreaPx {
-		return ln
+	return truncateToWidth(face, ln, codeAreaPx)
+}
+
+// truncateToWidth shortens s with a trailing ellipsis so it fits in maxW pixels.
+func truncateToWidth(face font.Face, s string, maxW int) string {
+	if measureString(face, s) <= maxW {
+		return s
 	}
 	ellipsisW := measureString(face, "…")
-	if ellipsisW >= codeAreaPx {
-		// Edge: code area narrower than the ellipsis itself.
+	if ellipsisW >= maxW {
 		return "…"
 	}
-	maxW := codeAreaPx - ellipsisW
-	r := []rune(ln)
+	fitW := maxW - ellipsisW
+	r := []rune(s)
 	lo, hi := 0, len(r)
 	for lo < hi {
 		mid := (lo + hi + 1) / 2
-		if measureString(face, string(r[:mid])) <= maxW {
+		if measureString(face, string(r[:mid])) <= fitW {
 			lo = mid
 		} else {
 			hi = mid - 1

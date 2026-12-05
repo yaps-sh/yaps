@@ -85,7 +85,7 @@ func (c *Config) Validate() error {
 	if c.HTTP.BaseURL == "" {
 		return fmt.Errorf("http.base_url must not be empty")
 	}
-	if u, err := url.Parse(c.HTTP.BaseURL); err != nil || u.Host == "" {
+	if u, err := url.Parse(c.HTTP.BaseURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
 		return fmt.Errorf("http.base_url must be an absolute URL like https://paste.example.com, got %q", c.HTTP.BaseURL)
 	}
 	if c.Paste.IDLength <= 0 {

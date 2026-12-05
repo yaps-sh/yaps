@@ -21,10 +21,19 @@ func TestSiteName(t *testing.T) {
 	}
 }
 
-func TestValidateRejectsRelativeBaseURL(t *testing.T) {
-	c := defaults()
-	c.HTTP.BaseURL = "yaps.sh"
-	if err := c.Validate(); err == nil {
-		t.Fatal("expected an error for a base_url without a scheme")
+func TestValidateBaseURL(t *testing.T) {
+	for _, bad := range []string{"yaps.sh", "//yaps.sh", "ftp://yaps.sh", "https://", "https://:3000", "localhost:3000"} {
+		c := defaults()
+		c.HTTP.BaseURL = bad
+		if err := c.Validate(); err == nil {
+			t.Errorf("base_url %q should be rejected", bad)
+		}
+	}
+	for _, good := range []string{"https://yaps.sh", "http://localhost:3000", "https://paste.example.com/"} {
+		c := defaults()
+		c.HTTP.BaseURL = good
+		if err := c.Validate(); err != nil {
+			t.Errorf("base_url %q should be accepted: %v", good, err)
+		}
 	}
 }
