@@ -20,3 +20,7 @@ DELETE
 FROM paste
 WHERE expires_at < @timestamp
 RETURNING id;
+-- name: AddViewCount :exec
+UPDATE paste
+SET view_count = view_count + @count
+WHERE id = @id;

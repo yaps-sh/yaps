@@ -26,6 +26,7 @@ const (
 type Paste struct {
 	db       *database.Database
 	onDelete func(id string)
+	views    *viewCounter
 }
 
 type Entry struct {
@@ -51,7 +52,8 @@ type CreateParams struct {
 
 func New(db *database.Database) *Paste {
 	return &Paste{
-		db: db,
+		db:    db,
+		views: newViewCounter(),
 	}
 }
 
@@ -132,7 +134,34 @@ func (p *Paste) Create(ctx context.Context, params CreateParams) (*Entry, error)
 	}, nil
 }
 
+// Get returns a paste for display. Ordinary pastes are read from the read pool
+// and never touch the writer; only burn-after-read pastes need a write
+// transaction, because reading them changes their state.
 func (p *Paste) Get(ctx context.Context, id string) (*Entry, error) {
+	row, err := p.db.ReadQueries.GetPaste(
+		ctx, sqlc.GetPasteParams{
+			ID:  id,
+			Now: time.Now().UTC().Format(time.RFC3339),
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	if row.BurnAfterRead != 0 {
+		return p.getBurn(ctx, id)
+	}
+
+	e, err := fromRow(row)
+	if err != nil {
+		return nil, fmt.Errorf("failed to convert row to entry: %w", err)
+	}
+	e.ViewCount += p.views.get(id)
+
+	return e, nil
+}
+
+func (p *Paste) getBurn(ctx context.Context, id string) (*Entry, error) {
 	tx, err := p.db.Writer().BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to begin tx: %w", err)
@@ -147,6 +176,8 @@ func (p *Paste) Get(ctx context.Context, id string) (*Entry, error) {
 
 	q := p.db.WriteQueries.WithTx(tx)
 
+	// Re-read inside the transaction so two concurrent readers can't both see
+	// the pre-burn state.
 	row, err := q.GetPaste(
 		ctx, sqlc.GetPasteParams{
 			ID:  id,
@@ -157,15 +188,13 @@ func (p *Paste) Get(ctx context.Context, id string) (*Entry, error) {
 		return nil, err
 	}
 
-	if row.BurnAfterRead != 0 {
-		if row.ViewCount >= 1 {
-			if err := q.DeletePasteByID(ctx, row.ID); err != nil {
-				return nil, fmt.Errorf("failed to delete burn paste: %w", err)
-			}
-		} else {
-			if err := q.IncrementViewCount(ctx, row.ID); err != nil {
-				return nil, fmt.Errorf("failed to increment view count: %w", err)
-			}
+	if row.ViewCount >= 1 {
+		if err := q.DeletePasteByID(ctx, row.ID); err != nil {
+			return nil, fmt.Errorf("failed to delete burn paste: %w", err)
+		}
+	} else {
+		if err := q.IncrementViewCount(ctx, row.ID); err != nil {
+			return nil, fmt.Errorf("failed to increment view count: %w", err)
 		}
 	}
 
@@ -180,17 +209,6 @@ func (p *Paste) Get(ctx context.Context, id string) (*Entry, error) {
 	}
 
 	return e, nil
-}
-
-func (p *Paste) IncrementViewCount(id string) {
-	go func() {
-		incCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-
-		if err := p.db.WriteQueries.IncrementViewCount(incCtx, id); err != nil {
-			slog.WarnContext(incCtx, "failed to increment view count", "id", id, "err", err)
-		}
-	}()
 }
 
 func (p *Paste) StartReaper(ctx context.Context, interval time.Duration) {
