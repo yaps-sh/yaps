@@ -34,6 +34,19 @@ func TestExpiryOptionsCappedByConfig(t *testing.T) {
 	}
 }
 
+func TestExpiryOptionsMaxNotWholeDays(t *testing.T) {
+	got := ExpiryOptions(36 * time.Hour)
+	want := []string{"1 hour", "1 day", "36 hours"}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for i, w := range want {
+		if got[i].Label != w {
+			t.Errorf("option %d: got %q, want %q", i, got[i].Label, w)
+		}
+	}
+}
+
 func TestExpiresIn(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	cases := map[time.Duration]string{
