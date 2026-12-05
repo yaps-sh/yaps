@@ -121,6 +121,21 @@ func run() error {
 		}
 	})
 	go pasteSvc.StartReaper(ctx, 0)
+
+	// Buffered view counts must be flushed after the HTTP server has drained (so
+	// views recorded by in-flight requests aren't lost) and before the database
+	// closes. The flusher gets its own context, cancelled by this defer, which
+	// runs after srv.Shutdown has returned and before the database defer.
+	flushCtx, stopFlusher := context.WithCancel(context.Background())
+	viewsFlushed := make(chan struct{})
+	go func() {
+		defer close(viewsFlushed)
+		pasteSvc.RunViewFlusher(flushCtx, 0)
+	}()
+	defer func() {
+		stopFlusher()
+		<-viewsFlushed
+	}()
 	webHandler := web.NewHandler(pasteSvc, cfg, bld, latestVersion, ogCache)
 
 	r := chi.NewRouter()
