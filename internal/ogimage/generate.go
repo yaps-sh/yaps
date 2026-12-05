@@ -64,7 +64,7 @@ func newFace() (font.Face, error) {
 	)
 }
 
-func Generate(entry *paste.Entry) ([]byte, error) {
+func Generate(entry *paste.Entry, siteName string) ([]byte, error) {
 	face, err := newFace()
 	if err != nil {
 		return nil, fmt.Errorf("ogimage: new face: %w", err)
@@ -82,7 +82,7 @@ func Generate(entry *paste.Entry) ([]byte, error) {
 		image.NewUniform(colAccent), image.Point{}, draw.Src,
 	)
 
-	drawString(face, img, "yaps.sh", codePadX, 36, colFg)
+	drawString(face, img, siteName, codePadX, 36, colFg)
 
 	lang := entry.DetectedLanguage
 	if lang == "" {
