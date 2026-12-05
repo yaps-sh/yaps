@@ -31,7 +31,18 @@ func highlightCSSETag(css string) string {
 	return fmt.Sprintf("\"%x\"", sum)
 }
 
+// renamedLexers maps lexer names that older chroma versions stored for pastes
+// to the name chroma uses now, so those pastes keep their highlighting.
+var renamedLexers = map[string]string{
+	// chroma v3.0.0 folded "Go Text Template" into "Go Template".
+	"Go Text Template": "Go Template",
+}
+
 func resolveLexer(lang, ext string) chroma.Lexer {
+	if renamed, ok := renamedLexers[lang]; ok {
+		lang = renamed
+	}
+
 	if ext != "" {
 		slog.Debug("resolving lexer for extension", "ext", ext)
 		if lexer := lexers.Get(ext); lexer != nil {
@@ -50,8 +61,20 @@ func resolveLexer(lang, ext string) chroma.Lexer {
 }
 
 func highlight(lang, ext, content string) (string, error) {
-	lexer := chroma.Coalesce(resolveLexer(lang, ext))
-	iterator, err := lexer.Tokenise(nil, content)
+	lexer := resolveLexer(lang, ext)
+	out, err := format(lexer, content)
+	if err != nil && lexer != lexers.Fallback {
+		// Chroma reports a lexer failure, such as a regex match timeout on
+		// pathological input, as a formatting error. Show the paste as plain
+		// text rather than failing the whole page.
+		slog.Warn("highlighting failed, falling back to plain text", "lexer", lexer.Config().Name, "err", err)
+		return format(lexers.Fallback, content)
+	}
+	return out, err
+}
+
+func format(lexer chroma.Lexer, content string) (string, error) {
+	iterator, err := chroma.Coalesce(lexer).Tokenise(content)
 	if err != nil {
 		return "", err
 	}
