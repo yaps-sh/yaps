@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.7.0](https://github.com/yaps-sh/yaps/compare/v0.6.0...v0.7.0) (2026-12-05)
+
+
+### Features
+
+* redesign the OG image as a window card ([#32](https://github.com/yaps-sh/yaps/issues/32)) ([6ea09f1](https://github.com/yaps-sh/yaps/commit/6ea09f1b77420ace6368e79862657eef732acd62))
+* self-host fonts and make the site name configurable ([#30](https://github.com/yaps-sh/yaps/issues/30)) ([8401cd4](https://github.com/yaps-sh/yaps/commit/8401cd411cb1f5a0bc6fda99a8b8eaf9f3401980))
+* show paste expiry and let users pick it ([#24](https://github.com/yaps-sh/yaps/issues/24)) ([4dcc8ff](https://github.com/yaps-sh/yaps/commit/4dcc8ff4baa8fd1582afd63b7f24cad1d7b7f2c4)), closes [#13](https://github.com/yaps-sh/yaps/issues/13)
+* use lowercase, unambiguous paste IDs ([#33](https://github.com/yaps-sh/yaps/issues/33)) ([6c3886c](https://github.com/yaps-sh/yaps/commit/6c3886cf45172cce578ee05c8818f23c9194954a))
+
+
+### Bug Fixes
+
+* don't exit on startup when the GitHub version check fails ([#27](https://github.com/yaps-sh/yaps/issues/27)) ([b6976a8](https://github.com/yaps-sh/yaps/commit/b6976a8c445bd1ec5d2755c4c55a87375e1ad60c))
+* make burn-after-read show a paste exactly once ([#29](https://github.com/yaps-sh/yaps/issues/29)) ([9309877](https://github.com/yaps-sh/yaps/commit/9309877551cd35ba6881ee6e9b8712590d24afe0))
+* make language search case-insensitive and rank results ([#23](https://github.com/yaps-sh/yaps/issues/23)) ([374c0a4](https://github.com/yaps-sh/yaps/commit/374c0a4343e63fc7fba190f10377ddfdb54a7900)), closes [#7](https://github.com/yaps-sh/yaps/issues/7)
+
+
+### Performance Improvements
+
+* serve paste views from the read pool and batch view counts ([#28](https://github.com/yaps-sh/yaps/issues/28)) ([647fb2e](https://github.com/yaps-sh/yaps/commit/647fb2e3e5adf44cc548e5e99b5683936b31e005))
+
 ## [0.6.0](https://github.com/yaps-sh/yaps/compare/v0.5.0...v0.6.0) (2026-08-13)
 
 
