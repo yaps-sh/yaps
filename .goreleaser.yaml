@@ -7,8 +7,8 @@ project_name: "yaps"
 
 before:
   hooks:
-    - templ generate
-    - sqlc generate
+    - go tool templ generate
+    - go tool sqlc generate
     - go mod tidy
 
 builds:
