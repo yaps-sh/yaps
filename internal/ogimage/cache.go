@@ -26,17 +26,18 @@ type entryState struct {
 }
 
 type Cache struct {
-	dir string
-	sf  singleflight.Group
-	smu sync.Mutex
-	ids map[string]*entryState
+	dir      string
+	siteName string
+	sf       singleflight.Group
+	smu      sync.Mutex
+	ids      map[string]*entryState
 }
 
-func NewCache(dir string) (*Cache, error) {
+func NewCache(dir, siteName string) (*Cache, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, fmt.Errorf("ogimage: create cache dir: %w", err)
 	}
-	return &Cache{dir: dir, ids: make(map[string]*entryState)}, nil
+	return &Cache{dir: dir, siteName: siteName, ids: make(map[string]*entryState)}, nil
 }
 
 func (c *Cache) path(id string) string {
@@ -103,7 +104,7 @@ func (c *Cache) Get(entry *paste.Entry) ([]byte, error) {
 			}
 			defer release()
 
-			b, err := Generate(entry)
+			b, err := Generate(entry, c.siteName)
 			if err != nil {
 				return nil, err
 			}
