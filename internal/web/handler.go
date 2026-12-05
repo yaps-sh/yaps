@@ -218,7 +218,10 @@ func (h *Handler) GetPaste(w http.ResponseWriter, r *http.Request) {
 	// TODO: preview system not yet implemented
 	case "", "preview":
 		w.Header().Set("Cache-Control", "no-store")
-		h.pasteSvc.IncrementViewCount(id)
+		if !entry.BurnAfterRead {
+			// Burn-after-read pastes are counted inside paste.Get.
+			h.pasteSvc.RecordView(id)
+		}
 		renderView(w, r, entry, extension, h.cfg.HTTP.BaseURL)
 		return
 
