@@ -138,6 +138,12 @@ func (p *Paste) Create(ctx context.Context, params CreateParams) (*Entry, error)
 // and never touch the writer; only burn-after-read pastes need a write
 // transaction, because reading them changes their state.
 func (p *Paste) Get(ctx context.Context, id string) (*Entry, error) {
+	// Read the buffered count before the stored one. If a flush commits in
+	// between, the displayed count can briefly include a batch twice, but it
+	// can never drop below the true count (which reading in the other order
+	// allowed: old stored value, batch already cleared from the buffer).
+	buffered := p.views.get(id)
+
 	row, err := p.db.ReadQueries.GetPaste(
 		ctx, sqlc.GetPasteParams{
 			ID:  id,
@@ -156,7 +162,7 @@ func (p *Paste) Get(ctx context.Context, id string) (*Entry, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to convert row to entry: %w", err)
 	}
-	e.ViewCount += p.views.get(id)
+	e.ViewCount += buffered
 
 	return e, nil
 }
