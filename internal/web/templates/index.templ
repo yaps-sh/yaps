@@ -2,7 +2,7 @@ package templates
 
 import "fmt"
 
-templ index(primary []string, all []string, expiryOptions []ExpiryOption) {
+templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []ExpiryOption) {
 	<style>
     .editor-wrap {
         flex: 1;
@@ -297,6 +297,7 @@ templ index(primary []string, all []string, expiryOptions []ExpiryOption) {
             const search = document.getElementById('langSearch');
             const list = document.getElementById('langList');
 
+            const autoOption = { name: 'auto', aliases: ['auto-detect', 'detect'] };
             let selectedLanguage = 'auto';
 
             function renderList(filter) {
@@ -309,7 +310,7 @@ templ index(primary []string, all []string, expiryOptions []ExpiryOption) {
                     return;
                 }
 
-                const matches = ['auto', ...primaryLanguages, ...allLanguages].filter(l => l.includes(q));
+                const matches = searchLanguages(q);
                 if (matches.length === 0) {
                     const empty = document.createElement('div');
                     empty.className = 'lang-empty';
@@ -320,6 +321,29 @@ templ index(primary []string, all []string, expiryOptions []ExpiryOption) {
                 appendGroup(null, matches);
             }
 
+            // Ranks matches so the most likely language is first: exact name or
+            // alias, then name prefix, alias prefix, name substring, alias substring.
+            // Ties keep list order (common languages first).
+            function matchRank(lang, q) {
+                const name = lang.name.toLowerCase();
+                const aliases = (lang.aliases || []).map(a => a.toLowerCase());
+                if (name === q || aliases.includes(q)) return 0;
+                if (name.startsWith(q)) return 1;
+                if (aliases.some(a => a.startsWith(q))) return 2;
+                if (name.includes(q)) return 3;
+                if (aliases.some(a => a.includes(q))) return 4;
+                return -1;
+            }
+
+            function searchLanguages(q) {
+                const candidates = [autoOption, ...primaryLanguages, ...allLanguages];
+                return candidates
+                    .map((lang, index) => ({ lang, index, rank: matchRank(lang, q) }))
+                    .filter(m => m.rank >= 0)
+                    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+                    .map(m => m.lang);
+            }
+
             function appendGroup(label, items) {
                 if (items.length === 0) return;
                 if (label) {
@@ -328,7 +352,8 @@ templ index(primary []string, all []string, expiryOptions []ExpiryOption) {
                     heading.textContent = label;
                     list.appendChild(heading);
                 }
-                items.forEach(name => {
+                items.forEach(lang => {
+                    const name = lang.name;
                     const btnEl = document.createElement('button');
                     btnEl.type = 'button';
                     btnEl.className = 'lang-option' + (name === selectedLanguage ? ' selected' : '');

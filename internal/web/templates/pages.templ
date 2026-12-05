@@ -15,7 +15,7 @@ const (
 
 templ Index(baseURL string, maxExpiry time.Duration) {
 	@layout("yaps.sh", indexHead(baseURL)) {
-		@index(PrimaryLanguages, AllLanguages(), ExpiryOptions(maxExpiry))
+		@index(PrimaryLanguages(), AllLanguages(), ExpiryOptions(maxExpiry))
 	}
 }
 
