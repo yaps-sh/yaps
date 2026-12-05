@@ -173,6 +173,8 @@ func run() error {
 	r.Get("/{id:[a-zA-Z0-9]+}/og.png", webHandler.OGImage)
 	r.Get("/{id:[a-zA-Z0-9]+}", webHandler.GetPaste)
 	r.Get("/{id:[a-zA-Z0-9]+}.{ext}", webHandler.GetPaste)
+	r.Post("/{id:[a-zA-Z0-9]+}", webHandler.ConsumePaste)
+	r.Post("/{id:[a-zA-Z0-9]+}.{ext}", webHandler.ConsumePaste)
 
 	srv := &http.Server{
 		Addr:              ":3000",

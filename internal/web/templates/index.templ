@@ -115,6 +115,28 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
         border-color: var(--foreground-faint);
     }
 
+    .burn-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-family: var(--font-sans);
+        font-size: 0.75rem;
+        color: var(--foreground-faint);
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .burn-toggle input {
+        accent-color: var(--accent);
+        margin: 0;
+        cursor: pointer;
+    }
+
+    .burn-toggle:hover,
+    .burn-toggle:has(input:checked) {
+        color: var(--foreground-muted);
+    }
+
     .kbd-hint {
         display: inline-flex;
         align-items: center;
@@ -274,6 +296,10 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
 					</select>
 				</label>
 			}
+			<label class="burn-toggle" title="Delete the paste after the first person reads it">
+				<input type="checkbox" id="burnToggle"/>
+				burn after read
+			</label>
 		</div>
 		<div class="bottom-bar-right">
 			<span class="kbd-hint"><kbd>Ctrl</kbd>+<kbd>S</kbd> to create</span>
@@ -427,6 +453,10 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
                 const expirySelect = document.getElementById('expirySelect');
                 if (expirySelect) {
                     payload.expires_in = parseInt(expirySelect.value, 10);
+                }
+                const burnToggle = document.getElementById('burnToggle');
+                if (burnToggle && burnToggle.checked) {
+                    payload.burn_after_read = true;
                 }
 
                 try {

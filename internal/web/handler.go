@@ -18,6 +18,7 @@ import (
 	"github.com/yaps-sh/yaps/internal/httpheaders"
 	"github.com/yaps-sh/yaps/internal/ogimage"
 	"github.com/yaps-sh/yaps/internal/paste"
+	"github.com/yaps-sh/yaps/internal/web/templates"
 )
 
 type Handler struct {
@@ -27,6 +28,7 @@ type Handler struct {
 	buildInfo     build.Info
 	latestVersion string
 	ogCache       *ogimage.Cache
+	owners        *ownerSigner
 }
 
 type CreatePasteRequest struct {
@@ -45,6 +47,7 @@ type CreatePasteResponse struct {
 	SizeBytes        int64  `json:"size_bytes"`
 	ExpiresAt        string `json:"expires_at"`
 	CreatedAt        string `json:"created_at"`
+	BurnAfterRead    bool   `json:"burn_after_read"`
 }
 
 type ErrorResponse struct {
@@ -63,6 +66,7 @@ func NewHandler(
 		buildInfo:     bld,
 		latestVersion: latestVersion,
 		ogCache:       ogCache,
+		owners:        newOwnerSigner(cfg.HTTP.BaseURL),
 	}
 }
 
@@ -178,6 +182,12 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 
 	languageProvided := req.Language != nil && *req.Language != ""
 
+	if entry.BurnAfterRead {
+		// Lets the creator look at their own paste (the web UI redirects to it
+		// straight after creating) without burning it.
+		http.SetCookie(w, h.owners.cookie(entry.ID, entry.ExpiresAt))
+	}
+
 	writeJSON(
 		w, http.StatusCreated, CreatePasteResponse{
 			ID:               entry.ID,
@@ -187,6 +197,7 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 			SizeBytes:        entry.SizeBytes,
 			ExpiresAt:        entry.ExpiresAt.Format(time.RFC3339),
 			CreatedAt:        entry.CreatedAt.Format(time.RFC3339),
+			BurnAfterRead:    entry.BurnAfterRead,
 		},
 	)
 }
@@ -196,12 +207,7 @@ func (h *Handler) GetPaste(w http.ResponseWriter, r *http.Request) {
 
 	entry, err := h.pasteSvc.Get(r.Context(), id)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			http.NotFound(w, r)
-			return
-		}
-		slog.ErrorContext(r.Context(), "failed to fetch paste", "id", id, "error", err)
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		h.writeFetchError(w, r, id, err)
 		return
 	}
 
@@ -210,26 +216,91 @@ func (h *Handler) GetPaste(w http.ResponseWriter, r *http.Request) {
 	extension := chi.URLParam(r, "ext")
 	viewMode := r.URL.Query().Get("view")
 
-	switch viewMode {
-	case "raw":
-		writeRaw(w, r, entry)
-		return
-
-	// TODO: preview system not yet implemented
-	case "", "preview":
-		w.Header().Set("Cache-Control", "no-store")
-		if !entry.BurnAfterRead {
-			// Burn-after-read pastes are counted inside paste.Get.
-			h.pasteSvc.RecordView(id)
-		}
-		renderView(w, r, entry, extension, h.cfg.HTTP.BaseURL)
-		return
-
-	default:
+	if viewMode != "" && viewMode != "raw" && viewMode != "preview" {
 		http.Redirect(w, r, "/"+id, http.StatusFound)
 		return
 	}
 
+	if entry.BurnAfterRead {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+
+		if h.owners.isOwner(r, id) {
+			if viewMode == "raw" {
+				writeRaw(w, r, entry)
+				return
+			}
+			renderView(w, r, entry, extension, h.cfg.HTTP.BaseURL, templates.NoticeBurnOwner)
+			return
+		}
+
+		// Never hand out a burn paste on a GET: link unfurlers, prefetchers and
+		// scanners all issue GETs. The reader has to confirm with a POST, which
+		// is what actually reads (and deletes) the paste.
+		if viewMode == "raw" {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = fmt.Fprintf(
+				w, "This paste is deleted after it is read once.\nTo read it, send a POST request to this URL:\n\n  curl -X POST '%s/%s?view=raw'\n",
+				h.cfg.HTTP.BaseURL, id,
+			)
+			return
+		}
+		writeTempl(w, r, templates.BurnConfirm(entry, h.cfg.HTTP.BaseURL), "burn confirm")
+		return
+	}
+
+	if viewMode == "raw" {
+		writeRaw(w, r, entry)
+		return
+	}
+
+	w.Header().Set("Cache-Control", "no-store")
+	h.pasteSvc.RecordView(id)
+	renderView(w, r, entry, extension, h.cfg.HTTP.BaseURL, templates.NoticeNone)
+}
+
+// ConsumePaste handles the confirmation POST for burn-after-read pastes. It
+// returns the content and deletes the paste in the same transaction, so only
+// one reader ever gets it.
+func (h *Handler) ConsumePaste(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+
+	// Ordinary pastes have nothing to confirm: send the browser back to the
+	// normal GET view without touching the writer.
+	if peek, err := h.pasteSvc.Get(r.Context(), id); err != nil {
+		h.writeFetchError(w, r, id, err)
+		return
+	} else if !peek.BurnAfterRead {
+		http.Redirect(w, r, r.URL.RequestURI(), http.StatusSeeOther)
+		return
+	}
+
+	entry, err := h.pasteSvc.Consume(r.Context(), id)
+	if err != nil {
+		h.writeFetchError(w, r, id, err)
+		return
+	}
+
+	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+
+	if r.URL.Query().Get("view") == "raw" {
+		writeRaw(w, r, entry)
+		return
+	}
+	renderView(w, r, entry, chi.URLParam(r, "ext"), h.cfg.HTTP.BaseURL, templates.NoticeBurned)
+}
+
+func (h *Handler) writeFetchError(w http.ResponseWriter, r *http.Request, id string, err error) {
+	if errors.Is(err, sql.ErrNoRows) {
+		http.NotFound(w, r)
+		return
+	}
+	slog.ErrorContext(r.Context(), "failed to fetch paste", "id", id, "error", err)
+	http.Error(w, "internal server error", http.StatusInternalServerError)
 }
 
 func writeRaw(w http.ResponseWriter, r *http.Request, entry *paste.Entry) {
@@ -288,7 +359,7 @@ func (h *Handler) RobotsTXT(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) OGImage(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 
-	entry, err := h.pasteSvc.GetForPreview(r.Context(), id)
+	entry, err := h.pasteSvc.Get(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			http.NotFound(w, r)

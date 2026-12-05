@@ -1,0 +1,86 @@
+package templates
+
+templ burnConfirm() {
+	<meta name="robots" content="noindex, nofollow"/>
+	<style>
+        .burn-wrap {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem 1.25rem;
+        }
+
+        .burn-card {
+            max-width: 26rem;
+            width: 100%;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--background-raised);
+            padding: 1.5rem;
+            font-family: var(--font-sans);
+        }
+
+        .burn-card h1 {
+            margin: 0 0 0.6rem;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--foreground);
+        }
+
+        .burn-card p {
+            margin: 0 0 1.25rem;
+            font-size: 0.85rem;
+            line-height: 1.55;
+            color: var(--foreground-muted);
+        }
+
+        .burn-actions {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .burn-btn {
+            appearance: none;
+            background: var(--accent);
+            color: var(--background);
+            border: none;
+            border-radius: var(--radius);
+            padding: 0.5rem 0.9rem;
+            font-family: var(--font-sans);
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .burn-btn:hover,
+        .burn-btn:focus-visible {
+            opacity: 0.85;
+            outline: none;
+        }
+
+        .burn-cancel {
+            font-size: 0.82rem;
+            color: var(--foreground-muted);
+        }
+
+        .burn-cancel:hover {
+            color: var(--foreground);
+        }
+	</style>
+	<div class="burn-wrap">
+		<div class="burn-card">
+			<h1>This paste burns after reading</h1>
+			<p>
+				It will be deleted as soon as you open it, and nobody will be able to view it again, including you.
+				Make sure you're ready to copy what you need.
+			</p>
+			<form method="post" class="burn-actions">
+				<button type="submit" class="burn-btn">View and delete</button>
+				<a href="/" class="burn-cancel">Not now</a>
+			</form>
+		</div>
+	</div>
+}

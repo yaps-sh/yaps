@@ -55,19 +55,6 @@ func (p *Paste) SetDeleteHook(fn func(id string)) {
 	p.onDelete = fn
 }
 
-func (p *Paste) GetForPreview(ctx context.Context, id string) (*Entry, error) {
-	row, err := p.db.ReadQueries.GetPaste(
-		ctx, sqlc.GetPasteParams{
-			ID:  id,
-			Now: time.Now().UTC().Format(time.RFC3339),
-		},
-	)
-	if err != nil {
-		return nil, err
-	}
-	return fromRow(row)
-}
-
 func (p *Paste) Create(ctx context.Context, params CreateParams) (*Entry, error) {
 	id, err := generateID(params.IDLength)
 	if err != nil {
@@ -117,9 +104,9 @@ func (p *Paste) Create(ctx context.Context, params CreateParams) (*Entry, error)
 	}, nil
 }
 
-// Get returns a paste for display. Ordinary pastes are read from the read pool
-// and never touch the writer; only burn-after-read pastes need a write
-// transaction, because reading them changes their state.
+// Get returns a paste without changing it. It reads from the read pool and
+// never touches the writer. Burn-after-read pastes are returned as-is: callers
+// decide whether to show them, and use Consume to actually read one.
 func (p *Paste) Get(ctx context.Context, id string) (*Entry, error) {
 	row, err := p.db.ReadQueries.GetPaste(
 		ctx, sqlc.GetPasteParams{
@@ -131,20 +118,22 @@ func (p *Paste) Get(ctx context.Context, id string) (*Entry, error) {
 		return nil, err
 	}
 
-	if row.BurnAfterRead != 0 {
-		return p.getBurn(ctx, id)
-	}
-
 	e, err := fromRow(row)
 	if err != nil {
 		return nil, fmt.Errorf("failed to convert row to entry: %w", err)
 	}
-	e.ViewCount += p.views.get(id)
+	if !e.BurnAfterRead {
+		e.ViewCount += p.views.get(id)
+	}
 
 	return e, nil
 }
 
-func (p *Paste) getBurn(ctx context.Context, id string) (*Entry, error) {
+// Consume reads a paste for a reader who has confirmed they want to see it. A
+// burn-after-read paste is deleted in the same transaction, so exactly one
+// Consume call can ever return its content. Ordinary pastes are returned
+// unchanged.
+func (p *Paste) Consume(ctx context.Context, id string) (*Entry, error) {
 	tx, err := p.db.Writer().BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to begin tx: %w", err)
@@ -159,8 +148,6 @@ func (p *Paste) getBurn(ctx context.Context, id string) (*Entry, error) {
 
 	q := p.db.WriteQueries.WithTx(tx)
 
-	// Re-read inside the transaction so two concurrent readers can't both see
-	// the pre-burn state.
 	row, err := q.GetPaste(
 		ctx, sqlc.GetPasteParams{
 			ID:  id,
@@ -171,13 +158,9 @@ func (p *Paste) getBurn(ctx context.Context, id string) (*Entry, error) {
 		return nil, err
 	}
 
-	if row.ViewCount >= 1 {
+	if row.BurnAfterRead != 0 {
 		if err := q.DeletePasteByID(ctx, row.ID); err != nil {
 			return nil, fmt.Errorf("failed to delete burn paste: %w", err)
-		}
-	} else {
-		if err := q.IncrementViewCount(ctx, row.ID); err != nil {
-			return nil, fmt.Errorf("failed to increment view count: %w", err)
 		}
 	}
 
@@ -189,6 +172,9 @@ func (p *Paste) getBurn(ctx context.Context, id string) (*Entry, error) {
 	e, err := fromRow(row)
 	if err != nil {
 		return nil, fmt.Errorf("failed to convert row to entry: %w", err)
+	}
+	if e.BurnAfterRead {
+		e.ViewCount = 1
 	}
 
 	return e, nil
