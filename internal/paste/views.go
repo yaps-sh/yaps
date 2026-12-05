@@ -17,6 +17,9 @@ const defaultViewFlushInterval = 5 * time.Second
 type viewCounter struct {
 	mu      sync.Mutex
 	pending map[string]int64
+	// inflight holds the batch currently being written, so reads keep counting
+	// it until it is committed and visible in the database.
+	inflight map[string]int64
 }
 
 func newViewCounter() *viewCounter {
@@ -32,27 +35,34 @@ func (v *viewCounter) add(id string) {
 func (v *viewCounter) get(id string) int64 {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	return v.pending[id]
+	return v.pending[id] + v.inflight[id]
 }
 
+// take moves the pending views into the in-flight batch and returns it. Only
+// one batch is in flight at a time; FlushViews is called from a single
+// goroutine.
 func (v *viewCounter) take() map[string]int64 {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if len(v.pending) == 0 {
 		return nil
 	}
-	out := v.pending
+	v.inflight = v.pending
 	v.pending = make(map[string]int64)
-	return out
+	return v.inflight
 }
 
-// restore puts counts back after a failed flush so they are retried next time.
-func (v *viewCounter) restore(counts map[string]int64) {
+// done ends the in-flight batch. On failure its counts go back to pending so
+// they are retried by the next flush.
+func (v *viewCounter) done(ok bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	for id, n := range counts {
-		v.pending[id] += n
+	if !ok {
+		for id, n := range v.inflight {
+			v.pending[id] += n
+		}
 	}
+	v.inflight = nil
 }
 
 // RecordView counts a page view. The count is buffered in memory and written by
@@ -91,10 +101,11 @@ func (p *Paste) FlushViews(ctx context.Context) {
 		return
 	}
 
-	if err := p.writeViewCounts(ctx, counts); err != nil {
+	err := p.writeViewCounts(ctx, counts)
+	if err != nil {
 		slog.WarnContext(ctx, "failed to flush view counts", "pastes", len(counts), "err", err)
-		p.views.restore(counts)
 	}
+	p.views.done(err == nil)
 }
 
 func (p *Paste) writeViewCounts(ctx context.Context, counts map[string]int64) error {
