@@ -1,6 +1,8 @@
 package templates
 
-templ index(primary []LanguageOption, all []LanguageOption) {
+import "fmt"
+
+templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []ExpiryOption) {
 	<style>
     .editor-wrap {
         flex: 1;
@@ -83,6 +85,34 @@ templ index(primary []LanguageOption, all []LanguageOption) {
 
     .submit-error.visible {
         display: inline;
+    }
+
+    .expiry-picker {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        font-family: var(--font-sans);
+        font-size: 0.75rem;
+        color: var(--foreground-faint);
+    }
+
+    .expiry-select {
+        appearance: none;
+        background: var(--background);
+        color: var(--foreground-muted);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 0.2rem 0.5rem;
+        font-family: var(--font-sans);
+        font-size: 0.75rem;
+        cursor: pointer;
+    }
+
+    .expiry-select:hover,
+    .expiry-select:focus-visible {
+        color: var(--foreground);
+        outline: none;
+        border-color: var(--foreground-faint);
     }
 
     .kbd-hint {
@@ -234,6 +264,16 @@ templ index(primary []LanguageOption, all []LanguageOption) {
 				<input type="text" class="lang-search" id="langSearch" placeholder="Search languages..."/>
 				<div class="lang-list" id="langList"></div>
 			</div>
+			if len(expiryOptions) > 0 {
+				<label class="expiry-picker" for="expirySelect">
+					expires in
+					<select id="expirySelect" class="expiry-select">
+						for i, opt := range expiryOptions {
+							<option value={ fmt.Sprint(opt.Seconds) } selected?={ i == len(expiryOptions)-1 }>{ opt.Label }</option>
+						}
+					</select>
+				</label>
+			}
 		</div>
 		<div class="bottom-bar-right">
 			<span class="kbd-hint"><kbd>Ctrl</kbd>+<kbd>S</kbd> to create</span>
@@ -383,6 +423,10 @@ templ index(primary []LanguageOption, all []LanguageOption) {
                 const payload = { content: content };
                 if (selectedLanguage !== 'auto') {
                     payload.language = selectedLanguage;
+                }
+                const expirySelect = document.getElementById('expirySelect');
+                if (expirySelect) {
+                    payload.expires_in = parseInt(expirySelect.value, 10);
                 }
 
                 try {
