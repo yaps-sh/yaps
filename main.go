@@ -83,18 +83,20 @@ func run() error {
 		checkCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 		latest, outdated, err := build.CheckLatest(checkCtx, http.DefaultClient, githubOwner, githubRepo, bld)
 		cancel()
-		if err != nil {
-			return fmt.Errorf("version check failed: %w", err)
-		}
 		latestVersion = latest
-		if outdated {
+		switch {
+		case err != nil:
+			// The update check is informational only. A failure here (no outbound network,
+			// GitHub outage, API rate limit) must never prevent the server from starting.
+			slog.Warn("version check failed, continuing without it", "error", err)
+		case outdated:
 			slog.Warn(
 				"newer version available",
 				"current", bld.Version,
 				"latest", latest,
 				"url", "https://github.com/"+githubOwner+"/"+githubRepo+"/releases/latest",
 			)
-		} else {
+		default:
 			slog.Info("version check ok", "version", bld.Version, "latest", latest)
 		}
 	} else {
