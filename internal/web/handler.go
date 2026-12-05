@@ -238,13 +238,7 @@ func (h *Handler) GetPaste(w http.ResponseWriter, r *http.Request) {
 		// scanners all issue GETs. The reader has to confirm with a POST, which
 		// is what actually reads (and deletes) the paste.
 		if viewMode == "raw" {
-			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			w.Header().Set("X-Content-Type-Options", "nosniff")
-			w.WriteHeader(http.StatusForbidden)
-			_, _ = fmt.Fprintf(
-				w, "This paste is deleted after it is read once.\nTo read it, send a POST request to this URL:\n\n  curl -X POST '%s/%s?view=raw'\n",
-				h.cfg.HTTP.BaseURL, id,
-			)
+			h.rejectBurnRaw(w, id)
 			return
 		}
 		writeTempl(w, r, templates.BurnConfirm(entry, h.cfg.HTTP.BaseURL), "burn confirm")
@@ -277,6 +271,13 @@ func (h *Handler) ConsumePaste(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Raw is never available for burn pastes; check before Consume so a raw
+	// request can't burn the paste either.
+	if r.URL.Query().Get("view") == "raw" {
+		h.rejectBurnRaw(w, id)
+		return
+	}
+
 	entry, err := h.pasteSvc.Consume(r.Context(), id)
 	if err != nil {
 		h.writeFetchError(w, r, id, err)
@@ -287,11 +288,21 @@ func (h *Handler) ConsumePaste(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 
-	if r.URL.Query().Get("view") == "raw" {
-		writeRaw(w, r, entry)
-		return
-	}
 	renderView(w, r, entry, chi.URLParam(r, "ext"), h.cfg.HTTP.BaseURL, templates.NoticeBurned)
+}
+
+// rejectBurnRaw refuses raw access to a burn-after-read paste. Raw has no
+// confirmation step, so serving it would let anything that fetches the URL
+// (preview bots, scripts) use up the paste's one read.
+func (h *Handler) rejectBurnRaw(w http.ResponseWriter, id string) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusUnauthorized)
+	_, _ = fmt.Fprintf(
+		w, "This is a burn-after-read paste, so it can't be viewed raw.\nOpen %s/%s in a browser to read it. It is deleted after it is read once.\n",
+		h.cfg.HTTP.BaseURL, id,
+	)
 }
 
 func (h *Handler) writeFetchError(w http.ResponseWriter, r *http.Request, id string, err error) {

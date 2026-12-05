@@ -128,7 +128,7 @@ func TestBurnGetShowsConfirmationOnly(t *testing.T) {
 	}
 
 	status, body := do(t, http.MethodGet, srv.URL+"/"+id+"?view=raw", nil)
-	if status != http.StatusForbidden || strings.Contains(body, secret) {
+	if status != http.StatusUnauthorized || strings.Contains(body, secret) {
 		t.Fatalf("raw GET: status %d, leaked=%v", status, strings.Contains(body, secret))
 	}
 
@@ -145,13 +145,27 @@ func TestBurnGetShowsConfirmationOnly(t *testing.T) {
 	}
 }
 
-func TestBurnRawPost(t *testing.T) {
+func TestBurnRawIsRejected(t *testing.T) {
 	srv := newTestServer(t)
 	id, _ := createBurn(t, srv)
 
-	status, body := do(t, http.MethodPost, srv.URL+"/"+id+"?view=raw", nil)
-	if status != http.StatusOK || body != secret {
-		t.Fatalf("raw POST: status %d body %q", status, body)
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		status, body := do(t, method, srv.URL+"/"+id+"?view=raw", nil)
+		if status != http.StatusUnauthorized || strings.Contains(body, secret) {
+			t.Fatalf("raw %s: status %d, leaked=%v; want 401 without content", method, status, strings.Contains(body, secret))
+		}
+	}
+
+	// Raw requests must not burn it: the reader can still open it.
+	status, body := do(t, http.MethodPost, srv.URL+"/"+id, nil)
+	if status != http.StatusOK || !strings.Contains(body, secret) {
+		t.Fatalf("confirm after raw attempts: status %d", status)
+	}
+
+	// The creator's raw view is unaffected (checked on a fresh paste).
+	id2, owner2 := createBurn(t, srv)
+	if status, body := do(t, http.MethodGet, srv.URL+"/"+id2+"?view=raw", owner2); status != http.StatusOK || body != secret {
+		t.Fatalf("owner raw: status %d body %q", status, body)
 	}
 }
 
