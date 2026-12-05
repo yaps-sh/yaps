@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/yaps-sh/yaps/compare/v0.7.0...v0.7.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **build:** pin templ and sqlc as go tools ([#35](https://github.com/yaps-sh/yaps/issues/35)) ([4504304](https://github.com/yaps-sh/yaps/commit/45043048599a4514e9705100dae13f48c1a0dd84))
+
 ## [0.7.0](https://github.com/yaps-sh/yaps/compare/v0.6.0...v0.7.0) (2026-12-05)
 
 
