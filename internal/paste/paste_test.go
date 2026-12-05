@@ -176,3 +176,55 @@ func TestGenerateID(t *testing.T) {
 func getParams(id string) sqlc.GetPasteParams {
 	return sqlc.GetPasteParams{ID: id, Now: time.Now().UTC().Format(time.RFC3339)}
 }
+
+func TestViewCountStableWhileFlushing(t *testing.T) {
+	svc := newTestService(t)
+	e := createPaste(t, svc, false)
+	ctx := context.Background()
+
+	for range 25 {
+		svc.RecordView(e.ID)
+	}
+
+	// Hold the writer so the flush blocks mid-batch.
+	conn, err := svc.db.Writer().Conn(ctx)
+	if err != nil {
+		t.Fatalf("grab writer: %v", err)
+	}
+	flushed := make(chan struct{})
+	go func() {
+		svc.FlushViews(ctx)
+		close(flushed)
+	}()
+
+	// Wait until the batch has been taken out of pending.
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		svc.views.mu.Lock()
+		taken := len(svc.views.pending) == 0
+		svc.views.mu.Unlock()
+		if taken || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+
+	got, err := svc.Get(ctx, e.ID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.ViewCount != 25 {
+		t.Fatalf("view count during flush = %d, want 25", got.ViewCount)
+	}
+
+	_ = conn.Close()
+	<-flushed
+
+	got, err = svc.Get(ctx, e.ID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.ViewCount != 25 {
+		t.Fatalf("view count after flush = %d, want 25", got.ViewCount)
+	}
+}
