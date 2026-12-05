@@ -16,7 +16,6 @@ func TestResolveLexer(t *testing.T) {
 		{lang: "Go", want: "Go"},
 		{lang: "python", want: "Python"},
 		{lang: "plaintext", ext: "rs", want: "Rust"},
-		{lang: "Go Text Template", want: "Go Template"},
 		{lang: "no such language", want: lexers.Fallback.Config().Name},
 	}
 	for _, tt := range tests {

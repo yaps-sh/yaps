@@ -31,17 +31,7 @@ func highlightCSSETag(css string) string {
 	return fmt.Sprintf("\"%x\"", sum)
 }
 
-// renamedLexers maps lexer names that older chroma versions stored for pastes
-// to the name chroma uses now, so those pastes keep their highlighting.
-var renamedLexers = map[string]string{
-	// chroma v3.0.0 folded "Go Text Template" into "Go Template".
-	"Go Text Template": "Go Template",
-}
-
 func resolveLexer(lang, ext string) chroma.Lexer {
-	if renamed, ok := renamedLexers[lang]; ok {
-		lang = renamed
-	}
 
 	if ext != "" {
 		slog.Debug("resolving lexer for extension", "ext", ext)
