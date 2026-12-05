@@ -367,7 +367,7 @@ func highlightLines(lang, content string, maxLines int) [][]segment {
 		lines[len(lines)-1] = append(lines[len(lines)-1], segment{text: text, col: col})
 	}
 
-	it, err := chroma.Coalesce(lexer).Tokenise(nil, content)
+	it, err := chroma.Coalesce(lexer).Tokenise(content)
 	if err != nil {
 		// Fall back to plain text rather than failing the whole image.
 		for i, ln := range strings.Split(content, "\n") {
