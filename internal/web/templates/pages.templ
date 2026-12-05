@@ -14,7 +14,7 @@ const (
 
 templ Index(baseURL string) {
 	@layout("yaps.sh", indexHead(baseURL)) {
-		@index(PrimaryLanguages, AllLanguages())
+		@index(PrimaryLanguages(), AllLanguages())
 	}
 }
 
