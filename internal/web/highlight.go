@@ -32,6 +32,7 @@ func highlightCSSETag(css string) string {
 }
 
 func resolveLexer(lang, ext string) chroma.Lexer {
+
 	if ext != "" {
 		slog.Debug("resolving lexer for extension", "ext", ext)
 		if lexer := lexers.Get(ext); lexer != nil {
@@ -50,8 +51,20 @@ func resolveLexer(lang, ext string) chroma.Lexer {
 }
 
 func highlight(lang, ext, content string) (string, error) {
-	lexer := chroma.Coalesce(resolveLexer(lang, ext))
-	iterator, err := lexer.Tokenise(nil, content)
+	lexer := resolveLexer(lang, ext)
+	out, err := format(lexer, content)
+	if err != nil && lexer != lexers.Fallback {
+		// Chroma reports a lexer failure, such as a regex match timeout on
+		// pathological input, as a formatting error. Show the paste as plain
+		// text rather than failing the whole page.
+		slog.Warn("highlighting failed, falling back to plain text", "lexer", lexer.Config().Name, "err", err)
+		return format(lexers.Fallback, content)
+	}
+	return out, err
+}
+
+func format(lexer chroma.Lexer, content string) (string, error) {
+	iterator, err := chroma.Coalesce(lexer).Tokenise(content)
 	if err != nil {
 		return "", err
 	}

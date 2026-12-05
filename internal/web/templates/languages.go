@@ -1,9 +1,9 @@
 package templates
 
 import (
-	"slices"
 	"strings"
 
+	"github.com/alecthomas/chroma/v3"
 	"github.com/alecthomas/chroma/v3/lexers"
 )
 
@@ -23,13 +23,12 @@ var primaryLanguageKeys = []string{
 	"bash", "sql", "rust", "java", "c", "c++", "yaml", "markdown",
 }
 
-func languageOption(name string) LanguageOption {
-	opt := LanguageOption{Name: name}
-	if lexer := lexers.Get(name); lexer != nil && lexer.Config().Name == name {
-		for _, alias := range lexer.Config().Aliases {
-			if !strings.EqualFold(alias, name) {
-				opt.Aliases = append(opt.Aliases, alias)
-			}
+func languageOption(lexer chroma.Lexer) LanguageOption {
+	cfg := lexer.Config()
+	opt := LanguageOption{Name: cfg.Name}
+	for _, alias := range cfg.Aliases {
+		if !strings.EqualFold(alias, cfg.Name) {
+			opt.Aliases = append(opt.Aliases, alias)
 		}
 	}
 	return opt
@@ -50,7 +49,7 @@ func PrimaryLanguages() []LanguageOption {
 			continue
 		}
 		seen[name] = true
-		out = append(out, languageOption(name))
+		out = append(out, languageOption(lexer))
 	}
 	return out
 }
@@ -63,14 +62,12 @@ func AllLanguages() []LanguageOption {
 		primary[opt.Name] = true
 	}
 
+	// lexers.All returns a copy already sorted case-insensitively by name.
 	var rest []LanguageOption
-	for _, name := range lexers.Names(false) {
-		if !primary[name] {
-			rest = append(rest, languageOption(name))
+	for _, lexer := range lexers.All() {
+		if !primary[lexer.Config().Name] {
+			rest = append(rest, languageOption(lexer))
 		}
 	}
-	slices.SortStableFunc(rest, func(a, b LanguageOption) int {
-		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
-	})
 	return rest
 }
