@@ -68,6 +68,7 @@ func TestGenerateSmoke(t *testing.T) {
 		{ID: "b", Content: strings.Repeat("lorem ipsum ", 200), DetectedLanguage: "plaintext"},
 		{ID: "c", Content: "", DetectedLanguage: ""},
 		{ID: "d", Content: "x", DetectedLanguage: "no-such-language"},
+		{ID: "e", Content: strings.Repeat("x", 512*1024), DetectedLanguage: strings.Repeat("VeryLongLanguageName", 10)},
 	} {
 		b, err := Generate(e, strings.Repeat("very-long-site-name.", 5)+"example.com")
 		if err != nil {
@@ -91,5 +92,15 @@ func TestWrapRowsBreaksAtSpaces(t *testing.T) {
 	}
 	if got, want := strings.Join(texts, "|"), "lorem |ipsum |dolor"; got != want {
 		t.Errorf("rows = %q, want %q", got, want)
+	}
+}
+
+func TestClipPreview(t *testing.T) {
+	if got, clipped := clipPreview("short", 10); got != "short" || clipped {
+		t.Errorf("clipPreview(short) = %q, %v", got, clipped)
+	}
+	got, clipped := clipPreview("aé", 2) // é is 2 bytes; cutting at 2 would split it
+	if got != "a" || !clipped {
+		t.Errorf("clipPreview split a rune: %q, %v", got, clipped)
 	}
 }

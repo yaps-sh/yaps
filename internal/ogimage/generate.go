@@ -53,6 +53,11 @@ const (
 	codeTopPad     = 20
 	gutterGap      = 24
 	tabWidth       = 4
+	// maxPreviewBytes bounds how much of a paste is tokenised. The card shows
+	// at most ~400 characters, so this is plenty and keeps a huge one-line
+	// paste from being highlighted in full.
+	maxPreviewBytes = 4096
+	maxPillTextW    = 320
 
 	footerBaseline = 565
 	siteNameGap    = 32
@@ -167,6 +172,7 @@ func drawTitleBar(img *image.RGBA, fs *faces, entry *paste.Entry) {
 		lang = "plaintext"
 	}
 	pillPadX := 14
+	lang = truncateToWidth(fs.pill, lang, maxPillTextW)
 	pillW := measureString(fs.pill, lang) + 2*pillPadX
 	pill := image.Rect(cardRect.Max.X-26-pillW, centerY-16, cardRect.Max.X-26, centerY+16)
 	fillRoundedRect(img, pill, 16, colAccent)
@@ -196,7 +202,8 @@ func drawCode(img *image.RGBA, fs *faces, entry *paste.Entry) int {
 		return 0
 	}
 
-	lines := highlightLines(entry.DetectedLanguage, content, maxRows)
+	preview, clipped := clipPreview(content, maxPreviewBytes)
+	lines := highlightLines(entry.DetectedLanguage, preview, maxRows)
 
 	gutterW := measureString(fs.code, fmt.Sprint(len(lines)))
 	numRight := cardRect.Min.X + cardPadX + gutterW
@@ -206,7 +213,7 @@ func drawCode(img *image.RGBA, fs *faces, entry *paste.Entry) int {
 	cols := (cardRect.Max.X - cardPadX - codeX) / charW
 
 	rows, more := wrapRows(lines, cols, maxRows)
-	more = more || total > len(lines)
+	more = more || clipped || total > len(lines)
 
 	for i, r := range rows {
 		y := firstBaseline + i*codeLineHeight
@@ -327,6 +334,18 @@ type segment struct {
 
 // highlightLines tokenises content and returns up to maxLines lines of colored
 // segments.
+// clipPreview cuts s to at most n bytes on a rune boundary and reports whether
+// anything was cut.
+func clipPreview(s string, n int) (string, bool) {
+	if len(s) <= n {
+		return s, false
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n], true
+}
+
 func highlightLines(lang, content string, maxLines int) [][]segment {
 	// Only the visible lines are tokenised; anything spanning further (like a
 	// long block comment) is cut off, which is fine for a preview.
