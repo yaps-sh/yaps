@@ -4,6 +4,9 @@ path = "data/yaps.db"
 [http]
 base_url = "https://yaps.sh"
 
+# Name shown in page titles, link previews, the top bar and OG images. Defaults to the host of base_url.
+#site_name = "yaps.sh"
+
 # When YAPS is behind a reverse proxy, use this header for getting the user IP, if none is set will assume the incoming
 # IP is the user IP
 # Example:

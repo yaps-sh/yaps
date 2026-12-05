@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -30,6 +31,7 @@ type DatabaseConfig struct {
 
 type HTTPConfig struct {
 	BaseURL        string  `toml:"base_url"`
+	SiteName       string  `toml:"site_name"`
 	ClientIPHeader *string `toml:"client_ip_header"`
 }
 
@@ -83,6 +85,9 @@ func (c *Config) Validate() error {
 	if c.HTTP.BaseURL == "" {
 		return fmt.Errorf("http.base_url must not be empty")
 	}
+	if u, err := url.Parse(c.HTTP.BaseURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return fmt.Errorf("http.base_url must be an absolute URL like https://paste.example.com, got %q", c.HTTP.BaseURL)
+	}
 	if c.Paste.IDLength <= 0 {
 		return fmt.Errorf("paste.id_length must be greater than zero, got %d", c.Paste.IDLength)
 	}
@@ -103,6 +108,20 @@ func (c *Config) Validate() error {
 	}
 
 	return nil
+}
+
+// SiteName is the name the instance shows in page titles, link previews, the
+// top bar and OG images. It defaults to the host of http.base_url, so
+// https://yaps.sh shows "yaps.sh" and https://paste.example.com shows
+// "paste.example.com".
+func (c *Config) SiteName() string {
+	if name := strings.TrimSpace(c.HTTP.SiteName); name != "" {
+		return name
+	}
+	if u, err := url.Parse(c.HTTP.BaseURL); err == nil && u.Host != "" {
+		return u.Host
+	}
+	return "yaps"
 }
 
 func (c *Config) LogLevel() slog.Level {
