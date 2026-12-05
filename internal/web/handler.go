@@ -67,7 +67,7 @@ func NewHandler(
 }
 
 func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
-	renderIndex(w, r, h.cfg.HTTP.BaseURL)
+	renderIndex(w, r, h.cfg.HTTP.BaseURL, time.Duration(h.cfg.Paste.Defaults.Anonymous.ExpiryLength))
 }
 
 func (h *Handler) About(w http.ResponseWriter, r *http.Request) {

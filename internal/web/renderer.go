@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/yaps-sh/yaps/internal/build"
@@ -25,8 +26,8 @@ func writeTempl(w http.ResponseWriter, r *http.Request, comp templ.Component, la
 	_, _ = w.Write(buf.Bytes())
 }
 
-func renderIndex(w http.ResponseWriter, r *http.Request, baseURL string) {
-	writeTempl(w, r, templates.Index(baseURL), "index")
+func renderIndex(w http.ResponseWriter, r *http.Request, baseURL string, maxExpiry time.Duration) {
+	writeTempl(w, r, templates.Index(baseURL, maxExpiry), "index")
 }
 
 func renderAbout(w http.ResponseWriter, r *http.Request, bld build.Info, latest string, baseURL string) {
