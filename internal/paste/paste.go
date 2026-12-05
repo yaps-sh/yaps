@@ -3,6 +3,7 @@ package paste
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -10,10 +11,15 @@ import (
 	"github.com/alecthomas/chroma/v3/lexers"
 	"github.com/yaps-sh/yaps/internal/database"
 	"github.com/yaps-sh/yaps/internal/database/sqlc"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 const (
-	base62Alphabet        = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+	// idAlphabet is lowercase letters and digits without the look-alikes
+	// 0/o and 1/l/i, so IDs are easy to read aloud and retype.
+	idAlphabet            = "23456789abcdefghjkmnpqrstuvwxyz"
+	maxIDAttempts         = 5
 	defaultReaperInterval = 15 * time.Minute
 )
 
@@ -67,11 +73,6 @@ func (p *Paste) GetForPreview(ctx context.Context, id string) (*Entry, error) {
 }
 
 func (p *Paste) Create(ctx context.Context, params CreateParams) (*Entry, error) {
-	id, err := generateID(params.IDLength)
-	if err != nil {
-		return nil, fmt.Errorf("failed to generate ID: %w", err)
-	}
-
 	language := params.Language
 	var resolvedLanguage string
 	if language != nil && *language != "" {
@@ -86,20 +87,36 @@ func (p *Paste) Create(ctx context.Context, params CreateParams) (*Entry, error)
 
 	filename := params.Filename
 
-	err = p.db.WriteQueries.CreatePaste(
-		ctx, sqlc.CreatePasteParams{
-			ID:               id,
-			Filename:         filename,
-			DetectedLanguage: resolvedLanguage,
-			Content:          params.Content,
-			SizeBytes:        sizeBytes,
-			ExpiresAt:        expiresAt.Format(time.RFC3339),
-			CreatedAt:        now.Format(time.RFC3339),
-			BurnAfterRead:    boolToInt(params.BurnAfterRead),
-		},
-	)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create paste: %w", err)
+	var id string
+	for attempt := 1; ; attempt++ {
+		var err error
+		id, err = newID(params.IDLength)
+		if err != nil {
+			return nil, fmt.Errorf("failed to generate ID: %w", err)
+		}
+
+		err = p.db.WriteQueries.CreatePaste(
+			ctx, sqlc.CreatePasteParams{
+				ID:               id,
+				Filename:         filename,
+				DetectedLanguage: resolvedLanguage,
+				Content:          params.Content,
+				SizeBytes:        sizeBytes,
+				ExpiresAt:        expiresAt.Format(time.RFC3339),
+				CreatedAt:        now.Format(time.RFC3339),
+				BurnAfterRead:    boolToInt(params.BurnAfterRead),
+			},
+		)
+		if err == nil {
+			break
+		}
+		if !isIDCollision(err) {
+			return nil, fmt.Errorf("failed to create paste: %w", err)
+		}
+		if attempt >= maxIDAttempts {
+			return nil, fmt.Errorf("failed to create paste: no free ID after %d attempts", attempt)
+		}
+		slog.WarnContext(ctx, "paste ID collision, retrying", "attempt", attempt)
 	}
 
 	return &Entry{
@@ -248,30 +265,49 @@ func boolToInt(b bool) int64 {
 	return 0
 }
 
+// newID is generateID, swappable in tests to force collisions.
+var newID = generateID
+
+// generateID returns a random ID of the given length drawn from idAlphabet.
+// Bytes from crypto/rand at or above the largest multiple of the alphabet
+// size are rejected, so every character is equally likely.
 func generateID(length int) (string, error) {
 	if length <= 0 {
 		return "", fmt.Errorf("id length must be greater than zero, got %d", length)
 	}
 
-	b := make([]byte, length)
-	alphabetLength := byte(len(base62Alphabet))
-	maxValid := byte(256 - (256 % int(alphabetLength)))
-	buf := make([]byte, 1)
+	const alphabetLength = len(idAlphabet)
+	const maxValid = 256 - (256 % alphabetLength)
 
-	for i := range length {
-		for {
-			if _, err := rand.Read(buf); err != nil {
-				return "", fmt.Errorf("failed to read random bytes: %w", err)
+	b := make([]byte, 0, length)
+	buf := make([]byte, length*2)
+
+	for len(b) < length {
+		if _, err := rand.Read(buf); err != nil {
+			return "", fmt.Errorf("failed to read random bytes: %w", err)
+		}
+		for _, c := range buf {
+			if int(c) >= maxValid {
+				continue
 			}
-
-			if buf[0] < maxValid {
-				b[i] = base62Alphabet[buf[0]%alphabetLength]
+			b = append(b, idAlphabet[int(c)%alphabetLength])
+			if len(b) == length {
 				break
 			}
 		}
 	}
 
 	return string(b), nil
+}
+
+// isIDCollision reports whether err is SQLite rejecting a duplicate paste ID.
+func isIDCollision(err error) bool {
+	var sqliteErr *sqlite.Error
+	if !errors.As(err, &sqliteErr) {
+		return false
+	}
+	code := sqliteErr.Code()
+	return code == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY || code == sqlite3.SQLITE_CONSTRAINT_UNIQUE
 }
 
 func detectLanguage(filename *string, content string) string {
