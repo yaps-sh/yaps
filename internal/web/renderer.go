@@ -53,7 +53,9 @@ func renderHighlightCSS(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(css))
 }
 
-func renderView(w http.ResponseWriter, r *http.Request, entry *paste.Entry, ext string, baseURL string) {
+func renderView(
+	w http.ResponseWriter, r *http.Request, entry *paste.Entry, ext string, baseURL string, notice templates.ViewNotice,
+) {
 	highlighted, err := highlight(entry.DetectedLanguage, ext, entry.Content)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to highlight", "err", err)
@@ -61,5 +63,5 @@ func renderView(w http.ResponseWriter, r *http.Request, entry *paste.Entry, ext 
 		return
 	}
 
-	writeTempl(w, r, templates.View(entry, highlighted, baseURL), "view")
+	writeTempl(w, r, templates.View(entry, highlighted, baseURL, notice), "view")
 }

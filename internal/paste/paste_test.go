@@ -133,18 +133,75 @@ func TestRunViewFlusherFlushesOnShutdown(t *testing.T) {
 	}
 }
 
-func TestBurnAfterReadIsUnchanged(t *testing.T) {
+func TestGetNeverBurns(t *testing.T) {
 	svc := newTestService(t)
 	e := createPaste(t, svc, true)
 	ctx := context.Background()
 
-	for i := range 2 {
+	for i := range 5 {
 		if _, err := svc.Get(ctx, e.ID); err != nil {
-			t.Fatalf("read %d: %v", i+1, err)
+			t.Fatalf("Get %d: %v", i+1, err)
 		}
 	}
+}
+
+func TestConsumeBurnsExactlyOnce(t *testing.T) {
+	svc := newTestService(t)
+	e := createPaste(t, svc, true)
+	ctx := context.Background()
+
+	got, err := svc.Consume(ctx, e.ID)
+	if err != nil {
+		t.Fatalf("first Consume: %v", err)
+	}
+	if got.Content != "hello world" {
+		t.Fatalf("content = %q", got.Content)
+	}
+
+	if _, err := svc.Consume(ctx, e.ID); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("second Consume: err = %v, want sql.ErrNoRows", err)
+	}
 	if _, err := svc.Get(ctx, e.ID); !errors.Is(err, sql.ErrNoRows) {
-		t.Fatalf("read after burn: err = %v, want sql.ErrNoRows", err)
+		t.Fatalf("Get after burn: err = %v, want sql.ErrNoRows", err)
+	}
+}
+
+func TestConcurrentConsumeOnlyOneWins(t *testing.T) {
+	svc := newTestService(t)
+	e := createPaste(t, svc, true)
+	ctx := context.Background()
+
+	var (
+		wg   sync.WaitGroup
+		mu   sync.Mutex
+		wins int
+	)
+	for range 10 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := svc.Consume(ctx, e.ID); err == nil {
+				mu.Lock()
+				wins++
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	if wins != 1 {
+		t.Fatalf("%d readers got the burn paste, want exactly 1", wins)
+	}
+}
+
+func TestConsumeKeepsOrdinaryPastes(t *testing.T) {
+	svc := newTestService(t)
+	e := createPaste(t, svc, false)
+	ctx := context.Background()
+
+	for i := range 3 {
+		if _, err := svc.Consume(ctx, e.ID); err != nil {
+			t.Fatalf("Consume %d: %v", i+1, err)
+		}
 	}
 }
 

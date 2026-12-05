@@ -28,9 +28,21 @@ templ About(bld build.Info, latest string, baseURL string) {
 	}
 }
 
-templ View(entry *paste.Entry, highlighted string, baseURL string) {
-	@layout(title(ctx, entry), ogHead(entry, baseURL)) {
-		@view(entry, highlighted)
+templ View(entry *paste.Entry, highlighted string, baseURL string, notice ViewNotice) {
+	if entry.BurnAfterRead {
+		@layout(burnTitle(ctx), burnHead(entry, baseURL)) {
+			@view(entry, highlighted, notice)
+		}
+	} else {
+		@layout(title(ctx, entry), ogHead(entry, baseURL)) {
+			@view(entry, highlighted, notice)
+		}
+	}
+}
+
+templ BurnConfirm(entry *paste.Entry, baseURL string) {
+	@layout(burnTitle(ctx), burnHead(entry, baseURL)) {
+		@burnConfirm()
 	}
 }
 
@@ -59,6 +71,18 @@ templ ogHead(entry *paste.Entry, baseURL string) {
 	@metaHead(ogTitle(ctx, entry), ogDescription(entry), fmt.Sprintf("%s/%s", baseURL, entry.ID), "article", "summary_large_image")
 	<meta property="og:image" content={ ogImageURL(entry, baseURL) }/>
 	<meta name="twitter:image" content={ ogImageURL(entry, baseURL) }/>
+}
+
+const burnDescription = "This paste is deleted after it is read once."
+
+func burnTitle(ctx context.Context) string {
+	return siteName(ctx) + " - burn after read"
+}
+
+// burnHead deliberately leaves out the filename and the OG image, so a link
+// preview reveals nothing about the paste.
+templ burnHead(entry *paste.Entry, baseURL string) {
+	@metaHead("Burn-after-read paste", burnDescription, fmt.Sprintf("%s/%s", baseURL, entry.ID), "article", "summary")
 }
 
 func title(ctx context.Context, entry *paste.Entry) string {
