@@ -68,6 +68,7 @@ func run() error {
 		"config",
 		"database.path", cfg.Database.Path,
 		"http.base_url", cfg.HTTP.BaseURL,
+		"http.site_name", cfg.SiteName(),
 		"paste.id_length", cfg.Paste.IDLength,
 		"paste.defaults.anonymous.expiry_length", cfg.Paste.Defaults.Anonymous.ExpiryLength,
 		"paste.defaults.anonymous.max_size", cfg.Paste.Defaults.Anonymous.MaxSize,
@@ -109,7 +110,7 @@ func run() error {
 	}
 	defer closeWithTimeout("database", db.Close)
 
-	ogCache, err := ogimage.NewCache("data/ogimages")
+	ogCache, err := ogimage.NewCache("data/ogimages", cfg.SiteName())
 	if err != nil {
 		return fmt.Errorf("create og image cache: %w", err)
 	}
@@ -161,10 +162,12 @@ func run() error {
 	)
 
 	r.Use(compressor.Handler)
+	r.Use(webHandler.SiteContext)
 
 	r.Get("/", webHandler.Index)
 	r.Get("/about", webHandler.About)
 	r.Get("/static/chroma.css", webHandler.HighlightCSS)
+	r.Handle("/static/fonts/*", web.StaticFonts())
 	r.Get("/robots.txt", webHandler.RobotsTXT)
 
 	r.Route(

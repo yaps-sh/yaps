@@ -37,7 +37,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 	}
 	t.Cleanup(func() { _ = db.Close(ctx) })
 
-	og, err := ogimage.NewCache(filepath.Join(dir, "og"))
+	og, err := ogimage.NewCache(filepath.Join(dir, "og"), cfg.SiteName())
 	if err != nil {
 		t.Fatalf("og cache: %v", err)
 	}
