@@ -3,6 +3,7 @@ package paste
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -10,16 +11,22 @@ import (
 	"github.com/alecthomas/chroma/v3/lexers"
 	"github.com/yaps-sh/yaps/internal/database"
 	"github.com/yaps-sh/yaps/internal/database/sqlc"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 const (
-	base62Alphabet        = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+	// idAlphabet is lowercase letters and digits without the look-alikes
+	// 0/o and 1/l/i, so IDs are easy to read aloud and retype.
+	idAlphabet            = "23456789abcdefghjkmnpqrstuvwxyz"
+	maxIDAttempts         = 5
 	defaultReaperInterval = 15 * time.Minute
 )
 
 type Paste struct {
 	db       *database.Database
 	onDelete func(id string)
+	views    *viewCounter
 }
 
 type Entry struct {
@@ -45,7 +52,8 @@ type CreateParams struct {
 
 func New(db *database.Database) *Paste {
 	return &Paste{
-		db: db,
+		db:    db,
+		views: newViewCounter(),
 	}
 }
 
@@ -67,11 +75,6 @@ func (p *Paste) GetForPreview(ctx context.Context, id string) (*Entry, error) {
 }
 
 func (p *Paste) Create(ctx context.Context, params CreateParams) (*Entry, error) {
-	id, err := generateID(params.IDLength)
-	if err != nil {
-		return nil, fmt.Errorf("failed to generate ID: %w", err)
-	}
-
 	language := params.Language
 	var resolvedLanguage string
 	if language != nil && *language != "" {
@@ -86,20 +89,36 @@ func (p *Paste) Create(ctx context.Context, params CreateParams) (*Entry, error)
 
 	filename := params.Filename
 
-	err = p.db.WriteQueries.CreatePaste(
-		ctx, sqlc.CreatePasteParams{
-			ID:               id,
-			Filename:         filename,
-			DetectedLanguage: resolvedLanguage,
-			Content:          params.Content,
-			SizeBytes:        sizeBytes,
-			ExpiresAt:        expiresAt.Format(time.RFC3339),
-			CreatedAt:        now.Format(time.RFC3339),
-			BurnAfterRead:    boolToInt(params.BurnAfterRead),
-		},
-	)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create paste: %w", err)
+	var id string
+	for attempt := 1; ; attempt++ {
+		var err error
+		id, err = newID(params.IDLength)
+		if err != nil {
+			return nil, fmt.Errorf("failed to generate ID: %w", err)
+		}
+
+		err = p.db.WriteQueries.CreatePaste(
+			ctx, sqlc.CreatePasteParams{
+				ID:               id,
+				Filename:         filename,
+				DetectedLanguage: resolvedLanguage,
+				Content:          params.Content,
+				SizeBytes:        sizeBytes,
+				ExpiresAt:        expiresAt.Format(time.RFC3339),
+				CreatedAt:        now.Format(time.RFC3339),
+				BurnAfterRead:    boolToInt(params.BurnAfterRead),
+			},
+		)
+		if err == nil {
+			break
+		}
+		if !isIDCollision(err) {
+			return nil, fmt.Errorf("failed to create paste: %w", err)
+		}
+		if attempt >= maxIDAttempts {
+			return nil, fmt.Errorf("failed to create paste: no free ID after %d attempts", attempt)
+		}
+		slog.WarnContext(ctx, "paste ID collision, retrying", "attempt", attempt)
 	}
 
 	return &Entry{
@@ -115,7 +134,40 @@ func (p *Paste) Create(ctx context.Context, params CreateParams) (*Entry, error)
 	}, nil
 }
 
+// Get returns a paste for display. Ordinary pastes are read from the read pool
+// and never touch the writer; only burn-after-read pastes need a write
+// transaction, because reading them changes their state.
 func (p *Paste) Get(ctx context.Context, id string) (*Entry, error) {
+	// Read the buffered count before the stored one. If a flush commits in
+	// between, the displayed count can briefly include a batch twice, but it
+	// can never drop below the true count (which reading in the other order
+	// allowed: old stored value, batch already cleared from the buffer).
+	buffered := p.views.get(id)
+
+	row, err := p.db.ReadQueries.GetPaste(
+		ctx, sqlc.GetPasteParams{
+			ID:  id,
+			Now: time.Now().UTC().Format(time.RFC3339),
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	if row.BurnAfterRead != 0 {
+		return p.getBurn(ctx, id)
+	}
+
+	e, err := fromRow(row)
+	if err != nil {
+		return nil, fmt.Errorf("failed to convert row to entry: %w", err)
+	}
+	e.ViewCount += buffered
+
+	return e, nil
+}
+
+func (p *Paste) getBurn(ctx context.Context, id string) (*Entry, error) {
 	tx, err := p.db.Writer().BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to begin tx: %w", err)
@@ -130,6 +182,8 @@ func (p *Paste) Get(ctx context.Context, id string) (*Entry, error) {
 
 	q := p.db.WriteQueries.WithTx(tx)
 
+	// Re-read inside the transaction so two concurrent readers can't both see
+	// the pre-burn state.
 	row, err := q.GetPaste(
 		ctx, sqlc.GetPasteParams{
 			ID:  id,
@@ -140,15 +194,13 @@ func (p *Paste) Get(ctx context.Context, id string) (*Entry, error) {
 		return nil, err
 	}
 
-	if row.BurnAfterRead != 0 {
-		if row.ViewCount >= 1 {
-			if err := q.DeletePasteByID(ctx, row.ID); err != nil {
-				return nil, fmt.Errorf("failed to delete burn paste: %w", err)
-			}
-		} else {
-			if err := q.IncrementViewCount(ctx, row.ID); err != nil {
-				return nil, fmt.Errorf("failed to increment view count: %w", err)
-			}
+	if row.ViewCount >= 1 {
+		if err := q.DeletePasteByID(ctx, row.ID); err != nil {
+			return nil, fmt.Errorf("failed to delete burn paste: %w", err)
+		}
+	} else {
+		if err := q.IncrementViewCount(ctx, row.ID); err != nil {
+			return nil, fmt.Errorf("failed to increment view count: %w", err)
 		}
 	}
 
@@ -163,17 +215,6 @@ func (p *Paste) Get(ctx context.Context, id string) (*Entry, error) {
 	}
 
 	return e, nil
-}
-
-func (p *Paste) IncrementViewCount(id string) {
-	go func() {
-		incCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-
-		if err := p.db.WriteQueries.IncrementViewCount(incCtx, id); err != nil {
-			slog.WarnContext(incCtx, "failed to increment view count", "id", id, "err", err)
-		}
-	}()
 }
 
 func (p *Paste) StartReaper(ctx context.Context, interval time.Duration) {
@@ -248,30 +289,49 @@ func boolToInt(b bool) int64 {
 	return 0
 }
 
+// newID is generateID, swappable in tests to force collisions.
+var newID = generateID
+
+// generateID returns a random ID of the given length drawn from idAlphabet.
+// Bytes from crypto/rand at or above the largest multiple of the alphabet
+// size are rejected, so every character is equally likely.
 func generateID(length int) (string, error) {
 	if length <= 0 {
 		return "", fmt.Errorf("id length must be greater than zero, got %d", length)
 	}
 
-	b := make([]byte, length)
-	alphabetLength := byte(len(base62Alphabet))
-	maxValid := byte(256 - (256 % int(alphabetLength)))
-	buf := make([]byte, 1)
+	const alphabetLength = len(idAlphabet)
+	const maxValid = 256 - (256 % alphabetLength)
 
-	for i := range length {
-		for {
-			if _, err := rand.Read(buf); err != nil {
-				return "", fmt.Errorf("failed to read random bytes: %w", err)
+	b := make([]byte, 0, length)
+	buf := make([]byte, length*2)
+
+	for len(b) < length {
+		if _, err := rand.Read(buf); err != nil {
+			return "", fmt.Errorf("failed to read random bytes: %w", err)
+		}
+		for _, c := range buf {
+			if int(c) >= maxValid {
+				continue
 			}
-
-			if buf[0] < maxValid {
-				b[i] = base62Alphabet[buf[0]%alphabetLength]
+			b = append(b, idAlphabet[int(c)%alphabetLength])
+			if len(b) == length {
 				break
 			}
 		}
 	}
 
 	return string(b), nil
+}
+
+// isIDCollision reports whether err is SQLite rejecting a duplicate paste ID.
+func isIDCollision(err error) bool {
+	var sqliteErr *sqlite.Error
+	if !errors.As(err, &sqliteErr) {
+		return false
+	}
+	code := sqliteErr.Code()
+	return code == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY || code == sqlite3.SQLITE_CONSTRAINT_UNIQUE
 }
 
 func detectLanguage(filename *string, content string) string {

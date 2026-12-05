@@ -84,18 +84,20 @@ func run() error {
 		checkCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 		latest, outdated, err := build.CheckLatest(checkCtx, http.DefaultClient, githubOwner, githubRepo, bld)
 		cancel()
-		if err != nil {
-			return fmt.Errorf("version check failed: %w", err)
-		}
 		latestVersion = latest
-		if outdated {
+		switch {
+		case err != nil:
+			// The update check is informational only. A failure here (no outbound network,
+			// GitHub outage, API rate limit) must never prevent the server from starting.
+			slog.Warn("version check failed, continuing without it", "error", err)
+		case outdated:
 			slog.Warn(
 				"newer version available",
 				"current", bld.Version,
 				"latest", latest,
 				"url", "https://github.com/"+githubOwner+"/"+githubRepo+"/releases/latest",
 			)
-		} else {
+		default:
 			slog.Info("version check ok", "version", bld.Version, "latest", latest)
 		}
 	} else {
@@ -120,6 +122,21 @@ func run() error {
 		}
 	})
 	go pasteSvc.StartReaper(ctx, 0)
+
+	// Buffered view counts must be flushed after the HTTP server has drained (so
+	// views recorded by in-flight requests aren't lost) and before the database
+	// closes. The flusher gets its own context, cancelled by this defer, which
+	// runs after srv.Shutdown has returned and before the database defer.
+	flushCtx, stopFlusher := context.WithCancel(context.Background())
+	viewsFlushed := make(chan struct{})
+	go func() {
+		defer close(viewsFlushed)
+		pasteSvc.RunViewFlusher(flushCtx, 0)
+	}()
+	defer func() {
+		stopFlusher()
+		<-viewsFlushed
+	}()
 	webHandler := web.NewHandler(pasteSvc, cfg, bld, latestVersion, ogCache)
 
 	r := chi.NewRouter()
