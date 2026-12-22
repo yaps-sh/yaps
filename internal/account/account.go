@@ -216,7 +216,6 @@ func fromRow(row sqlc.Account) (*Account, error) {
 		ID:        row.ID,
 		Username:  row.Username,
 		CreatedAt: created,
-
 	}
 	if row.DeletionDueAt != nil {
 		due, err := time.Parse(time.RFC3339, *row.DeletionDueAt)
