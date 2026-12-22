@@ -6,8 +6,8 @@ services:
     ports:
       - "3000:3000"
     volumes:
-      - ./config.toml:/data/config.toml:ro
-      - yaps-data:/data/data
+      - ./config.toml:/app/config.toml:ro
+      - yaps-data:/app/data
 
 volumes:
   yaps-data:

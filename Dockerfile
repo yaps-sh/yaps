@@ -2,13 +2,13 @@ FROM alpine:3
 
 RUN apk add --no-cache ca-certificates \
     && addgroup -S yaps && adduser -S yaps -G yaps \
-    && mkdir -p /data/data && chown -R yaps:yaps /data
+    && mkdir -p /app/data && chown -R yaps:yaps /app
 
 ARG TARGETPLATFORM
 COPY $TARGETPLATFORM/yaps /usr/local/bin/yaps
 
 USER yaps
-WORKDIR /data
+WORKDIR /app
 
 EXPOSE 3000
 
