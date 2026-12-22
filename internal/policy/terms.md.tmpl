@@ -1,0 +1,93 @@
+Effective {{.Date}}
+
+{{.Site}} is run by {{.Operator}} ("we"). These terms apply when you use {{.Site}}. If you don't agree with them, please don't use it.
+
+{{.Site}} runs on [YAPS](https://github.com/yaps-sh/yaps), open source software that anyone can host. The YAPS project and its contributors don't run this site, can't see or remove anything on it, and aren't part of these terms. As far as the law allows, they aren't responsible for this site or its content. The software itself is covered by its AGPL-3.0 license.
+
+## Who can use {{.Site}}
+
+You must be at least 13, or older if the law where you live requires it to agree to these terms yourself.{{if .Accounts}} You can post without an account.{{end}}
+{{if .Accounts}}
+## Your account
+
+You sign in with a passkey, and we give you a random username. We can change a username, for example if a combination turns out to be offensive.
+
+Keep your passkeys and recovery codes safe. We don't have your email address, so if you lose all of them we may not be able to get you back in.
+
+You are responsible for what is done with your account.
+
+You can delete your account at any time in settings. Your pastes are hidden right away, and your account and pastes are deleted after 7 days. Signing in during those 7 days lets you restore the account.
+{{end}}
+## Your content
+
+Your pastes stay yours. You allow us to store, copy, format and display them, and to make preview images, only as needed to run {{.Site}}. That permission ends when a paste is deleted, except for copies we have a legal duty to keep.
+
+Only post what you have the right to post.
+
+## Who can see a paste
+{{if .Accounts}}
+| Type | Who can open it |
+| --- | --- |
+| Private | You and the people you add |
+| Unlisted | Anyone who has or guesses the link |
+| Public | Anyone, and it is listed on your profile |
+
+Pastes without an account are unlisted. Pastes made with an account always show your username.
+{{else}}
+Anyone who has or guesses the link to a paste can open it.
+{{end}}
+Whoever runs this site can open every paste{{if .Accounts}}, including private ones{{end}}. Don't post passwords, keys or anything else you can't afford to have seen.
+
+## What you can't post or do
+
+- Sexual or abusive content involving a minor
+- Intimate images of someone shared without their consent, or links to them
+- Malware, phishing pages or instructions meant to harm someone's systems. Clearly labeled security research is fine
+- Someone else's private information, passwords or keys
+- Threats, harassment, or content that promotes violence or terrorism
+- Content that infringes someone's copyright or other rights, or is otherwise illegal
+- Spam
+- Attempts to get around limits or access controls, to overload the service, or to collect pastes in bulk
+
+We don't check pastes before they are posted. If one breaks these terms, tell us: {{.Contact}}. We can remove content{{if .Accounts}} or close an account{{end}} when these terms are broken or the law requires it, and we report apparent child sexual abuse material to the authorities responsible for it.
+
+## Copyright
+
+If a paste infringes your copyright, tell us and include the paste's link and details of your work: {{.Contact}}.
+{{if .CopyrightAgent}}
+Formal notices under US law go to our designated agent: {{.CopyrightAgent}}
+
+The notice must include:
+
+- Your physical or electronic signature, or that of someone authorized to act for you
+- The work you say is infringed
+- The link to the paste
+- Your address, phone number or email address
+- A statement that you believe in good faith that the use isn't authorized by the owner, its agent or the law
+- A statement that the notice is accurate and, under penalty of perjury, that you are the owner or authorized to act for the owner
+
+If your paste was removed by mistake, you can send a counter-notice to the same address with your signature, what was removed and where it was, a statement under penalty of perjury that you believe in good faith it was removed by mistake, your name, address and phone number, and your consent to the jurisdiction of the federal court for your district (or, outside the United States, any district where we can be found) and to accept legal papers from the person who sent the notice. We may pass it to that person.
+{{if .Accounts}}
+We close the accounts of people who repeatedly infringe copyright.
+{{end}}{{end}}
+## Availability
+
+{{.Site}} may change, break or stop. Pastes expire, and we can remove them at any time. Keep your own copy of anything you need. If we plan to shut down, we will try to give notice on the site.
+
+## Disclaimers and liability
+
+{{.Site}} is provided "as is" and "as available", without warranties of any kind, as far as the law allows. Pastes come from other people, and we don't vouch for them. Be careful with code you copy.
+
+As far as the law allows, we are not liable for indirect or consequential losses, or for lost data or profits. Our total liability to you is limited to US$100.
+
+Nothing in these terms limits liability that can't legally be limited, or takes away rights you have as a consumer where you live.
+
+## Other terms
+{{if .Jurisdiction}}
+**Law:** The law and courts of {{.Jurisdiction}} apply. If you are a consumer, you keep any right to use your local law and courts.
+{{end}}
+**Changes:** We will update the date above when these terms change. For important changes, we will post a notice on the site at least 14 days before, unless the law or safety requires it sooner.{{if .Accounts}} If you have an account, we will ask you to accept the new terms.{{end}}
+
+If part of these terms can't be enforced, the rest still applies.
+
+**Contact:** {{.Contact}}.

@@ -1,0 +1,85 @@
+Effective {{.Date}}
+
+{{.Site}} is run by {{.Operator}}{{if .PostalAddress}}, {{.PostalAddress}}{{end}}, who decides how the data below is used (the "controller"). To reach us: {{.Contact}}. This policy covers {{.Site}} only. The YAPS project, which makes the software, doesn't run this site and receives none of this data.
+
+In short: {{if .Accounts}}you can post without an account. {{end}}We don't ask for your name or email, run ads or analytics, track you across sites, or sell your data.
+
+## What we store
+
+| Data | Why | How long |
+| --- | --- | --- |
+| Your pastes: text, filename, language, size, view count, dates{{if .Accounts}}, and who can see them{{end}} | To show them | Until they expire{{if .Accounts}} or you delete them{{end}}. Up to {{.AnonymousExpiry}}{{if .Accounts}} without an account, {{.AccountExpiry}} with one{{end}} |
+| Preview images of pastes{{if .Accounts}} that aren't private{{end}} | To show link previews | Until the paste is deleted |
+| Your IP address, in memory and never saved by YAPS | To limit how fast one visitor can make requests | Usually {{.RateLimitMemory}}, and at most until YAPS restarts |
+{{- if .Accounts}}
+| Your account: random username, join date, and which terms you accepted and when | To run your account | Until 7 days after you delete the account, so you can change your mind |
+| Passkey details: a public key, an ID, a label, dates. Never your fingerprint, face or device PIN | To sign you in | Until you remove the passkey or your account is deleted |
+| Recovery codes, stored only as one-way hashes | To sign you in if you lose your passkey | Until used, replaced or your account is deleted |
+| Sessions: a hashed session ID, browser and device type, last use | To keep you signed in and show you where | 30 days after last use |
+{{- end}}
+| Server logs: time, page address and response, without your IP address | To fix faults and stop attacks | {{if .LogRetention}}{{.LogRetention}}{{else}}Only as long as we need them{{end}} |
+{{- if .BackupRetention}}
+| Backups | To recover from a failure | {{.BackupRetention}} |
+{{- end}}
+
+Pastes can contain personal information that people chose to post. If a paste contains yours, tell us: {{.Contact}}.
+
+## Cookies and browser storage
+
+We only use what the site needs to work:
+{{if .Accounts}}
+- Session cookie: keeps you signed in, for up to 30 days after your last visit.
+{{- end}}
+- Burn-after-read cookie: lets you see a paste you just created without burning it, for up to 24 hours.
+- Line wrap setting: saved in your browser, and never sent to us.
+
+There are no advertising or analytics cookies, and other companies don't collect information about you through {{.Site}} for their own purposes. We don't track you across sites, so nothing changes if your browser sends a "Do Not Track" signal.
+
+## Who can see your data
+
+- **Other people:** {{if .Accounts}}whatever your paste type allows. Your username, join date and public pastes are on your profile, which anyone can see.{{else}}anyone with the link to a paste.{{end}}
+- **Whoever runs this site:** every paste{{if .Accounts}}, including private ones, and accounts{{end}}.
+{{- if .Providers}}
+- **Companies that run our servers:** {{.Providers}}. They process data for us and may keep their own logs, which can include your IP address.
+{{- end}}
+- **Child protection authorities:** we report apparent child sexual abuse material, and keep what the law requires as evidence.
+- **Authorities and courts:** when a valid legal request requires it, or when someone's life or safety is in danger.
+{{- if .CopyrightAgent}}
+- **People in a copyright dispute:** we may pass a notice or counter-notice to the other side.
+{{- end}}
+
+We don't sell or share data for advertising. Apps such as Discord may keep their own copy of a preview image when someone posts a link, and we can't delete those.
+
+## Your choices and rights
+{{if .Accounts}}
+You can delete pastes made with your account, and the account itself, yourself.
+{{end}}
+Depending on where you live, you may also have the right to get a copy of your data, correct it, delete it, limit or object to its use, or move it elsewhere. Contact us and we will answer within one month. We won't treat you differently for asking.
+
+We may need to check that the data is yours{{if .Accounts}}, for example by asking you to sign in{{end}}. We may keep what we have a legal duty to keep, and we will tell you if so.
+
+You can also complain to your local data protection authority.
+
+## Legal reasons for using your data (EU and UK)
+
+- **To provide what you asked for (contract):** pastes{{if .Accounts}}, accounts, passkeys and sessions{{end}}.
+- **Legitimate interests:** limits on requests, server logs and backups. Our interest is keeping the site safe and working.
+- **Legal duty or legitimate interests:** handling legal requests and reports to authorities.
+
+We don't make decisions with legal effects by automated means.
+{{if .ServerLocation}}
+## Where data is kept
+
+Our servers are in {{.ServerLocation}}. If you live elsewhere, your data is transferred there.
+{{end}}
+## Children
+
+{{.Site}} is not for children under 13, and we don't knowingly collect their data. If you think a child has given us personal information, contact us and we will delete it.
+
+## Security
+
+{{if .HTTPS}}Connections are encrypted. {{end}}{{if .Accounts}}Session IDs and recovery codes are stored only as hashes. {{end}}Pastes themselves are not end-to-end encrypted. No system is perfectly secure, and if a breach puts you at risk we will post a notice on the site and tell the authorities when the law requires it.
+
+## Changes
+
+We will update the date above when this policy changes, and post a notice on the site at least 14 days before any important change.
