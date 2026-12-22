@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/alecthomas/chroma/v3/lexers"
 	"github.com/yaps-sh/yaps/internal/database"
 	"github.com/yaps-sh/yaps/internal/database/sqlc"
 	"modernc.org/sqlite"
@@ -318,22 +317,4 @@ func isIDCollision(err error) bool {
 	}
 	code := sqliteErr.Code()
 	return code == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY || code == sqlite3.SQLITE_CONSTRAINT_UNIQUE
-}
-
-func detectLanguage(filename *string, content string) string {
-	if filename != nil && *filename != "" {
-		if lexer := lexers.Match(*filename); lexer != nil {
-			slog.Debug("detected language from filename", "language", lexer.Config().Name)
-			return lexer.Config().Name
-		}
-	}
-
-	if lexer := lexers.Analyse(content); lexer != nil {
-		slog.Debug("detected language", "language", lexer.Config().Name)
-		return lexer.Config().Name
-	}
-
-	slog.Debug("falling back to plaintext")
-
-	return "plaintext"
 }
