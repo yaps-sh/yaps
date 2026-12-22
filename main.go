@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"flag"
 	"fmt"
@@ -28,6 +29,9 @@ const shutdownTimeout = 10 * time.Second
 
 const githubOwner = "yaps-sh"
 const githubRepo = "yaps"
+
+//go:embed CHANGELOG.md
+var changelog string
 
 func main() {
 	if err := run(); err != nil {
@@ -167,6 +171,7 @@ func run() error {
 
 	r.Get("/", webHandler.Index)
 	r.Get("/about", webHandler.About)
+	r.Get("/changelog", web.Changelog(changelog, cfg.HTTP.BaseURL))
 	r.Get("/static/code.css", webHandler.HighlightCSS)
 	r.Get("/static/app.css", web.AppCSS)
 	r.Handle("/static/fonts/*", web.StaticFonts())
