@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"time"
 )
 
@@ -56,7 +57,8 @@ func CheckHealth(ctx context.Context, listenAddr string) error {
 
 	ctx, cancel := context.WithTimeout(ctx, healthTimeout+time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+net.JoinHostPort(host, port)+healthPath, nil)
+	target := url.URL{Scheme: "http", Host: net.JoinHostPort(host, port), Path: healthPath}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
 	if err != nil {
 		return err
 	}

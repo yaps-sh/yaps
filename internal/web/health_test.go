@@ -45,3 +45,13 @@ func TestHealth(t *testing.T) {
 		t.Error("a stopped server should be unhealthy")
 	}
 }
+
+// A zone's "%" has to be escaped in the URL. Nothing listens there, so reaching
+// the dial is enough.
+func TestCheckHealthAcceptsIPv6Zone(t *testing.T) {
+	err := CheckHealth(context.Background(), "[fe80::1%eth0]:1")
+	var opErr *net.OpError
+	if !errors.As(err, &opErr) || opErr.Op != "dial" {
+		t.Errorf("CheckHealth = %v, want a dial error", err)
+	}
+}
