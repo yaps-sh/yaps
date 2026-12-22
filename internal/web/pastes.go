@@ -138,6 +138,11 @@ func (h *Handler) DeletePaste(w http.ResponseWriter, r *http.Request) {
 	h.changed(w, r, "/pastes", h.pasteSvc.Delete(r.Context(), chi.URLParam(r, "id"), viewerID(r)))
 }
 
+// LeavePaste takes a paste off the list of what others shared with someone.
+func (h *Handler) LeavePaste(w http.ResponseWriter, r *http.Request) {
+	h.changed(w, r, "/pastes/shared", h.pasteSvc.Leave(r.Context(), chi.URLParam(r, "id"), viewerID(r)))
+}
+
 func (h *Handler) changed(w http.ResponseWriter, r *http.Request, next string, err error) {
 	switch {
 	case errors.Is(err, sql.ErrNoRows):

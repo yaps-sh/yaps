@@ -74,6 +74,7 @@ templ Settings(d SettingsData) {
 					<p class="small">Hides your pastes right away, then deletes everything after 7 days.</p>
 					<a href="/settings/delete" class="btn line danger">Delete account</a>
 				</section>
+				<p class="small"><a href="/settings/data" class="quiet">Your data</a></p>
 			</div>
 		</main>
 	}
@@ -121,6 +122,7 @@ templ DeleteAccount(username string, pastes int64, message string) {
 					}
 					After 7 days, everything is deleted for good. Sign in before then to restore your account.
 				</p>
+				<p class="small">If you want <a href="/settings/data">a copy of your data</a>, get it first.</p>
 				@formError(message)
 				<form method="post" class="stack">
 					<label class="field">

@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/andybalholm/brotli"
@@ -38,6 +39,10 @@ func (h *Handler) Router(changelog string, ping func(context.Context) error) htt
 	r.Use(httplog.RequestLogger(slog.Default(), &httplog.Options{
 		Schema:        logSchema,
 		RecoverPanics: true,
+		// These addresses are secrets.
+		Skip: func(r *http.Request, _ int) bool {
+			return strings.HasPrefix(r.URL.Path, "/link/")
+		},
 	}))
 
 	r.Use(middleware.CleanPath)
@@ -70,6 +75,7 @@ func (h *Handler) Router(changelog string, ping func(context.Context) error) htt
 			h.pageRoutes(r, changelog)
 			if h.accountSvc != nil {
 				r.Group(h.accountRoutes)
+				r.Route("/admin", h.adminRoutes)
 			}
 
 			if h.policies != nil {
@@ -128,6 +134,15 @@ func (h *Handler) accountRoutes(r chi.Router) {
 	r.Post("/restore", h.Restore)
 	r.Get("/u/{name}", h.Profile)
 
+	r.Get("/link/{token}", h.LinkPage)
+	r.With(signinLimit).Post("/link/{token}/options", h.LinkOptions)
+	r.With(signinLimit).Post("/link/{token}", h.UseLink)
+
+	report := limits.Report
+	reportLimit := reporterLimit(report.MaxRequests, time.Duration(report.Window), "You've sent a lot of reports. Try again later.")
+	r.Get("/{id:[a-zA-Z0-9]+}/report", h.ReportPage)
+	r.With(reportLimit).Post("/{id:[a-zA-Z0-9]+}/report", h.Report)
+
 	r.Group(
 		func(r chi.Router) {
 			r.Use(signedIn)
@@ -135,6 +150,7 @@ func (h *Handler) accountRoutes(r chi.Router) {
 			r.Get("/pastes", h.OwnPastes)
 			r.Get("/pastes/shared", h.SharedPastes)
 			r.Post("/{id:[a-zA-Z0-9]+}/delete", h.DeletePaste)
+			r.Post("/{id:[a-zA-Z0-9]+}/leave", h.LeavePaste)
 
 			r.Get("/confirm", h.ConfirmPage)
 			r.With(signinLimit).Post("/confirm/options", h.ConfirmOptions)
@@ -177,6 +193,9 @@ func (h *Handler) accountRoutes(r chi.Router) {
 			r.Post("/settings/recovery-codes", h.NewRecoveryCodes)
 			r.Get("/settings/delete", h.DeleteAccountPage)
 			r.Post("/settings/delete", h.DeleteAccount)
+			r.Get("/settings/data", h.YourData)
+			r.Post("/settings/data", h.RequestData)
+			r.Get("/settings/data/{request:[0-9]+}/file", h.DownloadData)
 		},
 	)
 }

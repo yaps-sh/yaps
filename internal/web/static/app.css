@@ -685,7 +685,7 @@ body:has(.view) .site-header {
   text-underline-offset: 3px;
 }
 
-.owner-actions + .actions {
+.actions + .actions {
   margin-top: 12px;
 }
 
@@ -816,11 +816,13 @@ body:has(.view) .site-header {
   gap: 4px 24px;
 }
 
-.form-error {
+.form-error,
+.error-text {
   color: var(--error);
 }
 
 .prose a.quiet,
+.wide a.quiet,
 button.quiet {
   padding: 10px 0;
   border: 0;
@@ -830,6 +832,7 @@ button.quiet {
 }
 
 .prose a.quiet:hover,
+.wide a.quiet:hover,
 button.quiet:hover {
   color: var(--fg);
 }
@@ -862,7 +865,8 @@ button.quiet:hover {
 
 .input,
 .field input,
-.field select {
+.field select,
+.field textarea {
   min-width: 0;
   min-height: 44px;
   padding: 0 var(--inset);
@@ -871,6 +875,23 @@ button.quiet:hover {
   background: var(--raised);
   color: var(--fg);
   font-size: 15px;
+}
+
+.field textarea {
+  padding-block: 10px;
+  resize: vertical;
+}
+
+fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.stack > legend {
+  margin-bottom: 12px;
+  padding: 0;
+  color: var(--fg);
 }
 
 /* The browser's own arrow sits too close to the edge. */
@@ -889,6 +910,7 @@ select.input,
   .input,
   .field input,
   .field select,
+  .field textarea,
   .lang-search {
     font-size: 16px;
   }
@@ -949,7 +971,8 @@ select.input,
 
 .tabs {
   display: flex;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 0 24px;
 }
 
 .tabs a {
@@ -1038,8 +1061,32 @@ select.input,
   border-radius: 0 8px 8px 0;
 }
 
-.table .strong {
+.table .strong,
+.reports .strong {
   color: var(--fg);
+}
+
+/* Rows keep their height when they have a button. */
+.table td .quiet {
+  padding: 0;
+}
+
+.selectable {
+  display: flex;
+  gap: 12px;
+}
+
+.selectable input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+  accent-color: var(--fg);
+}
+
+.selected {
+  min-width: 100px;
+  font-size: 14px;
 }
 
 .paste-link {
@@ -1061,6 +1108,78 @@ select.input,
   font: 13px/20px var(--mono);
 }
 
+/* Admin dashboard */
+
+.parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 24px 48px;
+  width: 100%;
+  margin-top: 16px;
+}
+
+.part {
+  width: 100%;
+}
+
+.part > .row,
+.part > form {
+  max-width: 620px;
+  margin-top: 12px;
+}
+
+.part .rows a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.part dl {
+  margin: 4px 0 0;
+}
+
+.part dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.part dd {
+  margin: 0;
+  color: var(--fg);
+}
+
+/* What people wrote, with their line breaks. */
+.written {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.margin h2 {
+  margin-top: 20px;
+  color: var(--fg);
+  font: 500 14px/24px var(--sans);
+}
+
+.reports {
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  list-style: none;
+}
+
+.reports li + li {
+  margin-top: 12px;
+}
+
+.reports a {
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* Settings and dialogs */
 
 .settings section {
@@ -1075,6 +1194,11 @@ select.input,
 
 .settings section > * {
   margin: 0;
+}
+
+.settings section > form.stack {
+  width: 100%;
+  max-width: 460px;
 }
 
 .settings h2 + .small {
@@ -1105,7 +1229,8 @@ select.input,
   color: var(--muted);
 }
 
-.prose .underline {
+.prose .underline,
+.wide a.underline {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -1139,6 +1264,10 @@ select.input,
   gap: 8px;
 }
 
+.stack > .join {
+  width: 100%;
+}
+
 .join input {
   flex: 1;
 }
@@ -1157,6 +1286,10 @@ dialog {
   background: var(--raised);
   box-shadow: var(--shadow);
   color: var(--muted);
+}
+
+.stack > dialog {
+  margin: auto;
 }
 
 dialog::backdrop {
@@ -1309,8 +1442,8 @@ dialog h2 {
   }
 
   .owner-actions {
-    flex-direction: row;
-    gap: 20px;
+    flex-flow: row wrap;
+    gap: 0 20px;
     margin-top: 4px;
   }
 

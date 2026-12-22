@@ -22,6 +22,9 @@ templ layout(title string, head templ.Component) {
 				<a href="/" class="brand">{ brandHead(ctx) }<span>{ brandTail(ctx) }</span></a>
 				<nav class="site-nav" aria-label="Site">
 					if user := Username(ctx); user != "" {
+						if Admin(ctx) {
+							<a href="/admin" aria-current?={ isCurrent(ctx, "/admin") }>Admin</a>
+						}
 						<a href="/pastes" aria-current?={ isCurrent(ctx, "/pastes") }>Your pastes</a>
 						<details class="menu">
 							<summary class="menu-user">{ user }@icon("caret-down")</summary>

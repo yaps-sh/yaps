@@ -15,6 +15,7 @@ import (
 	"github.com/yaps-sh/yaps/internal/account"
 	"github.com/yaps-sh/yaps/internal/build"
 	"github.com/yaps-sh/yaps/internal/config"
+	"github.com/yaps-sh/yaps/internal/moderation"
 	"github.com/yaps-sh/yaps/internal/ogimage"
 	"github.com/yaps-sh/yaps/internal/paste"
 	"github.com/yaps-sh/yaps/internal/policy"
@@ -23,8 +24,9 @@ import (
 
 type Handler struct {
 	pasteSvc *paste.Paste
-	// Nil when accounts are off.
-	accountSvc *account.Service
+	// Nil when passkeys can't work on this address.
+	accountSvc    *account.Service
+	moderationSvc *moderation.Service
 	// Nil when policies are off.
 	policies      *policy.Policies
 	anonymous     tier
@@ -35,6 +37,7 @@ type Handler struct {
 	ogCache       *ogimage.Cache
 	owners        *ownerSigner
 	about         string
+	startedAt     time.Time
 }
 
 type tier struct {
@@ -94,12 +97,13 @@ type ErrorResponse struct {
 }
 
 func NewHandler(
-	pasteSvc *paste.Paste, accountSvc *account.Service, policies *policy.Policies,
+	pasteSvc *paste.Paste, accountSvc *account.Service, moderationSvc *moderation.Service, policies *policy.Policies,
 	cfg *config.Config, bld build.Info, latestVersion string, ogCache *ogimage.Cache,
 ) *Handler {
 	h := &Handler{
 		pasteSvc:      pasteSvc,
 		accountSvc:    accountSvc,
+		moderationSvc: moderationSvc,
 		policies:      policies,
 		anonymous:     newTier(cfg.Paste.Defaults.Anonymous),
 		authenticated: newTier(cfg.Paste.Defaults.Authenticated),
@@ -108,6 +112,7 @@ func NewHandler(
 		latestVersion: latestVersion,
 		ogCache:       ogCache,
 		owners:        newOwnerSigner(),
+		startedAt:     time.Now(),
 	}
 	h.about = h.renderAbout()
 	return h
@@ -223,6 +228,12 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	visitor := h.visitor(r)
+	if err := h.moderationSvc.CheckPost(r.Context(), visitor, req.Content); err != nil {
+		h.rejectPost(w, r, err)
+		return
+	}
+
 	expiresIn := tier.maxExpiry
 	// Compared in seconds, because a huge expires_in overflows as a Duration.
 	if req.ExpiresIn != nil && *req.ExpiresIn <= int64(expiresIn/time.Second) {
@@ -250,6 +261,7 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 			BurnAfterRead: burn,
 			AccountID:     author,
 			Visibility:    visibility,
+			Visitor:       visitor,
 		},
 	)
 
@@ -286,6 +298,18 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 			Visibility:       entry.Visibility,
 		},
 	)
+}
+
+func (h *Handler) rejectPost(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, moderation.ErrBanned):
+		writeJSON(w, http.StatusForbidden, ErrorResponse{Error: bannedMessage})
+	case errors.Is(err, moderation.ErrBlockedContent):
+		writeJSON(w, http.StatusForbidden, ErrorResponse{Error: "An admin removed this text before, so it can't be posted again."})
+	default:
+		slog.ErrorContext(r.Context(), "failed to check a new paste", "err", err)
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "failed to create paste"})
+	}
 }
 
 func (h *Handler) GetPaste(w http.ResponseWriter, r *http.Request) {
@@ -409,6 +433,10 @@ func (h *Handler) rejectBurnRaw(w http.ResponseWriter, id string) {
 
 func (h *Handler) writeFetchError(w http.ResponseWriter, r *http.Request, id string, err error) {
 	if errors.Is(err, sql.ErrNoRows) {
+		if h.hiddenPage(w, r, id) {
+			return
+		}
+
 		h.notFound(w, r, true)
 		return
 	}

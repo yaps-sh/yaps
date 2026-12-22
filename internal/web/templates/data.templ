@@ -1,0 +1,76 @@
+package templates
+
+import (
+	"fmt"
+	"github.com/yaps-sh/yaps/internal/moderation"
+	"time"
+)
+
+templ YourData(requests []moderation.DataRequest, next time.Time, message string) {
+	@layout(siteName(ctx)+" - your data", nil) {
+		<main class="page">
+			<div class="prose settings">
+				<h1>Your data</h1>
+				<p class="small">Ask for a copy of what we store about you, or have it corrected or deleted. An admin answers here within a month.</p>
+				if len(requests) > 0 {
+					<section>
+						<h2>Your requests</h2>
+						<ul class="rows">
+							for _, r := range requests {
+								<li>
+									<span>
+										{ moderation.RequestKindLabel(r.Kind) }
+										<span class="small">{ requestStatus(r) }</span>
+										if r.Reply != "" {
+											<span class="small">{ r.Reply }</span>
+										}
+									</span>
+									if r.Status == moderation.RequestReady && r.HasFile {
+										<a class="quiet underline" href={ templ.URL(fmt.Sprintf("/settings/data/%d/file", r.ID)) }>Download</a>
+									}
+								</li>
+							}
+						</ul>
+					</section>
+				}
+				<section>
+					<h2>New request</h2>
+					if !next.IsZero() {
+						<p class="small">You can make one request every 30 days. The next one is possible on { formatDate(next) }.</p>
+					} else {
+						@formError(message)
+						<form method="post" class="stack">
+							for i, kind := range moderation.RequestKinds {
+								<label class="choice">
+									<input type="radio" name="kind" value={ kind.Value } checked?={ i == 0 }/>
+									<span>{ kind.Label }</span>
+								</label>
+							}
+							<label class="field">
+								Details (optional)
+								<textarea name="message" rows="3" maxlength="1000"></textarea>
+							</label>
+							<div class="row">
+								<button class="btn">Send request</button>
+								<a href="/settings" class="quiet">Cancel</a>
+							</div>
+						</form>
+					}
+				</section>
+			</div>
+		</main>
+	}
+}
+
+func requestStatus(r moderation.DataRequest) string {
+	switch {
+	case r.Status == moderation.RequestReceived:
+		return "Sent " + formatDate(r.CreatedAt) + ". An admin will answer by " + formatDate(r.DueAt())
+	case r.Status == moderation.RequestReady && r.HasFile:
+		return "Ready since " + formatDate(r.ClosedAt) + ". The file is deleted after 30 days"
+	case r.Status == moderation.RequestReady:
+		return "Answered " + formatDate(r.ClosedAt) + ". The file was deleted"
+	default:
+		return "Answered " + formatDate(r.ClosedAt)
+	}
+}

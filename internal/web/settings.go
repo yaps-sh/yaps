@@ -142,6 +142,11 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 	}
 
 	due, err := h.accountSvc.ScheduleDeletion(r.Context(), viewerID(r))
+	if errors.Is(err, account.ErrLastAdmin) {
+		h.deleteAccountPage(w, r, http.StatusBadRequest, "You're the last admin. Make someone else an admin first.")
+		return
+	}
+
 	if err != nil {
 		h.fail(w, r, "delete account", err)
 		return

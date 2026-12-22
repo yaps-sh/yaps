@@ -25,6 +25,10 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice, owner *Ow
 					<p class="notice" role="status">
 						<strong>This paste has been deleted.</strong> You're the only one who will see it. Copy anything you need before leaving this page.
 					</p>
+				case NoticeAdmin:
+					<p class="notice" role="status">
+						<strong>Admin view.</strong> Opening it here doesn't count as a view or burn it.
+					</p>
 			}
 			<div class="paste-code" role="region" aria-label="Paste content">
 				@templ.Raw(hightlighted)
@@ -52,6 +56,7 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice, owner *Ow
 					<p id="expiry" data-expires-at={ entry.ExpiresAt.UTC().Format(time.RFC3339) } title={ "Expires " + entry.ExpiresAt.UTC().Format("Jan 2, 2006 15:04 MST") }>{ timeLeft(entry.ExpiresAt, time.Now()) }</p>
 				}
 			</div>
+			{ children... }
 			if owner != nil {
 				<div class="actions owner-actions">
 					if !ReadOnly(ctx) {
@@ -100,10 +105,14 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice, owner *Ow
 					</a>
 				}
 			</div>
+			if notice != NoticeBurned && notice != NoticeAdmin {
+				@moderationLinks(entry, owner)
+			}
 		</aside>
 	</main>
 	if owner != nil {
 		@ownerDialogs(entry, owner)
+		@dialogScript()
 	}
 	<template id="paste-raw">{ entry.Content }</template>
 	<script>
@@ -307,6 +316,28 @@ templ ownerDialogs(entry *paste.Entry, owner *Owner) {
 			</div>
 		</form>
 	</dialog>
+}
+
+templ moderationLinks(entry *paste.Entry, owner *Owner) {
+	if (siteFrom(ctx).Reports && owner == nil) || Admin(ctx) {
+		<div class="actions owner-actions">
+			if siteFrom(ctx).Reports && owner == nil {
+				<a href={ templ.URL("/" + entry.ID + "/report") } class="action" rel="nofollow">
+					@icon("flag")
+					<span class="label">Report</span>
+				</a>
+			}
+			if Admin(ctx) {
+				<a href={ adminPasteURL(entry.ID) } class="action">
+					@icon("shield-check")
+					<span class="label">Admin view</span>
+				</a>
+			}
+		</div>
+	}
+}
+
+templ dialogScript() {
 	<script>
         (function () {
             document.querySelectorAll('[data-dialog]').forEach((button) => {

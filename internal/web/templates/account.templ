@@ -48,7 +48,14 @@ templ SignUp(message string) {
 	@layout(siteName(ctx)+" - create account", nil) {
 		<main class="page">
 			<div class="prose stack">
-				if !siteFrom(ctx).Signups {
+				if siteFrom(ctx).Invites {
+					<h1>You need an invite to create an account</h1>
+					<p>Ask an admin of this instance for one. You can still paste without an account.</p>
+					<div class="row">
+						<a href="/" class="btn">New paste</a>
+						<a href="/login" class="quiet">Sign in</a>
+					</div>
+				} else if !siteFrom(ctx).Signups {
 					<h1>Sign-ups are closed</h1>
 					<p>You can still paste without an account.</p>
 					<div class="row">
@@ -60,13 +67,17 @@ templ SignUp(message string) {
 					<p>You'll sign in with a passkey instead of a password.</p>
 					@formError(message)
 					@passkeyForm("create", "/signup", "/signup/options", "Create account", "Waiting for your passkey…")
-					if siteFrom(ctx).Policies {
-						<p class="small">By creating an account you confirm that you're 18 or older and agree to the <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>.</p>
-					}
+					@agreement()
 					<p class="small">Already have one? <a href="/login">Sign in</a></p>
 				}
 			</div>
 		</main>
+	}
+}
+
+templ agreement() {
+	if siteFrom(ctx).Policies {
+		<p class="small">By creating an account you confirm that you're 18 or older and agree to the <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>.</p>
 	}
 }
 

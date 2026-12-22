@@ -23,8 +23,33 @@ func RateLimit(maxRequests int, window time.Duration, message string) func(http.
 		}
 	}
 
+	return limitBy(maxRequests, window, message, addressKey())
+}
+
+// reporterLimit counts per account for people who are signed in, so changing
+// networks doesn't help.
+func reporterLimit(maxRequests int, window time.Duration, message string) func(http.Handler) http.Handler {
+	if maxRequests <= 0 {
+		return func(next http.Handler) http.Handler {
+			return next
+		}
+	}
+
+	address := addressKey()
+	return limitBy(
+		maxRequests, window, message, func(r *http.Request) (string, error) {
+			if id := viewerID(r); id != "" {
+				return "account:" + id, nil
+			}
+
+			return address(r)
+		},
+	)
+}
+
+func addressKey() httprate.KeyFunc {
 	var warnProxy sync.Once
-	key := func(r *http.Request) (string, error) {
+	return func(r *http.Request) (string, error) {
 		if r.Header.Get("X-Forwarded-For") != "" && !middleware.GetClientIPAddr(r.Context()).IsValid() {
 			warnProxy.Do(func() {
 				slog.Warn("request came through a proxy without a usable http.client_ip_header, so visitors behind it share one rate limit")
@@ -33,7 +58,9 @@ func RateLimit(maxRequests int, window time.Duration, message string) func(http.
 		// Groups IPv6 addresses by /64, so switching addresses doesn't dodge the limit.
 		return httprate.CanonicalizeIP(clientIP(r).String()), nil
 	}
+}
 
+func limitBy(maxRequests int, window time.Duration, message string, key httprate.KeyFunc) func(http.Handler) http.Handler {
 	return httprate.LimitBy(
 		maxRequests, window, key,
 		httprate.WithLimitHandler(

@@ -78,12 +78,19 @@ func (h *Handler) SignUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.finishSignup(w, r, "", func(status int, message string) {
+		writeTemplStatus(w, r, status, templates.SignUp(message), "sign up")
+	})
+}
+
+// finishSignup takes the token of an invite or admin link, or an empty one.
+func (h *Handler) finishSignup(w http.ResponseWriter, r *http.Request, link string, retry func(status int, message string)) {
 	session, codes, err := h.accountSvc.FinishSignup(
-		r.Context(), r.PostForm.Get("challenge"), []byte(r.PostForm.Get("credential")), r.UserAgent(), h.termsVersion(),
+		r.Context(), r.PostForm.Get("challenge"), []byte(r.PostForm.Get("credential")), r.UserAgent(), h.termsVersion(), link,
 	)
 	if errors.Is(err, account.ErrRejected) {
 		slog.InfoContext(r.Context(), "sign-up refused", "err", err)
-		writeTemplStatus(w, r, http.StatusBadRequest, templates.SignUp(passkeyRejected), "sign up")
+		retry(http.StatusBadRequest, passkeyRejected)
 		return
 	}
 
@@ -127,6 +134,11 @@ func (h *Handler) SignIn(w http.ResponseWriter, r *http.Request) {
 	if errors.Is(err, account.ErrRejected) {
 		slog.InfoContext(r.Context(), "sign-in refused", "err", err)
 		writeTemplStatus(w, r, http.StatusUnauthorized, templates.SignIn(next, passkeyRejected), "sign in")
+		return
+	}
+
+	if errors.Is(err, account.ErrBlocked) {
+		writeTemplStatus(w, r, http.StatusForbidden, templates.SignIn(next, blockedMessage), "sign in")
 		return
 	}
 
@@ -179,6 +191,11 @@ func (h *Handler) Recover(w http.ResponseWriter, r *http.Request) {
 			templates.Recover(username, "That username and code don't match, or the code was already used."), "recover",
 		)
 
+		return
+	}
+
+	if errors.Is(err, account.ErrBlocked) {
+		writeTemplStatus(w, r, http.StatusForbidden, templates.Recover(username, blockedMessage), "recover")
 		return
 	}
 

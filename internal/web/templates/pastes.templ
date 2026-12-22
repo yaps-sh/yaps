@@ -129,7 +129,13 @@ templ OwnPastes(page *paste.Page, filter paste.Filter) {
 									for _, s := range page.Pastes {
 										<tr>
 											@pasteCell(s)
-											<td class="strong">{ whoCanSee(s.Visibility, s.People, s.BurnAfterRead) }</td>
+											<td class="strong">
+												if s.Hidden != "" {
+													Hidden by an admin
+												} else {
+													{ whoCanSee(s.Visibility, s.People, s.BurnAfterRead) }
+												}
+											</td>
 											<td>{ s.DetectedLanguage }</td>
 											<td>{ fmt.Sprint(s.ViewCount) }</td>
 											<td>{ timeLeft(s.ExpiresAt, time.Now()) }</td>
@@ -164,6 +170,7 @@ templ SharedPastes(page *paste.Page) {
 									<th scope="col">Language</th>
 									<th scope="col">Time left</th>
 									<th scope="col">Shared</th>
+									<th scope="col"></th>
 								</tr>
 							</thead>
 							<tbody>
@@ -180,6 +187,11 @@ templ SharedPastes(page *paste.Page) {
 										</td>
 										<td>{ timeLeft(s.ExpiresAt, time.Now()) }</td>
 										<td>{ timeAgo(s.SharedAt, time.Now()) }</td>
+										<td>
+											<form method="post" action={ templ.URL("/" + s.ID + "/leave") }>
+												<button class="quiet underline" aria-label={ "Remove " + s.ID + " from this list" }>Remove</button>
+											</form>
+										</td>
 									</tr>
 								}
 							</tbody>

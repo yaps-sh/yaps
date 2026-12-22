@@ -53,7 +53,7 @@ templ View(entry *paste.Entry, highlighted string, baseURL string, notice ViewNo
 
 templ BurnConfirm(entry *paste.Entry, baseURL string) {
 	@layout(burnTitle(ctx), burnHead(entry, baseURL)) {
-		@burnConfirm()
+		@burnConfirm(entry)
 	}
 }
 

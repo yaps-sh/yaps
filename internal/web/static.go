@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/yaps-sh/yaps/internal/config"
 	"github.com/yaps-sh/yaps/internal/web/templates"
 )
 
@@ -47,18 +48,26 @@ func StaticFile(name, contentType string) http.HandlerFunc {
 	}
 }
 
+// accountsInUse is false while only an admin link could make an account.
+func (h *Handler) accountsInUse() bool {
+	return h.accountSvc != nil && (h.cfg.Accounts.Signups != config.SignupsOff || h.accountSvc.InUse())
+}
+
 // SiteContext makes the instance's branding available to every template.
 func (h *Handler) SiteContext(next http.Handler) http.Handler {
 	site := templates.Site{
 		Name:       h.cfg.SiteName(),
 		ContactURL: h.cfg.HTTP.ContactURL,
-		Accounts:   h.accountSvc != nil,
 		Signups:    h.signupsOpen(),
+		Invites:    h.cfg.Accounts.Signups == config.SignupsInvite,
 		Policies:   h.policies != nil,
+		Reports:    h.accountSvc != nil,
 	}
 
 	return http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
+			site := site
+			site.Accounts = h.accountsInUse()
 			next.ServeHTTP(w, r.WithContext(templates.WithSite(r.Context(), site)))
 		},
 	)
