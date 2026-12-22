@@ -131,7 +131,7 @@ func TestOldMixedCaseIDsStillResolve(t *testing.T) {
 	if _, err := p.Create(ctx, createParams()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Get(ctx, "AbC123xYz0"); err != nil {
+	if _, err := p.Get(ctx, "AbC123xYz0", ""); err != nil {
 		t.Fatalf("old-format ID did not resolve: %v", err)
 	}
 }

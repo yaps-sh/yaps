@@ -222,7 +222,7 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) GetPaste(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 
-	entry, err := h.pasteSvc.Get(r.Context(), id)
+	entry, err := h.pasteSvc.Get(r.Context(), id, "")
 	if err != nil {
 		h.writeFetchError(w, r, id, err)
 		return
@@ -280,7 +280,7 @@ func (h *Handler) ConsumePaste(w http.ResponseWriter, r *http.Request) {
 
 	// Ordinary pastes have nothing to confirm: send the browser back to the
 	// normal GET view without touching the writer.
-	if peek, err := h.pasteSvc.Get(r.Context(), id); err != nil {
+	if peek, err := h.pasteSvc.Get(r.Context(), id, ""); err != nil {
 		h.writeFetchError(w, r, id, err)
 		return
 	} else if !peek.BurnAfterRead {
@@ -295,7 +295,7 @@ func (h *Handler) ConsumePaste(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	entry, err := h.pasteSvc.Consume(r.Context(), id)
+	entry, err := h.pasteSvc.Consume(r.Context(), id, "")
 	if err != nil {
 		h.writeFetchError(w, r, id, err)
 		return
@@ -378,7 +378,7 @@ func (h *Handler) RobotsTXT(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) OGImage(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 
-	entry, err := h.pasteSvc.Get(r.Context(), id)
+	entry, err := h.pasteSvc.Get(r.Context(), id, "")
 	if err != nil {
 		h.writeFetchError(w, r, id, err)
 		return

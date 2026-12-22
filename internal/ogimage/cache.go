@@ -66,8 +66,20 @@ func removeStale(dir string) {
 	}
 }
 
-func (c *Cache) path(id string) string {
-	return filepath.Join(c.dir, id+"."+designVersion+".png")
+// name is unique to what the image shows. A paste's filename and language can
+// change, and an image of the old ones must never be served again.
+func name(entry *paste.Entry) string {
+	h := sha256.New()
+	if entry.Filename != nil {
+		h.Write([]byte(*entry.Filename))
+	}
+	h.Write([]byte{0})
+	h.Write([]byte(entry.DetectedLanguage))
+	return entry.ID + "." + hex.EncodeToString(h.Sum(nil)[:4])
+}
+
+func (c *Cache) path(name string) string {
+	return filepath.Join(c.dir, name+"."+designVersion+".png")
 }
 
 func (c *Cache) acquire(id string) *entryState {
@@ -91,21 +103,28 @@ func (c *Cache) release(s *entryState, id string) {
 	}
 }
 
+// Delete removes every image of a paste.
 func (c *Cache) Delete(id string) error {
 	s := c.acquire(id)
 	s.mu.Lock()
 	s.tomb = true
-	err := os.Remove(c.path(id))
+	files, err := filepath.Glob(filepath.Join(c.dir, id+".*"))
+	for _, f := range files {
+		if rerr := os.Remove(f); rerr != nil && !errors.Is(rerr, os.ErrNotExist) {
+			err = rerr
+		}
+	}
 	s.mu.Unlock()
 	c.release(s, id)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err != nil {
 		return fmt.Errorf("ogimage: delete cache %q: %w", id, err)
 	}
 	return nil
 }
 
 func (c *Cache) Get(entry *paste.Entry) ([]byte, error) {
-	p := c.path(entry.ID)
+	key := name(entry)
+	p := c.path(key)
 	if b, err := os.ReadFile(p); err == nil {
 		slog.Debug("ogimage: cache hit", "id", entry.ID)
 		return b, nil
@@ -114,7 +133,7 @@ func (c *Cache) Get(entry *paste.Entry) ([]byte, error) {
 	}
 
 	v, err, _ := c.sf.Do(
-		entry.ID, func() (any, error) {
+		key, func() (any, error) {
 			if b, err := os.ReadFile(p); err == nil {
 				slog.Debug("ogimage: cache hit (post-flight)", "id", entry.ID)
 				return b, nil
@@ -175,7 +194,8 @@ func writeAtomic(p string, b []byte) error {
 }
 
 func (c *Cache) Serve(w http.ResponseWriter, r *http.Request, entry *paste.Entry) {
-	if entry.BurnAfterRead {
+	// Link previews are public, so they never show these.
+	if entry.BurnAfterRead || entry.Visibility == paste.Private {
 		w.Header().Set("Cache-Control", "no-store")
 		http.NotFound(w, r)
 		return

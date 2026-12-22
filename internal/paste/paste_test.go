@@ -56,7 +56,7 @@ func TestGetDoesNotWriteForOrdinaryPastes(t *testing.T) {
 
 	getCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	got, err := svc.Get(getCtx, e.ID)
+	got, err := svc.Get(getCtx, e.ID, "")
 	if err != nil {
 		t.Fatalf("Get while writer is busy: %v", err)
 	}
@@ -81,7 +81,7 @@ func TestViewsAreBufferedAndFlushed(t *testing.T) {
 	wg.Wait()
 
 	// Pending views are already visible before they are flushed.
-	got, err := svc.Get(ctx, e.ID)
+	got, err := svc.Get(ctx, e.ID, "")
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -95,11 +95,11 @@ func TestViewsAreBufferedAndFlushed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read row: %v", err)
 	}
-	if row.ViewCount != 25 {
-		t.Fatalf("stored view count after flush = %d, want 25", row.ViewCount)
+	if row.Paste.ViewCount != 25 {
+		t.Fatalf("stored view count after flush = %d, want 25", row.Paste.ViewCount)
 	}
 
-	got, err = svc.Get(ctx, e.ID)
+	got, err = svc.Get(ctx, e.ID, "")
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -128,8 +128,8 @@ func TestRunViewFlusherFlushesOnShutdown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read row: %v", err)
 	}
-	if row.ViewCount != 2 {
-		t.Fatalf("stored view count = %d, want 2", row.ViewCount)
+	if row.Paste.ViewCount != 2 {
+		t.Fatalf("stored view count = %d, want 2", row.Paste.ViewCount)
 	}
 }
 
@@ -139,7 +139,7 @@ func TestGetNeverBurns(t *testing.T) {
 	ctx := context.Background()
 
 	for i := range 5 {
-		if _, err := svc.Get(ctx, e.ID); err != nil {
+		if _, err := svc.Get(ctx, e.ID, ""); err != nil {
 			t.Fatalf("Get %d: %v", i+1, err)
 		}
 	}
@@ -150,7 +150,7 @@ func TestConsumeBurnsExactlyOnce(t *testing.T) {
 	e := createPaste(t, svc, true)
 	ctx := context.Background()
 
-	got, err := svc.Consume(ctx, e.ID)
+	got, err := svc.Consume(ctx, e.ID, "")
 	if err != nil {
 		t.Fatalf("first Consume: %v", err)
 	}
@@ -158,10 +158,10 @@ func TestConsumeBurnsExactlyOnce(t *testing.T) {
 		t.Fatalf("content = %q", got.Content)
 	}
 
-	if _, err := svc.Consume(ctx, e.ID); !errors.Is(err, sql.ErrNoRows) {
+	if _, err := svc.Consume(ctx, e.ID, ""); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("second Consume: err = %v, want sql.ErrNoRows", err)
 	}
-	if _, err := svc.Get(ctx, e.ID); !errors.Is(err, sql.ErrNoRows) {
+	if _, err := svc.Get(ctx, e.ID, ""); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("Get after burn: err = %v, want sql.ErrNoRows", err)
 	}
 }
@@ -180,7 +180,7 @@ func TestConcurrentConsumeOnlyOneWins(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := svc.Consume(ctx, e.ID); err == nil {
+			if _, err := svc.Consume(ctx, e.ID, ""); err == nil {
 				mu.Lock()
 				wins++
 				mu.Unlock()
@@ -199,7 +199,7 @@ func TestConsumeKeepsOrdinaryPastes(t *testing.T) {
 	ctx := context.Background()
 
 	for i := range 3 {
-		if _, err := svc.Consume(ctx, e.ID); err != nil {
+		if _, err := svc.Consume(ctx, e.ID, ""); err != nil {
 			t.Fatalf("Consume %d: %v", i+1, err)
 		}
 	}
@@ -266,7 +266,7 @@ func TestViewCountStableWhileFlushing(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 
-	got, err := svc.Get(ctx, e.ID)
+	got, err := svc.Get(ctx, e.ID, "")
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -277,7 +277,7 @@ func TestViewCountStableWhileFlushing(t *testing.T) {
 	_ = conn.Close()
 	<-flushed
 
-	got, err = svc.Get(ctx, e.ID)
+	got, err = svc.Get(ctx, e.ID, "")
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
