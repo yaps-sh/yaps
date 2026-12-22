@@ -28,8 +28,9 @@ more configuration options.
 
 ### Docker
 
-Copy [`compose.example.yml`](./compose.example.yml) next to your `config.toml` and run `docker compose up -d`. In the
-image, YAPS runs from `/app`: the config is `/app/config.toml`, and the database and preview images are in `/app/data`.
+Save [`compose.example.yml`](./compose.example.yml) as `compose.yml` next to your `config.toml` and run
+`docker compose up -d`. In the image, YAPS runs from `/app`: the config is `/app/config.toml`, and the database and
+preview images are in `/app/data`.
 
 ### Health check
 
