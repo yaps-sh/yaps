@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/url"
 	"os"
 	"strings"
 	"text/template"
@@ -164,7 +163,7 @@ func render(cfg *config.Config, accounts bool) (*Version, error) {
 		PoliciesConfig:  cfg.Policies,
 		Site:            cfg.SiteName(),
 		Date:            effective.Format("January 2, 2006"),
-		Contact:         contact(cfg),
+		Contact:         fmt.Sprintf("[contact us](<%s>)", cfg.HTTP.ContactURL),
 		Accounts:        accounts,
 		HTTPS:           strings.HasPrefix(strings.ToLower(cfg.HTTP.BaseURL), "https://"),
 		AnonymousExpiry: duration(time.Duration(cfg.Paste.Defaults.Anonymous.ExpiryLength)),
@@ -201,18 +200,6 @@ func document(file, builtIn string, f fields) (string, error) {
 	var b strings.Builder
 	err = tmpl.Execute(&b, f)
 	return b.String(), err
-}
-
-func contact(cfg *config.Config) string {
-	var ways []string
-	if cfg.HTTP.ContactURL != "" {
-		ways = append(ways, fmt.Sprintf("[contact us](<%s>)", cfg.HTTP.ContactURL))
-	}
-	if cfg.Policies.Email != "" {
-		link := url.URL{Scheme: "mailto", Opaque: cfg.Policies.Email}
-		ways = append(ways, fmt.Sprintf("[%s](<%s>)", cfg.Policies.Email, link.String()))
-	}
-	return strings.Join(ways, " or ")
 }
 
 func duration(d time.Duration) string {

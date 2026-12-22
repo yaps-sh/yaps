@@ -1,6 +1,6 @@
 Effective {{.Date}}
 
-{{.Site}} is run by {{.Operator}}{{if .PostalAddress}}, {{.PostalAddress}}{{end}}, who decides how the data below is used (the "controller"). To reach us: {{.Contact}}. This policy covers {{.Site}} only. The YAPS project, which makes the software, doesn't run this site and receives none of this data.
+{{.Site}} is run by {{.Operator}}, who decides how the data below is used (the "controller"). You can {{.Contact}} with any question about it. This policy covers {{.Site}} only. The YAPS project, which makes the software, doesn't run this site and receives none of this data.
 
 In short: {{if .Accounts}}you can post without an account. {{end}}We don't ask for your name or email, run ads or analytics, track you across sites, or sell your data.
 
@@ -17,12 +17,11 @@ In short: {{if .Accounts}}you can post without an account. {{end}}We don't ask f
 | Recovery codes, stored only as one-way hashes | To sign you in if you lose your passkey | Until used, replaced or your account is deleted |
 | Sessions: a hashed session ID, browser and device type, last use | To keep you signed in and show you where | 30 days after last use |
 {{- end}}
-| Server logs: time, page address and response, without your IP address | To fix faults and stop attacks | {{if .LogRetention}}{{.LogRetention}}{{else}}Only as long as we need them{{end}} |
-{{- if .BackupRetention}}
-| Backups | To recover from a failure | {{.BackupRetention}} |
-{{- end}}
+| Server logs: time, page address and response, without your IP address | To fix faults and stop attacks | Only as long as we need them |
 
-Pastes can contain personal information that people chose to post. If a paste contains yours, tell us: {{.Contact}}.
+If we keep backups, deleted data stays in them until they are replaced.
+
+Pastes can contain personal information that people chose to post. If a paste contains yours, please {{.Contact}}.
 
 ## Cookies and browser storage
 
@@ -44,9 +43,6 @@ There are no advertising or analytics cookies, and other companies don't collect
 {{- end}}
 - **Child protection authorities:** we report apparent child sexual abuse material, and keep what the law requires as evidence.
 - **Authorities and courts:** when a valid legal request requires it, or when someone's life or safety is in danger.
-{{- if .CopyrightAgent}}
-- **People in a copyright dispute:** we may pass a notice or counter-notice to the other side.
-{{- end}}
 
 We don't sell or share data for advertising. Apps such as Discord may keep their own copy of a preview image when someone posts a link, and we can't delete those.
 
@@ -67,11 +63,9 @@ You can also complain to your local data protection authority.
 - **Legal duty or legitimate interests:** handling legal requests and reports to authorities.
 
 We don't make decisions with legal effects by automated means.
-{{if .ServerLocation}}
-## Where data is kept
 
-Our servers are in {{.ServerLocation}}. If you live elsewhere, your data is transferred there.
-{{end}}
+Our servers may be in a different country from yours, and then your data is transferred there.
+
 ## Children
 
 {{.Site}} is not for children under 13, and we don't knowingly collect their data. If you think a child has given us personal information, contact us and we will delete it.
