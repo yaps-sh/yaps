@@ -48,6 +48,8 @@
   --sans: 'Geist', system-ui, sans-serif;
   --mono: 'Geist Mono', ui-monospace, monospace;
   --gutter: 28px;
+  /* Space between text and the edge of anything with a background or border. */
+  --inset: 12px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -245,7 +247,7 @@ main {
   align-items: center;
   width: 100%;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 var(--inset);
   border: 0;
   border-radius: 8px;
   background: none;
@@ -373,7 +375,7 @@ main {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   max-width: 100%;
   padding: 6px;
   border-radius: 14px;
@@ -387,7 +389,7 @@ main {
   align-items: center;
   gap: 8px;
   height: 44px;
-  padding: 0 10px;
+  padding: 0 var(--inset);
   border: 0;
   border-radius: 8px;
   background: none;
@@ -413,7 +415,8 @@ main {
 .dock-field input[type='checkbox'] {
   width: 16px;
   height: 16px;
-  margin: 0;
+  /* Icons have some space of their own around them, and a checkbox doesn't. */
+  margin: 0 2px;
   accent-color: var(--fg);
   cursor: pointer;
 }
@@ -425,17 +428,18 @@ main {
 
 .dock-select .icon {
   position: absolute;
-  left: 10px;
+  left: var(--inset);
 }
 
 .dock-select .icon:last-child {
-  right: 10px;
+  right: var(--inset);
   left: auto;
 }
 
 .dock-select select {
   height: 100%;
-  padding: 0 30px 0 36px;
+  /* Room for the icons, 8px from the text. */
+  padding: 0 calc(var(--inset) + 20px) 0 calc(var(--inset) + 26px);
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -455,7 +459,7 @@ main {
 }
 
 .submit-error {
-  padding: 8px 14px;
+  padding: 8px var(--inset);
   border-radius: 8px;
   background: var(--raised);
   box-shadow: var(--shadow);
@@ -486,7 +490,8 @@ main {
 .lang-search {
   flex: none;
   height: 44px;
-  padding: 0 16px;
+  /* Lines up with the options, which sit in a padded list. */
+  padding: 0 calc(var(--inset) + 6px);
   border: 0;
   border-bottom: 1px solid var(--line);
   outline: 0;
@@ -505,7 +510,7 @@ main {
 
 .lang-group,
 .lang-empty {
-  padding: 8px 10px 4px;
+  padding: 8px var(--inset) 4px;
   color: var(--muted);
   font-size: 13px;
 }
@@ -513,7 +518,7 @@ main {
 .lang-option {
   display: block;
   width: 100%;
-  padding: 6px 10px;
+  padding: 6px var(--inset);
   border: 0;
   border-radius: 8px;
   background: none;
@@ -674,7 +679,7 @@ body:has(.view) .site-header {
 }
 
 .owner-actions + .actions {
-  margin-top: 0;
+  margin-top: 12px;
 }
 
 .action.danger,
@@ -772,6 +777,11 @@ body:has(.view) .site-header {
   margin: 0;
 }
 
+/* A page title sits as close to its text here as on other text pages. */
+.stack > h1 + p {
+  margin-top: -8px;
+}
+
 .stack > form,
 .stack > .field {
   width: 100%;
@@ -847,12 +857,23 @@ button.quiet:hover {
 .field select {
   min-width: 0;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 var(--inset);
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--raised);
   color: var(--fg);
   font-size: 15px;
+}
+
+/* The browser's own arrow sits too close to the edge. */
+select.input,
+.field select {
+  padding-right: calc(var(--inset) + 20px);
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%23808389'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E");
+  background-position: right var(--inset) center;
+  background-repeat: no-repeat;
+  background-size: 12px;
 }
 
 /* Smaller text makes iPhones zoom in on the field. */
@@ -914,6 +935,10 @@ button.quiet:hover {
   line-height: 28px;
 }
 
+.wide > h2 {
+  margin-top: 16px;
+}
+
 .tabs {
   display: flex;
   gap: 24px;
@@ -944,8 +969,10 @@ button.quiet:hover {
   max-width: 420px;
 }
 
+/* Rows are wider than the text around them, so their text lines up with it. */
 .table {
-  width: 100%;
+  width: calc(100% + 2 * var(--inset));
+  margin-inline: calc(-1 * var(--inset));
   overflow-x: auto;
 }
 
@@ -957,7 +984,7 @@ button.quiet:hover {
 
 .table th,
 .table td {
-  padding: 12px 24px 12px 0;
+  padding: 12px;
   border-bottom: 1px solid var(--line);
   font-weight: 400;
   text-align: left;
@@ -972,6 +999,14 @@ button.quiet:hover {
 
 .table tbody tr:hover > * {
   background: var(--hover);
+}
+
+.table tbody tr:hover > :first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.table tbody tr:hover > :last-child {
+  border-radius: 0 8px 8px 0;
 }
 
 .table .strong {
