@@ -14,6 +14,8 @@ import (
 const (
 	indexDescription = "A small, self-hostable pasting service. Free to use, forever."
 	aboutDescription = "A small, self-hostable pasting service."
+
+	changelogDescription = "What changed in each release of YAPS."
 )
 
 templ Index(baseURL string, maxExpiry time.Duration) {
@@ -25,6 +27,12 @@ templ Index(baseURL string, maxExpiry time.Duration) {
 templ About(bld build.Info, latest string, baseURL string) {
 	@layout(siteName(ctx)+" - about", aboutHead(baseURL)) {
 		@about(bld, latest)
+	}
+}
+
+templ Changelog(html string, baseURL string) {
+	@layout(siteName(ctx)+" - changelog", changelogHead(baseURL)) {
+		@changelog(html)
 	}
 }
 
@@ -65,6 +73,10 @@ templ indexHead(baseURL string) {
 
 templ aboutHead(baseURL string) {
 	@metaHead(siteName(ctx)+" - about", aboutDescription, fmt.Sprintf("%s/about", baseURL), "website", "summary")
+}
+
+templ changelogHead(baseURL string) {
+	@metaHead(siteName(ctx)+" - changelog", changelogDescription, fmt.Sprintf("%s/changelog", baseURL), "website", "summary")
 }
 
 templ ogHead(entry *paste.Entry, baseURL string) {
