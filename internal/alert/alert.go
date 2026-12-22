@@ -38,8 +38,13 @@ type Notifier struct {
 }
 
 func New(cfg config.AlertsConfig, baseURL string) *Notifier {
+	webhook := cfg.WebhookURL
+	if cfg.Format == config.AlertsDiscord {
+		webhook = withComponents(webhook)
+	}
+
 	return &Notifier{
-		webhook:    cfg.WebhookURL,
+		webhook:    webhook,
 		format:     cfg.Format,
 		baseURL:    baseURL,
 		queue:      make(chan Report, queueSize),
@@ -112,12 +117,7 @@ func (n *Notifier) message(r Report) any {
 		}
 	}
 
-	text := fmt.Sprintf("New report: **%s**\n%s", r.Reason, link)
-	if r.Hidden {
-		text = fmt.Sprintf("New report: **%s**. The paste is hidden until an admin checks it.\n%s", r.Reason, link)
-	}
-
-	return map[string]any{"content": text}
+	return discordMessage(r, link, n.baseURL+"/admin/reports")
 }
 
 func (n *Notifier) post(ctx context.Context, body []byte) error {
@@ -139,9 +139,9 @@ func (n *Notifier) post(ctx context.Context, body []byte) error {
 	}
 
 	defer func() { _ = res.Body.Close() }()
-	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 64*1024))
+	answer, _ := io.ReadAll(io.LimitReader(res.Body, 1024))
 	if res.StatusCode >= 300 {
-		return fmt.Errorf("the webhook answered %s", res.Status)
+		return fmt.Errorf("the webhook answered %s: %s", res.Status, answer)
 	}
 
 	return nil
