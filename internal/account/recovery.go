@@ -6,9 +6,13 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/yaps-sh/yaps/internal/database/sqlc"
 )
+
+// never is a time that doesn't come.
+var never = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
 
 const (
 	RecoveryCodeCount = 8
@@ -55,13 +59,13 @@ func (s *Service) Recover(ctx context.Context, username, code, device string) (*
 			if err != nil {
 				return err
 			}
-			recovering := recoveryTime
+			until := time.Now().Add(recoveryTime)
 			if left == 0 {
 				// There is no code left to try again with, so running out of time
 				// would lock them out.
-				recovering = SessionLifetime
+				until = never
 			}
-			session, err = createSession(ctx, q, *a, device, recovering)
+			session, err = createSession(ctx, q, *a, device, &until)
 			return err
 		},
 	)
