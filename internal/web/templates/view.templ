@@ -21,7 +21,7 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice) {
 						<strong>This paste has been deleted.</strong> You're the only one who will see it. Copy anything you need before leaving this page.
 					</p>
 			}
-			<div class="paste-code" tabindex="0" role="region" aria-label="Paste content">
+			<div class="paste-code">
 				@templ.Raw(hightlighted)
 			</div>
 		</div>
