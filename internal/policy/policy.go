@@ -61,8 +61,8 @@ func New(ctx context.Context, db *database.Database, cfg *config.Config, account
 	}
 	if err == nil && latest.Name <= s.today() && (stored.Terms != latest.Terms || stored.Privacy != latest.Privacy) {
 		slog.WarnContext(
-			ctx, "the terms or privacy policy changed but policies.version didn't, so nobody is asked to accept them again",
-			"policies.version", latest.Name,
+			ctx, "the terms or privacy policy changed but policies.effective_date didn't, so nobody is asked to accept them again",
+			"policies.effective_date", latest.Name,
 		)
 	}
 	if err := db.WriteQueries.SavePolicyVersion(
@@ -154,9 +154,9 @@ type fields struct {
 }
 
 func render(cfg *config.Config, accounts bool) (*Version, error) {
-	effective, err := time.Parse(time.DateOnly, cfg.Policies.Version)
+	effective, err := time.Parse(time.DateOnly, cfg.Policies.EffectiveDate)
 	if err != nil {
-		return nil, fmt.Errorf("policies.version: %w", err)
+		return nil, fmt.Errorf("policies.effective_date: %w", err)
 	}
 	limits := cfg.HTTP.RateLimits
 	memory := time.Duration(max(limits.Create.Window, limits.Signup.Window, limits.Signin.Window))
@@ -174,7 +174,7 @@ func render(cfg *config.Config, accounts bool) (*Version, error) {
 	}
 	f.Operator = cmp.Or(f.Operator, "the operator of this instance")
 
-	v := &Version{Name: cfg.Policies.Version}
+	v := &Version{Name: cfg.Policies.EffectiveDate}
 	if v.Terms, err = document(cfg.Policies.TermsFile, termsTemplate, f); err != nil {
 		return nil, fmt.Errorf("terms of service: %w", err)
 	}
@@ -184,12 +184,17 @@ func render(cfg *config.Config, accounts bool) (*Version, error) {
 	return v, nil
 }
 
+// document fills in the operator's own file, or the built-in template without one.
 func document(file, builtIn string, f fields) (string, error) {
+	name, text := "built-in", builtIn
 	if file != "" {
 		content, err := os.ReadFile(file)
-		return string(content), err
+		if err != nil {
+			return "", err
+		}
+		name, text = file, string(content)
 	}
-	tmpl, err := template.New("").Parse(builtIn)
+	tmpl, err := template.New(name).Parse(text)
 	if err != nil {
 		return "", err
 	}

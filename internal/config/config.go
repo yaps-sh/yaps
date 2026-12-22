@@ -36,10 +36,10 @@ type AccountsConfig struct {
 }
 
 // PoliciesConfig fills in the terms of service and privacy policy. Only Enabled
-// and Version are needed: sentences about an empty setting are left out.
+// and EffectiveDate are needed: sentences about an empty setting are left out.
 type PoliciesConfig struct {
 	Enabled         bool   `toml:"enabled"`
-	Version         string `toml:"version"`
+	EffectiveDate   string `toml:"effective_date"`
 	Operator        string `toml:"operator"`
 	Email           string `toml:"email"`
 	PostalAddress   string `toml:"postal_address"`
@@ -257,8 +257,8 @@ func (c *Config) validatePolicies() error {
 	if !c.Policies.Enabled {
 		return nil
 	}
-	if _, err := time.Parse(time.DateOnly, c.Policies.Version); err != nil {
-		return fmt.Errorf("policies.version must be the date the terms take effect, like \"2027-01-31\", got %q", c.Policies.Version)
+	if _, err := time.Parse(time.DateOnly, c.Policies.EffectiveDate); err != nil {
+		return fmt.Errorf("policies.effective_date must be the date the terms take effect, like \"2027-01-31\", got %q", c.Policies.EffectiveDate)
 	}
 	if c.HTTP.ContactURL == "" && c.Policies.Email == "" {
 		return fmt.Errorf("policies are enabled, so http.contact_url or policies.email must be set for people to reach you")

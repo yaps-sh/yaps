@@ -88,7 +88,7 @@ func run() error {
 		"http.ratelimits.signin.window", cfg.HTTP.RateLimits.Signin.Window,
 		"accounts.signups", cfg.Accounts.Signups,
 		"policies.enabled", cfg.Policies.Enabled,
-		"policies.version", cfg.Policies.Version,
+		"policies.effective_date", cfg.Policies.EffectiveDate,
 		"paste.id_length", cfg.Paste.IDLength,
 		"paste.defaults.anonymous.expiry_length", cfg.Paste.Defaults.Anonymous.ExpiryLength,
 		"paste.defaults.anonymous.max_size", cfg.Paste.Defaults.Anonymous.MaxSize,

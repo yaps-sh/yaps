@@ -55,7 +55,7 @@ enabled = false
 
 # The date the terms take effect. Change it when you change the terms in a way that matters. Until that date the site links
 # to the new terms, and from then on people with an account are asked to accept them before they can post.
-#version = "2027-01-31"
+#effective_date = "2027-01-31"
 
 # Who runs this instance. Defaults to "the operator of this instance".
 #operator = "Example Inc."
@@ -72,7 +72,8 @@ enabled = false
 # How long you keep server logs and backups. YAPS doesn't manage either.
 #log_retention = "30 days"
 #backup_retention = "30 days"
-# Markdown files to use instead of the templates. They are shown as they are, without filling anything in.
+# Markdown files to use instead of the templates. Placeholders like {{.Site}} are filled in here too, so you can start
+# from ours: https://github.com/yaps-sh/yaps/tree/main/internal/policy
 #terms_file = "terms.md"
 #privacy_file = "privacy.md"
 
