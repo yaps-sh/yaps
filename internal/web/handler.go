@@ -160,7 +160,7 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 
 	expiresIn := time.Duration(h.cfg.Paste.Defaults.Anonymous.ExpiryLength)
 	// Compared in seconds, because a huge expires_in overflows as a Duration.
-	if req.ExpiresIn != nil && *req.ExpiresIn < int64(expiresIn/time.Second) {
+	if req.ExpiresIn != nil && *req.ExpiresIn <= int64(expiresIn/time.Second) {
 		expiresIn = time.Duration(*req.ExpiresIn) * time.Second
 	}
 
