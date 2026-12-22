@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"net/http"
-	"strings"
 	"time"
 )
 
@@ -24,44 +23,21 @@ const (
 // restart; the creator then sees the same confirmation page as everyone else.
 // That's an acceptable trade for not having to store a secret.
 type ownerSigner struct {
-	key    []byte
-	secure bool
+	key []byte
 }
 
-func newOwnerSigner(baseURL string) *ownerSigner {
+func newOwnerSigner() *ownerSigner {
 	key := make([]byte, 32)
 	if _, err := rand.Read(key); err != nil {
 		panic("web: failed to generate owner cookie key: " + err.Error())
 	}
-	return &ownerSigner{
-		key:    key,
-		secure: strings.HasPrefix(strings.ToLower(baseURL), "https://"),
-	}
+	return &ownerSigner{key: key}
 }
 
 func (s *ownerSigner) sign(id string) string {
 	mac := hmac.New(sha256.New, s.key)
 	mac.Write([]byte(id))
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
-}
-
-func (s *ownerSigner) cookie(id string, expiresAt time.Time) *http.Cookie {
-	maxAge := time.Until(expiresAt)
-	if maxAge > maxOwnerCookieAge {
-		maxAge = maxOwnerCookieAge
-	}
-	if maxAge < time.Second {
-		maxAge = time.Second
-	}
-	return &http.Cookie{
-		Name:     ownerCookiePrefix + id,
-		Value:    s.sign(id),
-		Path:     "/",
-		MaxAge:   int(maxAge.Seconds()),
-		HttpOnly: true,
-		Secure:   s.secure,
-		SameSite: http.SameSiteLaxMode,
-	}
 }
 
 func (s *ownerSigner) isOwner(r *http.Request, id string) bool {

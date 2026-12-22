@@ -80,10 +80,16 @@ func (h *Handler) setSessionCookie(w http.ResponseWriter, token string) {
 		maxAge = -1
 	}
 
+	h.setCookie(w, h.cookieName(), token, maxAge)
+}
+
+// setCookie is the only place that sets cookies, so they all get the same
+// protection.
+func (h *Handler) setCookie(w http.ResponseWriter, name, value string, maxAge int) {
 	http.SetCookie(
 		w, &http.Cookie{
-			Name:     h.cookieName(),
-			Value:    token,
+			Name:     name,
+			Value:    value,
 			Path:     "/",
 			MaxAge:   maxAge,
 			HttpOnly: true,
@@ -119,7 +125,6 @@ func viewerID(r *http.Request) string {
 func signedIn(next http.Handler) http.Handler {
 	return http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Cache-Control", "no-store")
 			if sessionOf(r) == nil {
 				redirectToAsk(w, r, "/login")
 				return

@@ -14,6 +14,11 @@ import (
 	"github.com/yaps-sh/yaps/internal/config"
 )
 
+var (
+	noStore = middleware.SetHeader("Cache-Control", "no-store")
+	noIndex = middleware.SetHeader("X-Robots-Tag", "noindex, nofollow")
+)
+
 // logSchema leaves out visitors' IP addresses on purpose.
 var logSchema = &httplog.Schema{
 	ErrorMessage:    "error",
@@ -60,7 +65,7 @@ func (h *Handler) Router(changelog string, ping func(context.Context) error) htt
 			r.NotFound(h.NotFound)
 			h.pageRoutes(r, changelog)
 			if h.accounts != nil {
-				h.accountRoutes(r)
+				r.Group(h.accountRoutes)
 			}
 
 			if h.policies != nil {
@@ -85,14 +90,22 @@ func (h *Handler) pageRoutes(r chi.Router, changelog string) {
 		},
 	)
 
-	r.Get("/{id:[a-zA-Z0-9]+}/og.png", h.OGImage)
-	r.Get("/{id:[a-zA-Z0-9]+}", h.GetPaste)
-	r.Get("/{id:[a-zA-Z0-9]+}.{ext}", h.GetPaste)
-	r.Post("/{id:[a-zA-Z0-9]+}", h.ConsumePaste)
-	r.Post("/{id:[a-zA-Z0-9]+}.{ext}", h.ConsumePaste)
+	r.Group(
+		func(r chi.Router) {
+			r.Use(noIndex)
+
+			r.Get("/{id:[a-zA-Z0-9]+}/og.png", h.OGImage)
+			r.Get("/{id:[a-zA-Z0-9]+}", h.GetPaste)
+			r.Get("/{id:[a-zA-Z0-9]+}.{ext}", h.GetPaste)
+			r.Post("/{id:[a-zA-Z0-9]+}", h.ConsumePaste)
+			r.Post("/{id:[a-zA-Z0-9]+}.{ext}", h.ConsumePaste)
+		},
+	)
 }
 
 func (h *Handler) accountRoutes(r chi.Router) {
+	r.Use(noStore, noIndex, middleware.RequestSize(maxFormSize), parseForm)
+
 	limits := h.cfg.HTTP.RateLimits
 	signupLimit := rateLimit(limits.Signup, "Too many accounts were created from your network. Try again later.")
 	// Shared, so switching between codes and passkeys gives no extra tries.

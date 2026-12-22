@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/a-h/templ"
 	"github.com/yaps-sh/yaps/internal/account"
 	"github.com/yaps-sh/yaps/internal/config"
 	"github.com/yaps-sh/yaps/internal/web/templates"
@@ -20,15 +19,19 @@ const (
 	passkeyRejected = "That passkey wasn't accepted. Try again."
 )
 
-// form answers the request itself when it returns false.
-func form(w http.ResponseWriter, r *http.Request) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, maxFormSize)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "invalid form", http.StatusBadRequest)
-		return false
-	}
+func parseForm(next http.Handler) http.Handler {
+	return http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPost {
+				if err := r.ParseForm(); err != nil {
+					http.Error(w, "invalid form", http.StatusBadRequest)
+					return
+				}
+			}
 
-	return true
+			next.ServeHTTP(w, r)
+		},
+	)
 }
 
 func (h *Handler) fail(w http.ResponseWriter, r *http.Request, what string, err error) {
@@ -36,13 +39,7 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, what string, err 
 	http.Error(w, "internal server error", http.StatusInternalServerError)
 }
 
-func page(w http.ResponseWriter, r *http.Request, status int, comp templ.Component, label string) {
-	w.Header().Set("Cache-Control", "no-store")
-	writeTemplStatus(w, r, status, comp, label)
-}
-
 func (h *Handler) writeRequest(w http.ResponseWriter, r *http.Request, req *account.Request, err error) {
-	w.Header().Set("Cache-Control", "no-store")
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to start a passkey request", "err", err)
 		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "Something went wrong. Try again."})
@@ -62,7 +59,7 @@ func (h *Handler) SignUpPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	page(w, r, http.StatusOK, templates.SignUp(""), "sign up")
+	writeTemplStatus(w, r, http.StatusOK, templates.SignUp(""), "sign up")
 }
 
 func (h *Handler) SignUpOptions(w http.ResponseWriter, r *http.Request) {
@@ -77,11 +74,7 @@ func (h *Handler) SignUpOptions(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) SignUp(w http.ResponseWriter, r *http.Request) {
 	if !h.signupsOpen() {
-		page(w, r, http.StatusForbidden, templates.SignUp(""), "sign up")
-		return
-	}
-
-	if !form(w, r) {
+		writeTemplStatus(w, r, http.StatusForbidden, templates.SignUp(""), "sign up")
 		return
 	}
 
@@ -90,7 +83,7 @@ func (h *Handler) SignUp(w http.ResponseWriter, r *http.Request) {
 	)
 	if errors.Is(err, account.ErrRejected) {
 		slog.InfoContext(r.Context(), "sign-up refused", "err", err)
-		page(w, r, http.StatusBadRequest, templates.SignUp(passkeyRejected), "sign up")
+		writeTemplStatus(w, r, http.StatusBadRequest, templates.SignUp(passkeyRejected), "sign up")
 		return
 	}
 
@@ -101,7 +94,7 @@ func (h *Handler) SignUp(w http.ResponseWriter, r *http.Request) {
 
 	h.setSessionCookie(w, session.Token)
 	r = r.WithContext(templates.WithPage(r.Context(), templates.Page{Path: r.URL.Path, Username: session.Account.Username}))
-	page(
+	writeTemplStatus(
 		w, r, http.StatusOK,
 		templates.RecoveryCodes("You're "+session.Account.Username, codes, "/settings/passkeys/new"), "recovery codes",
 	)
@@ -114,7 +107,7 @@ func (h *Handler) SignInPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	page(w, r, http.StatusOK, templates.SignIn(next, ""), "sign in")
+	writeTemplStatus(w, r, http.StatusOK, templates.SignIn(next, ""), "sign in")
 }
 
 func (h *Handler) SignInOptions(w http.ResponseWriter, r *http.Request) {
@@ -123,17 +116,13 @@ func (h *Handler) SignInOptions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) SignIn(w http.ResponseWriter, r *http.Request) {
-	if !form(w, r) {
-		return
-	}
-
 	next := localPath(r.PostForm.Get("next"), "/")
 	session, err := h.accounts.FinishSignin(
 		r.Context(), r.PostForm.Get("ceremony"), []byte(r.PostForm.Get("credential")), r.UserAgent(),
 	)
 	if errors.Is(err, account.ErrRejected) {
 		slog.InfoContext(r.Context(), "sign-in refused", "err", err)
-		page(w, r, http.StatusUnauthorized, templates.SignIn(next, passkeyRejected), "sign in")
+		writeTemplStatus(w, r, http.StatusUnauthorized, templates.SignIn(next, passkeyRejected), "sign in")
 		return
 	}
 
@@ -174,18 +163,14 @@ func (h *Handler) SignOut(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) RecoverPage(w http.ResponseWriter, r *http.Request) {
-	page(w, r, http.StatusOK, templates.Recover("", ""), "recover")
+	writeTemplStatus(w, r, http.StatusOK, templates.Recover("", ""), "recover")
 }
 
 func (h *Handler) Recover(w http.ResponseWriter, r *http.Request) {
-	if !form(w, r) {
-		return
-	}
-
 	username := r.PostForm.Get("username")
 	session, err := h.accounts.Recover(r.Context(), username, r.PostForm.Get("code"), r.UserAgent())
 	if errors.Is(err, account.ErrRejected) {
-		page(
+		writeTemplStatus(
 			w, r, http.StatusUnauthorized,
 			templates.Recover(username, "That username and code don't match, or the code was already used."), "recover",
 		)
@@ -202,7 +187,7 @@ func (h *Handler) Recover(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) ConfirmPage(w http.ResponseWriter, r *http.Request) {
-	page(w, r, http.StatusOK, templates.Confirm(localPath(r.URL.Query().Get("next"), "/settings"), ""), "confirm")
+	writeTemplStatus(w, r, http.StatusOK, templates.Confirm(localPath(r.URL.Query().Get("next"), "/settings"), ""), "confirm")
 }
 
 func (h *Handler) ConfirmOptions(w http.ResponseWriter, r *http.Request) {
@@ -211,10 +196,6 @@ func (h *Handler) ConfirmOptions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Confirm(w http.ResponseWriter, r *http.Request) {
-	if !form(w, r) {
-		return
-	}
-
 	next := localPath(r.PostForm.Get("next"), "/settings")
 	err := h.accounts.FinishConfirm(
 		r.Context(), sessionOf(r), r.PostForm.Get("ceremony"), []byte(r.PostForm.Get("credential")),
@@ -223,7 +204,7 @@ func (h *Handler) Confirm(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, account.ErrRejected):
 		slog.InfoContext(r.Context(), "confirmation refused", "err", err)
-		page(w, r, http.StatusUnauthorized, templates.Confirm(next, passkeyRejected), "confirm")
+		writeTemplStatus(w, r, http.StatusUnauthorized, templates.Confirm(next, passkeyRejected), "confirm")
 	case err != nil:
 		h.fail(w, r, "confirm passkey", err)
 	default:
@@ -238,7 +219,7 @@ func (h *Handler) RestorePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	page(w, r, http.StatusOK, templates.Restore(s.Account.Username, date(*s.Account.DeletionDueAt)), "restore")
+	writeTemplStatus(w, r, http.StatusOK, templates.Restore(s.Account.Username, date(*s.Account.DeletionDueAt)), "restore")
 }
 
 func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
@@ -273,6 +254,5 @@ func (h *Handler) notFound(w http.ResponseWriter, r *http.Request, paste bool) {
 		return
 	}
 
-	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 	writeTemplStatus(w, r, http.StatusNotFound, templates.NotFound(paste, url.QueryEscape(path)), "not found")
 }

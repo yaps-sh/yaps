@@ -26,7 +26,7 @@ func (h *Handler) OwnPastes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	page(w, r, http.StatusOK, templates.OwnPastes(list, filter), "own pastes")
+	writeTemplStatus(w, r, http.StatusOK, templates.OwnPastes(list, filter), "own pastes")
 }
 
 func (h *Handler) SharedPastes(w http.ResponseWriter, r *http.Request) {
@@ -36,7 +36,7 @@ func (h *Handler) SharedPastes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	page(w, r, http.StatusOK, templates.SharedPastes(list), "shared pastes")
+	writeTemplStatus(w, r, http.StatusOK, templates.SharedPastes(list), "shared pastes")
 }
 
 func (h *Handler) Profile(w http.ResponseWriter, r *http.Request) {
@@ -57,15 +57,10 @@ func (h *Handler) Profile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 	writeTempl(w, r, templates.Profile(a.Username, a.CreatedAt, list), "profile")
 }
 
 func (h *Handler) EditPaste(w http.ResponseWriter, r *http.Request) {
-	if !form(w, r) {
-		return
-	}
-
 	var filename *string
 	if name := strings.TrimSpace(r.PostForm.Get("filename")); name != "" {
 		filename = &name
@@ -92,10 +87,6 @@ func (h *Handler) EditPaste(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) SetVisibility(w http.ResponseWriter, r *http.Request) {
-	if !form(w, r) {
-		return
-	}
-
 	visibility := r.PostForm.Get("visibility")
 	next := "/" + chi.URLParam(r, "id")
 	switch visibility {
@@ -123,10 +114,6 @@ func (h *Handler) dropImages(r *http.Request, id string) {
 }
 
 func (h *Handler) SharePaste(w http.ResponseWriter, r *http.Request) {
-	if !form(w, r) {
-		return
-	}
-
 	id := chi.URLParam(r, "id")
 	username := strings.ToLower(strings.TrimSpace(r.PostForm.Get("username")))
 	err := h.pasteSvc.Share(r.Context(), id, viewerID(r), username)
@@ -139,10 +126,6 @@ func (h *Handler) SharePaste(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) UnsharePaste(w http.ResponseWriter, r *http.Request) {
-	if !form(w, r) {
-		return
-	}
-
 	id := chi.URLParam(r, "id")
 	h.changed(w, r, "/"+id+"#sharing", h.pasteSvc.Unshare(r.Context(), id, viewerID(r), r.PostForm.Get("username")))
 }

@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/a-h/templ"
-	"github.com/yaps-sh/yaps/internal/httpheaders"
 	"github.com/yaps-sh/yaps/internal/paste"
 	"github.com/yaps-sh/yaps/internal/web/templates"
 )
@@ -25,7 +25,6 @@ func writeTemplStatus(w http.ResponseWriter, r *http.Request, status int, comp t
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if w.Header().Get("Cache-Control") == "" {
 		// The header shows who is signed in.
 		w.Header().Set("Cache-Control", "private, no-cache")
@@ -53,15 +52,12 @@ func renderHighlightCSS(w http.ResponseWriter, r *http.Request) {
 // serveRevalidated keeps an upgraded instance from mixing new pages with old
 // cached files.
 func serveRevalidated(w http.ResponseWriter, r *http.Request, contentType, body string) {
-	etag := contentETag(body)
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("ETag", etag)
-	if httpheaders.ETagMatches(r.Header.Values("If-None-Match"), etag) {
-		w.WriteHeader(http.StatusNotModified)
-		return
-	}
-	_, _ = w.Write([]byte(body))
+	w.Header().Set("ETag", contentETag(body))
+	// Responses may get compressed, which breaks partial ones.
+	r.Header.Del("Range")
+	http.ServeContent(w, r, "", time.Time{}, strings.NewReader(body))
 }
 
 func renderView(

@@ -1,6 +1,7 @@
 package ogimage
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -11,8 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
-	"github.com/yaps-sh/yaps/internal/httpheaders"
 	"github.com/yaps-sh/yaps/internal/paste"
 	"golang.org/x/sync/singleflight"
 )
@@ -210,15 +211,10 @@ func (c *Cache) Serve(w http.ResponseWriter, r *http.Request, entry *paste.Entry
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	etag := etagFor(b)
 	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("ETag", etag)
-	if httpheaders.ETagMatches(r.Header.Values("If-None-Match"), etag) {
-		w.WriteHeader(http.StatusNotModified)
-		return
-	}
-	_, _ = w.Write(b)
+	w.Header().Set("ETag", etagFor(b))
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
 }
 
 func etagFor(b []byte) string {

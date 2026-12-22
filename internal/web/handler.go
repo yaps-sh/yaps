@@ -1,9 +1,7 @@
 package web
 
 import (
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,7 +15,6 @@ import (
 	"github.com/yaps-sh/yaps/internal/account"
 	"github.com/yaps-sh/yaps/internal/build"
 	"github.com/yaps-sh/yaps/internal/config"
-	"github.com/yaps-sh/yaps/internal/httpheaders"
 	"github.com/yaps-sh/yaps/internal/ogimage"
 	"github.com/yaps-sh/yaps/internal/paste"
 	"github.com/yaps-sh/yaps/internal/policy"
@@ -107,7 +104,7 @@ func NewHandler(
 		buildInfo:     bld,
 		latestVersion: latestVersion,
 		ogCache:       ogCache,
-		owners:        newOwnerSigner(cfg.HTTP.BaseURL),
+		owners:        newOwnerSigner(),
 	}
 	h.about = h.renderAbout()
 	return h
@@ -115,7 +112,8 @@ func NewHandler(
 
 func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
 	if templates.ReadOnly(r.Context()) {
-		page(w, r, http.StatusOK, templates.TermsChanged(), "terms changed")
+		w.Header().Set("Cache-Control", "no-store")
+		writeTemplStatus(w, r, http.StatusOK, templates.TermsChanged(), "terms changed")
 		return
 	}
 
@@ -268,7 +266,8 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 	if entry.BurnAfterRead && author == "" {
 		// Lets the creator look at their own paste (the web UI redirects to it
 		// straight after creating) without burning it.
-		http.SetCookie(w, h.owners.cookie(entry.ID, entry.ExpiresAt))
+		maxAge := max(min(time.Until(entry.ExpiresAt), maxOwnerCookieAge), time.Second)
+		h.setCookie(w, ownerCookiePrefix+entry.ID, h.owners.sign(entry.ID), int(maxAge.Seconds()))
 	}
 
 	writeJSON(
@@ -294,8 +293,6 @@ func (h *Handler) GetPaste(w http.ResponseWriter, r *http.Request) {
 		h.writeFetchError(w, r, id, err)
 		return
 	}
-
-	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 
 	viewMode := r.URL.Query().Get("view")
 
@@ -388,7 +385,6 @@ func (h *Handler) ConsumePaste(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 
@@ -400,7 +396,6 @@ func (h *Handler) ConsumePaste(w http.ResponseWriter, r *http.Request) {
 // (preview bots, scripts) use up the paste's one read.
 func (h *Handler) rejectBurnRaw(w http.ResponseWriter, id string) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusUnauthorized)
 	_, _ = fmt.Fprintf(
@@ -419,33 +414,16 @@ func (h *Handler) writeFetchError(w http.ResponseWriter, r *http.Request, id str
 }
 
 func writeRaw(w http.ResponseWriter, r *http.Request, entry *paste.Entry) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-
+	const contentType = "text/plain; charset=utf-8"
 	if entry.BurnAfterRead || entry.Visibility == paste.Private {
+		w.Header().Set("Content-Type", contentType)
 		w.Header().Set("Cache-Control", "private, no-store")
-		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(entry.Content))
 		return
 	}
 
 	// Browsers have to check first, so edits and deletions show at once.
-	w.Header().Set("Cache-Control", "no-cache")
-
-	etag := rawETag([]byte(entry.Content))
-	w.Header().Set("ETag", etag)
-	if httpheaders.ETagMatches(r.Header.Values("If-None-Match"), etag) {
-		w.WriteHeader(http.StatusNotModified)
-		return
-	}
-
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(entry.Content))
-}
-
-func rawETag(b []byte) string {
-	sum := sha256.Sum256(b)
-	return fmt.Sprintf("%q", hex.EncodeToString(sum[:8]))
+	serveRevalidated(w, r, contentType, entry.Content)
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

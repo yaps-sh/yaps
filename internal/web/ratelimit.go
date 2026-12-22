@@ -40,7 +40,7 @@ func RateLimit(maxRequests int, window time.Duration, message string) func(http.
 			func(w http.ResponseWriter, r *http.Request) {
 				slog.DebugContext(r.Context(), "rate limit exceeded", "path", r.URL.Path)
 				if !strings.HasPrefix(r.URL.Path, "/api/") && !strings.HasSuffix(r.URL.Path, "/options") {
-					page(w, r, http.StatusTooManyRequests, templates.Message("Too many attempts", message), "rate limit")
+					writeTemplStatus(w, r, http.StatusTooManyRequests, templates.Message("Too many attempts", message), "rate limit")
 					return
 				}
 

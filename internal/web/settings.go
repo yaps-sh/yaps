@@ -30,11 +30,11 @@ func (h *Handler) Settings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	page(w, r, http.StatusOK, templates.Settings(data), "settings")
+	writeTemplStatus(w, r, http.StatusOK, templates.Settings(data), "settings")
 }
 
 func (h *Handler) NewPasskeyPage(w http.ResponseWriter, r *http.Request) {
-	page(w, r, http.StatusOK, templates.AddPasskey(""), "add passkey")
+	writeTemplStatus(w, r, http.StatusOK, templates.AddPasskey(""), "add passkey")
 }
 
 func (h *Handler) NewPasskeyOptions(w http.ResponseWriter, r *http.Request) {
@@ -43,17 +43,13 @@ func (h *Handler) NewPasskeyOptions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) NewPasskey(w http.ResponseWriter, r *http.Request) {
-	if !form(w, r) {
-		return
-	}
-
 	err := h.accounts.FinishAddPasskey(
 		r.Context(), sessionOf(r), r.PostForm.Get("ceremony"), []byte(r.PostForm.Get("credential")), r.UserAgent(),
 	)
 
 	switch {
 	case errors.Is(err, account.ErrRejected):
-		page(w, r, http.StatusBadRequest, templates.AddPasskey(passkeyRejected), "add passkey")
+		writeTemplStatus(w, r, http.StatusBadRequest, templates.AddPasskey(passkeyRejected), "add passkey")
 	case err != nil:
 		h.fail(w, r, "add passkey", err)
 	default:
@@ -70,7 +66,7 @@ func (h *Handler) RemovePasskeyPage(w http.ResponseWriter, r *http.Request) {
 
 	for _, p := range passkeys {
 		if p.ID == chi.URLParam(r, "passkey") {
-			page(w, r, http.StatusOK, templates.RemovePasskey(p), "remove passkey")
+			writeTemplStatus(w, r, http.StatusOK, templates.RemovePasskey(p), "remove passkey")
 			return
 		}
 	}
@@ -88,7 +84,7 @@ func (h *Handler) RemovePasskey(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) RecoveryCodesPage(w http.ResponseWriter, r *http.Request) {
-	page(w, r, http.StatusOK, templates.NewRecoveryCodes(), "new recovery codes")
+	writeTemplStatus(w, r, http.StatusOK, templates.NewRecoveryCodes(), "new recovery codes")
 }
 
 func (h *Handler) NewRecoveryCodes(w http.ResponseWriter, r *http.Request) {
@@ -98,7 +94,7 @@ func (h *Handler) NewRecoveryCodes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	page(w, r, http.StatusOK, templates.RecoveryCodes("Your new recovery codes", codes, "/settings"), "recovery codes")
+	writeTemplStatus(w, r, http.StatusOK, templates.RecoveryCodes("Your new recovery codes", codes, "/settings"), "recovery codes")
 }
 
 func (h *Handler) EndSession(w http.ResponseWriter, r *http.Request) {
@@ -136,14 +132,10 @@ func (h *Handler) deleteAccountPage(w http.ResponseWriter, r *http.Request, stat
 		return
 	}
 
-	page(w, r, status, templates.DeleteAccount(sessionOf(r).Account.Username, count, message), "delete account")
+	writeTemplStatus(w, r, status, templates.DeleteAccount(sessionOf(r).Account.Username, count, message), "delete account")
 }
 
 func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
-	if !form(w, r) {
-		return
-	}
-
 	if !strings.EqualFold(strings.TrimSpace(r.PostForm.Get("username")), sessionOf(r).Account.Username) {
 		h.deleteAccountPage(w, r, http.StatusBadRequest, "That isn't your username.")
 		return
@@ -157,5 +149,5 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 
 	h.setSessionCookie(w, "")
 	r = r.WithContext(templates.WithPage(r.Context(), templates.Page{Path: r.URL.Path}))
-	page(w, r, http.StatusOK, templates.Deleted(date(due)), "deleted")
+	writeTemplStatus(w, r, http.StatusOK, templates.Deleted(date(due)), "deleted")
 }
