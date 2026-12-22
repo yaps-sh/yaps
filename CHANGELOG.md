@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/yaps-sh/yaps/compare/v0.7.1...v0.8.0) (2026-12-22)
+
+
+### Features
+
+* redesign the web interface ([#38](https://github.com/yaps-sh/yaps/issues/38)) ([19a8f2e](https://github.com/yaps-sh/yaps/commit/19a8f2e6e8bfdd4c008b5ad36b7da8a7ae56eda4))
+
 ## [0.7.1](https://github.com/yaps-sh/yaps/compare/v0.7.0...v0.7.1) (2026-12-05)
 
 
