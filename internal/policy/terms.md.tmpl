@@ -6,7 +6,7 @@ Effective {{.Date}}
 
 ## Who can use {{.Site}}
 
-You must be at least 13, or older if the law where you live requires it to agree to these terms yourself.{{if .Accounts}} You can post without an account.{{end}}
+You must be at least 18.{{if .Accounts}} You can post without an account.{{end}}
 {{if .Accounts}}
 ## Your account
 
@@ -36,41 +36,39 @@ Pastes without an account are unlisted. Pastes made with an account always show 
 {{else}}
 Anyone who has or guesses the link to a paste can open it.
 {{end}}
-Whoever runs this site can open every paste{{if .Accounts}}, including private ones{{end}}. Don't post passwords, keys or anything else you can't afford to have seen.
+The admins of this instance can open every paste{{if .Accounts}}, including private ones{{end}}. Don't post passwords, keys or anything else you can't afford to have seen.
 
 ## What you can't post or do
 
 - Sexual or abusive content involving a minor
 - Intimate images of someone shared without their consent, or links to them
 - Malware, phishing pages or instructions meant to harm someone's systems. Clearly labeled security research is fine
-- Someone else's private information, passwords or keys
+- Doxxing: someone's address, phone number, workplace, documents or other private information, posted without their permission
+- Passwords, keys or other credentials that aren't yours
 - Threats, harassment, or content that promotes violence or terrorism
 - Content that infringes someone's copyright or other rights, or is otherwise illegal
 - Spam
 - Attempts to get around limits or access controls, to overload the service, or to collect pastes in bulk
+- Anything else the admins of this instance decide is unfit for it
 
-We don't check pastes before they are posted. If one breaks these terms, please {{.Contact}}. We can remove content{{if .Accounts}} or close an account{{end}} when these terms are broken or the law requires it, and we report apparent child sexual abuse material to the authorities responsible for it.
+We don't check pastes before they are posted. The admins can remove any paste{{if .Accounts}} or close any account{{end}}, and we report apparent child sexual abuse material to the authorities responsible for it.
 
 ## Copyright
 
-If a paste infringes your copyright, please {{.Contact}} with the paste's link and details of your work.
+If a paste infringes your copyright, send us its link and details of your work.
 
 ## Availability
 
-{{.Site}} may change, break or stop. Pastes expire, and we can remove them at any time. Keep your own copy of anything you need. If we plan to shut down, we will try to give notice on the site.
+{{.Site}} may change, break or stop. Pastes expire, and we can remove them at any time, so keep your own copy of anything you need.
 
-## Disclaimers and liability
+{{.Site}} is provided "as is", without warranties. Pastes come from other people, so be careful with code you copy.
 
-{{.Site}} is provided "as is" and "as available", without warranties of any kind, as far as the law allows. Pastes come from other people, and we don't vouch for them. Be careful with code you copy.
+## Changes
 
-As far as the law allows, we are not liable for indirect or consequential losses, or for lost data or profits. Our total liability to you is limited to US$100.
-
-Nothing in these terms limits liability that can't legally be limited, or takes away rights you have as a consumer where you live.
-
-## Other terms
-
-**Changes:** We will update the date above when these terms change. For important changes, we will post a notice on the site at least 14 days before, unless the law or safety requires it sooner.{{if .Accounts}} If you have an account, we will ask you to accept the new terms. Until you do, your account is read-only.{{end}}
+We can change these terms. The date above shows when this version took effect.{{if .Accounts}} If you have an account, we will ask you to accept the new version. Until you do, your account is read-only.{{end}}
 
 If part of these terms can't be enforced, the rest still applies.
 
-**Questions:** You can {{.Contact}}.
+## Contact
+
+To report a paste or ask a question, {{.Contact}}.

@@ -63,7 +63,7 @@ templ SignUp(message string) {
 					@formError(message)
 					@passkeyForm("create", "/signup", "/signup/options", "Create account", "Waiting for your passkey…")
 					if siteFrom(ctx).Policies {
-						<p class="small">By creating an account you agree to the <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>.</p>
+						<p class="small">By creating an account you confirm that you're 18 or older and agree to the <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>.</p>
 					}
 					<p class="small">Already have one? <a href="/login">Sign in</a></p>
 				}

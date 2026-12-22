@@ -1,8 +1,8 @@
 Effective {{.Date}}
 
-{{.Site}} is run by {{.Operator}}, who decides how the data below is used (the "controller"). You can {{.Contact}} with any question about it. This policy covers {{.Site}} only. The YAPS project, which makes the software, doesn't run this site and receives none of this data.
+{{.Site}} is run by {{.Operator}}, who decides how the data below is used (the "controller"). This policy covers {{.Site}} only. The YAPS project, which makes the software, doesn't run this site and receives none of this data.
 
-In short: {{if .Accounts}}you can post without an account. {{end}}We don't ask for your name or email, run ads or analytics, track you across sites, or sell your data.
+In short: {{if .Accounts}}you can post without an account, and an account doesn't need your name or email{{else}}you can post without giving your name or email{{end}}. We may measure how the site is used and performs, but we don't show ads or sell your data.
 
 ## What we store
 
@@ -18,10 +18,11 @@ In short: {{if .Accounts}}you can post without an account. {{end}}We don't ask f
 | Sessions: a hashed session ID, browser and device type, last use | To keep you signed in and show you where | 30 days after last use |
 {{- end}}
 | Server logs: time, page address and response, without your IP address | To fix faults and stop attacks | Only as long as we need them |
+| Metrics and traces, if this instance collects them, such as response times, errors and how often a feature is used | To keep the site fast and working | Only as long as we need them |
 
 If we keep backups, deleted data stays in them until they are replaced.
 
-Pastes can contain personal information that people chose to post. If a paste contains yours, please {{.Contact}}.
+Pastes can contain personal information that people chose to post. If a paste contains yours and you didn't authorize it, you can ask us to remove it.
 
 ## Cookies and browser storage
 
@@ -32,12 +33,12 @@ We only use what the site needs to work:
 - Burn-after-read cookie: lets you see a paste you just created without burning it, for up to 24 hours.
 - Line wrap setting: saved in your browser, and never sent to us.
 
-There are no advertising or analytics cookies, and other companies don't collect information about you through {{.Site}} for their own purposes. We don't track you across sites, so nothing changes if your browser sends a "Do Not Track" signal.
+YAPS sets no advertising or tracking cookies, and doesn't respond to "Do Not Track" signals. Companies that help run or protect the site, like a content delivery network or firewall, may collect details of your visit, such as your IP address, and set cookies of their own.
 
 ## Who can see your data
 
 - **Other people:** {{if .Accounts}}whatever your paste type allows. Your username, join date and public pastes are on your profile, which anyone can see.{{else}}anyone with the link to a paste.{{end}}
-- **Whoever runs this site:** every paste{{if .Accounts}}, including private ones, and accounts{{end}}.
+- **The admins of this instance:** every paste{{if .Accounts}}, including private ones, and accounts{{end}}.
 {{- if .Providers}}
 - **Companies that run our servers:** {{.Providers}}. They process data for us and may keep their own logs, which can include your IP address.
 {{- end}}
@@ -50,7 +51,7 @@ We don't sell or share data for advertising. Apps such as Discord may keep their
 {{if .Accounts}}
 You can delete pastes made with your account, and the account itself, yourself.
 {{end}}
-Depending on where you live, you may also have the right to get a copy of your data, correct it, delete it, limit or object to its use, or move it elsewhere. Contact us and we will answer within one month. We won't treat you differently for asking.
+Depending on where you live, you may also have the right to get a copy of your data, correct it, delete it, limit or object to its use, or move it elsewhere. We will answer within the time the law requires, and won't treat you differently for asking.
 
 We may need to check that the data is yours{{if .Accounts}}, for example by asking you to sign in{{end}}. We may keep what we have a legal duty to keep, and we will tell you if so.
 
@@ -59,7 +60,7 @@ You can also complain to your local data protection authority.
 ## Legal reasons for using your data (EU and UK)
 
 - **To provide what you asked for (contract):** pastes{{if .Accounts}}, accounts, passkeys and sessions{{end}}.
-- **Legitimate interests:** limits on requests, server logs and backups. Our interest is keeping the site safe and working.
+- **Legitimate interests:** limits on requests, server logs, metrics and backups. Our interest is keeping the site safe, fast and working.
 - **Legal duty or legitimate interests:** handling legal requests and reports to authorities.
 
 We don't make decisions with legal effects by automated means.
@@ -68,7 +69,7 @@ Our servers may be in a different country from yours, and then your data is tran
 
 ## Children
 
-{{.Site}} is not for children under 13, and we don't knowingly collect their data. If you think a child has given us personal information, contact us and we will delete it.
+{{.Site}} is for people 18 and older, and we don't knowingly collect data from anyone younger. If we learn that we have, we will delete it.
 
 ## Security
 
@@ -76,4 +77,8 @@ Our servers may be in a different country from yours, and then your data is tran
 
 ## Changes
 
-We will update the date above when this policy changes, and post a notice on the site at least 14 days before any important change.
+We can change this policy. The date above shows when this version took effect.
+
+## Contact
+
+For questions or requests about your data, {{.Contact}}.
