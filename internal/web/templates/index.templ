@@ -8,9 +8,9 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
 		<div class="dock-area">
 			<p id="submitError" class="submit-error" role="alert" hidden></p>
 			<div class="dock">
-				<button type="button" class="dock-field" id="langTrigger" aria-label="Language: auto-detect" aria-expanded="false" aria-controls="langPanel">
+				<button type="button" class="dock-field" id="langTrigger" aria-label="Choose language" aria-expanded="false" aria-controls="langPanel">
 					@icon("code")
-					<span class="lang-name" id="langName">Auto-detect</span>
+					<span class="lang-name" id="langName">Choose language</span>
 					@icon("caret-down")
 				</button>
 				<div class="lang-panel" id="langPanel" hidden>
@@ -55,8 +55,8 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
             const search = document.getElementById('langSearch');
             const list = document.getElementById('langList');
 
-            const autoOption = { name: 'auto', aliases: ['auto-detect', 'detect'] };
-            let selectedLanguage = 'auto';
+            const noLanguage = { name: '', aliases: ['none'] };
+            let selectedLanguage = '';
 
             if (/Mac|iPhone|iPad/.test(navigator.platform)) {
                 document.getElementById('createHint').textContent = '⌘ S';
@@ -67,7 +67,7 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
                 list.innerHTML = '';
 
                 if (q === '') {
-                    appendGroup(null, [autoOption]);
+                    appendGroup(null, [noLanguage]);
                     appendGroup('Common', primaryLanguages);
                     appendGroup('All languages', allLanguages);
                     return;
@@ -99,7 +99,7 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
             }
 
             function searchLanguages(q) {
-                const candidates = [autoOption, ...primaryLanguages, ...allLanguages];
+                const candidates = [noLanguage, ...primaryLanguages, ...allLanguages];
                 return candidates
                     .map((lang, index) => ({ lang, index, rank: matchRank(lang, q) }))
                     .filter(m => m.rank >= 0)
@@ -121,20 +121,16 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
                     btnEl.type = 'button';
                     btnEl.className = 'lang-option';
                     btnEl.setAttribute('aria-pressed', String(name === selectedLanguage));
-                    btnEl.textContent = displayName(name);
+                    btnEl.textContent = name || 'None';
                     btnEl.addEventListener('click', () => {
                         selectedLanguage = name;
-                        langName.textContent = displayName(name);
-                        trigger.setAttribute('aria-label', 'Language: ' + displayName(name));
+                        langName.textContent = name || 'Choose language';
+                        trigger.setAttribute('aria-label', name ? 'Language: ' + name : 'Choose language');
                         closePanel();
                         trigger.focus();
                     });
                     list.appendChild(btnEl);
                 });
-            }
-
-            function displayName(name) {
-                return name === 'auto' ? 'Auto-detect' : name;
             }
 
             function openPanel() {
@@ -202,7 +198,7 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
                 label.textContent = 'Creating…';
 
                 const payload = { content: content };
-                if (selectedLanguage !== 'auto') {
+                if (selectedLanguage) {
                     payload.language = selectedLanguage;
                 }
                 const expirySelect = document.getElementById('expirySelect');
