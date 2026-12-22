@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -30,6 +32,7 @@ type DatabaseConfig struct {
 }
 
 type HTTPConfig struct {
+	ListenAddr     string           `toml:"listen_addr"`
 	BaseURL        string           `toml:"base_url"`
 	SiteName       string           `toml:"site_name"`
 	ClientIPHeader *string          `toml:"client_ip_header"`
@@ -68,6 +71,7 @@ func defaults() *Config {
 			Path: "data/yaps.db",
 		},
 		HTTP: HTTPConfig{
+			ListenAddr:     ":3000",
 			BaseURL:        "http://localhost:3000",
 			ClientIPHeader: nil,
 			RateLimits: RateLimitsConfig{
@@ -100,6 +104,9 @@ func (c *Config) Validate() error {
 	if c.Database.Path == "" {
 		return fmt.Errorf("database.path must not be empty")
 	}
+	if err := validateListenAddr(c.HTTP.ListenAddr); err != nil {
+		return fmt.Errorf("http.listen_addr: %w", err)
+	}
 	if c.HTTP.BaseURL == "" {
 		return fmt.Errorf("http.base_url must not be empty")
 	}
@@ -131,6 +138,17 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("log.level: %w", err)
 	}
 
+	return nil
+}
+
+func validateListenAddr(addr string) error {
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("must look like :3000 or 127.0.0.1:3000, got %q", addr)
+	}
+	if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
+		return fmt.Errorf("port must be between 1 and 65535, got %q", port)
+	}
 	return nil
 }
 
