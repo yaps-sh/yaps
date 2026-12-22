@@ -59,7 +59,7 @@ There are no moderation tools yet, so think twice before opening sign-ups on a p
 YAPS can show terms of service and a privacy policy, made from templates and the `[policies]` settings. They are off by
 default. The templates are a starting point and not legal advice. Whoever runs an instance is responsible for it, for what
 people post on it, and for having policies that fit the law where they are. The YAPS project only makes the software and
-doesn't run anyone's instance except yaps.sh.
+doesn't run anyone's instance.
 
 ## Contributing
 

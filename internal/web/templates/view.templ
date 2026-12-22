@@ -262,7 +262,7 @@ templ ownerDialogs(entry *paste.Entry, owner *Owner) {
 			<form method="post" action={ templ.URL("/" + entry.ID + "/visibility") } class="stack">
 				for _, opt := range visibilityOptions {
 					<label class="choice">
-						<input type="radio" name="visibility" value={ opt.Value } checked?={ opt.Value == entry.Visibility }/>
+						<input type="radio" name="visibility" value={ opt.Value } checked?={ opt.Value == entry.Visibility } autofocus?={ opt.Value == entry.Visibility && opt.Value != paste.Private }/>
 						<span>{ opt.Label }<span class="small">{ opt.Hint }</span></span>
 					</label>
 				}
@@ -275,7 +275,7 @@ templ ownerDialogs(entry *paste.Entry, owner *Owner) {
 				<form method="post" action={ templ.URL("/" + entry.ID + "/people") } class="field">
 					<label for="person">Add someone by username</label>
 					<div class="join">
-						<input id="person" name="username" placeholder="amber-otter" autocomplete="off" autocapitalize="none" spellcheck="false" required/>
+						<input id="person" name="username" placeholder="amber-otter" autocomplete="off" autocapitalize="none" spellcheck="false" required autofocus/>
 						<button class="btn line">Add</button>
 					</div>
 					@formError(owner.Message)

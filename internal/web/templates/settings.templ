@@ -17,7 +17,7 @@ type SettingsData struct {
 func passkeyDates(p account.Passkey, now time.Time) string {
 	s := "Added " + formatDate(p.CreatedAt) + ". "
 	if p.LastUsedAt == nil {
-		return s + "Not used since"
+		return s + "Not used yet"
 	}
 	return s + "Last used " + lowerFirst(timeAgo(*p.LastUsedAt, now))
 }

@@ -2,6 +2,7 @@ package templates
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/dustin/go-humanize"
@@ -15,7 +16,7 @@ type Limits struct {
 }
 
 func (l Limits) size() string {
-	return humanize.Bytes(uint64(l.MaxSize))
+	return strings.Replace(humanize.Bytes(uint64(l.MaxSize)), ".0 ", " ", 1)
 }
 
 func limitsText(anonymous, account Limits, accounts bool) string {

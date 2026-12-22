@@ -186,7 +186,10 @@ templ Recover(username, message string) {
 					<div class="row"><button class="btn">Continue</button></div>
 				</form>
 				if siteFrom(ctx).ContactURL != "" {
-					<p class="small">No codes left? @contactLink()</p>
+					<p class="small">
+						{ "No codes left? " }
+						@contactLink()
+					</p>
 				}
 			</div>
 		</main>

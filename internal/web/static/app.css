@@ -1166,6 +1166,15 @@ dialog h2 {
     max-width: 440px;
   }
 
+  /* Choosing who can see the paste adds a third row. */
+  .editor:has(#visibilitySelect) .paste-input {
+    padding-bottom: 190px;
+  }
+
+  .editor .dock .btn {
+    margin-left: auto;
+  }
+
   .lang-panel {
     width: 100%;
   }
@@ -1190,7 +1199,7 @@ dialog h2 {
   }
 
   .facts p {
-    display: inline;
+    display: inline-block;
     margin-right: 10px;
   }
 

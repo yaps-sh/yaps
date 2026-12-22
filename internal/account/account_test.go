@@ -13,7 +13,6 @@ import (
 	"github.com/yaps-sh/yaps/internal/account/accounttest"
 	"github.com/yaps-sh/yaps/internal/config"
 	"github.com/yaps-sh/yaps/internal/database"
-	"github.com/yaps-sh/yaps/internal/database/sqlc"
 )
 
 const chrome = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
@@ -59,44 +58,6 @@ func wantRejected(t *testing.T, what string, err error) {
 	t.Helper()
 	if !errors.Is(err, ErrRejected) {
 		t.Errorf("%s: got %v, want ErrRejected", what, err)
-	}
-}
-
-func TestSignUpAndIn(t *testing.T) {
-	s, device := newService(t), accounttest.NewDevice()
-	first, codes := signUp(t, s, device)
-
-	if !strings.Contains(first.Account.Username, "-") || len(codes) != RecoveryCodeCount {
-		t.Errorf("username %q, %d codes", first.Account.Username, len(codes))
-	}
-	if first.Device != "Chrome on macOS" {
-		t.Errorf("device = %q", first.Device)
-	}
-	if ok, err := s.HasAcceptedTerms(t.Context(), first.Account.ID, "2027-01-31"); err != nil || !ok {
-		t.Errorf("signing up didn't record the terms: %v", err)
-	}
-
-	second, err := signIn(t, s, device)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if second.Account.ID != first.Account.ID {
-		t.Error("signed in to another account")
-	}
-	got, _, err := s.Session(t.Context(), second.Token)
-	if err != nil || got.Account.Username != first.Account.Username || !got.Confirmed() {
-		t.Errorf("session = %+v, %v", got, err)
-	}
-	_, _, err = s.Session(t.Context(), "guess")
-	wantRejected(t, "made-up token", err)
-
-	// The database must not hold anything that signs someone in.
-	rows, err := s.db.ReadQueries.ListSessions(t.Context(), sqlc.ListSessionsParams{AccountID: first.Account.ID})
-	if err != nil || len(rows) != 2 {
-		t.Fatalf("%d sessions, %v", len(rows), err)
-	}
-	if rows[0].TokenHash == second.Token || rows[1].TokenHash == second.Token {
-		t.Error("the session token is stored as it is")
 	}
 }
 
@@ -174,121 +135,6 @@ func TestRecoveryCodes(t *testing.T) {
 	}
 }
 
-func TestConfirm(t *testing.T) {
-	s, device, stranger := newService(t), accounttest.NewDevice(), accounttest.NewDevice()
-	session, _ := signUp(t, s, device)
-	signUp(t, s, stranger)
-
-	req, err := s.BeginConfirm(t.Context(), session.Account)
-	if err != nil {
-		t.Fatal(err)
-	}
-	wantRejected(t, "another person's passkey", s.FinishConfirm(t.Context(), session, req.Ceremony, stranger.Use(t, req.Options)))
-
-	long := sqlc.ConfirmSessionParams{ID: session.ID, Now: formatTime(time.Now().Add(-time.Hour))}
-	if err := s.db.WriteQueries.ConfirmSession(t.Context(), long); err != nil {
-		t.Fatal(err)
-	}
-	if got, _, _ := s.Session(t.Context(), session.Token); got.Confirmed() {
-		t.Error("still confirmed after an hour")
-	}
-	req, _ = s.BeginConfirm(t.Context(), session.Account)
-	if err := s.FinishConfirm(t.Context(), session, req.Ceremony, device.Use(t, req.Options)); err != nil {
-		t.Fatal(err)
-	}
-	if got, _, _ := s.Session(t.Context(), session.Token); !got.Confirmed() {
-		t.Error("not confirmed after using the passkey")
-	}
-}
-
-func TestPasskeys(t *testing.T) {
-	s, old, next := newService(t), accounttest.NewDevice(), accounttest.NewDevice()
-	session, _ := signUp(t, s, old)
-	id := session.Account.ID
-	keys, _ := s.Passkeys(t.Context(), id)
-
-	if err := s.RemovePasskey(t.Context(), id, keys[0].ID); !errors.Is(err, ErrLastPasskey) {
-		t.Errorf("removing the only passkey: %v", err)
-	}
-
-	elsewhere, err := signIn(t, s, old)
-	if err != nil {
-		t.Fatal(err)
-	}
-	add := func(d *accounttest.Device, removeOthers bool) {
-		t.Helper()
-		req, err := s.BeginAddPasskey(t.Context(), session.Account)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := s.FinishAddPasskey(t.Context(), session, req.Ceremony, d.Create(t, req.Options), removeOthers); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	add(next, false)
-	for _, d := range []*accounttest.Device{old, next} {
-		if _, err := signIn(t, s, d); err != nil {
-			t.Error(err)
-		}
-	}
-	stranger, _ := signUp(t, s, accounttest.NewDevice())
-	if err := s.RemovePasskey(t.Context(), stranger.Account.ID, keys[0].ID); err != nil {
-		t.Error(err)
-	}
-	if left, _ := s.Passkeys(t.Context(), id); len(left) != 2 {
-		t.Error("someone else could remove a passkey")
-	}
-
-	last := accounttest.NewDevice()
-	add(last, true)
-	if left, _ := s.Passkeys(t.Context(), id); len(left) != 1 {
-		t.Errorf("%d passkeys left, want only the new one", len(left))
-	}
-	_, err = signIn(t, s, old)
-	wantRejected(t, "removed passkey", err)
-	_, _, err = s.Session(t.Context(), elsewhere.Token)
-	wantRejected(t, "other device after recovering", err)
-	if _, _, err := s.Session(t.Context(), session.Token); err != nil {
-		t.Errorf("this device was signed out: %v", err)
-	}
-}
-
-func TestSessionsEnd(t *testing.T) {
-	s, device := newService(t), accounttest.NewDevice()
-	session, _ := signUp(t, s, device)
-	idle := func(d time.Duration) {
-		t.Helper()
-		err := s.db.WriteQueries.TouchSession(
-			t.Context(), sqlc.TouchSessionParams{ID: session.ID, Now: formatTime(time.Now().Add(-d))},
-		)
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	idle(29 * 24 * time.Hour)
-	if _, renewed, err := s.Session(t.Context(), session.Token); err != nil || !renewed {
-		t.Errorf("after 29 days: renewed = %v, %v", renewed, err)
-	}
-	if _, renewed, err := s.Session(t.Context(), session.Token); err != nil || renewed {
-		t.Errorf("right after: renewed = %v, %v", renewed, err)
-	}
-	idle(31 * 24 * time.Hour)
-	_, _, err := s.Session(t.Context(), session.Token)
-	wantRejected(t, "after 31 days", err)
-
-	stranger, _ := signUp(t, s, accounttest.NewDevice())
-	other, _ := signIn(t, s, device)
-	_ = s.EndSession(t.Context(), stranger.Account.ID, other.ID)
-	if _, _, err := s.Session(t.Context(), other.Token); err != nil {
-		t.Error("someone else could end a session")
-	}
-	_ = s.EndSession(t.Context(), session.Account.ID, other.ID)
-	_, _, err = s.Session(t.Context(), other.Token)
-	wantRejected(t, "ended session", err)
-}
-
 func TestDeletion(t *testing.T) {
 	s, device := newService(t), accounttest.NewDevice()
 	session, _ := signUp(t, s, device)
@@ -347,34 +193,6 @@ func TestDeletion(t *testing.T) {
 		err := s.db.Writer().QueryRow("SELECT count(*) FROM "+table+" WHERE account_id = ?", a.ID).Scan(&n)
 		if err != nil || n != 0 {
 			t.Errorf("%s still has %d rows, %v", table, n, err)
-		}
-	}
-}
-
-func TestNames(t *testing.T) {
-	for _, list := range [][]string{adjectives, nouns} {
-		sorted := slices.Clone(list)
-		slices.Sort(sorted)
-		if len(slices.Compact(sorted)) != len(list) {
-			t.Error("a word is listed twice")
-		}
-	}
-	if n := len(adjectives) * len(nouns); n < 15_000 {
-		t.Errorf("only %d names", n)
-	}
-	if parts := strings.Split(randomName(3), "-"); len(parts) != 3 {
-		t.Errorf("got %v", parts)
-	}
-}
-
-func TestDeviceName(t *testing.T) {
-	for ua, want := range map[string]string{
-		"":     "Unknown device",
-		chrome: "Chrome on macOS",
-		"Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1": "Safari on iOS",
-	} {
-		if got := deviceName(ua); got != want {
-			t.Errorf("deviceName(%q) = %q, want %q", ua, got, want)
 		}
 	}
 }

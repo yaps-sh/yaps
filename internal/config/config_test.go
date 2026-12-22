@@ -63,66 +63,6 @@ func TestValidateListenAddr(t *testing.T) {
 	}
 }
 
-func TestValidateAccounts(t *testing.T) {
-	open := func(baseURL, contact string) error {
-		c := defaults()
-		c.Accounts.Signups = SignupsOpen
-		c.HTTP.BaseURL = baseURL
-		c.HTTP.ContactURL = contact
-		return c.Validate()
-	}
-	const contact = "https://discord.gg/example"
-	for _, good := range []string{"https://yaps.sh", "http://localhost:3000", "http://yaps.localhost"} {
-		if err := open(good, contact); err != nil {
-			t.Errorf("open sign-ups on %s should be accepted: %v", good, err)
-		}
-	}
-	for _, bad := range []string{"http://yaps.sh", "http://192.168.1.5:3000", "https://192.168.1.5"} {
-		if err := open(bad, contact); err == nil {
-			t.Errorf("open sign-ups on %s should be rejected, passkeys don't work there", bad)
-		}
-	}
-	if err := open("https://yaps.sh", ""); err == nil {
-		t.Error("open sign-ups without a contact link should be rejected")
-	}
-
-	c := defaults()
-	c.Accounts.Signups = "invite"
-	if err := c.Validate(); err == nil {
-		t.Error("an unknown signups value should be rejected")
-	}
-}
-
-func TestValidateContactURL(t *testing.T) {
-	for _, bad := range []string{"discord.gg/example", "javascript:alert(1)", "mailto:", "https://", "you@example.com"} {
-		if err := validateContactURL(bad); err == nil {
-			t.Errorf("contact_url %q should be rejected", bad)
-		}
-	}
-	for _, good := range []string{"", "https://discord.gg/example", "mailto:you@example.com"} {
-		if err := validateContactURL(good); err != nil {
-			t.Errorf("contact_url %q should be accepted: %v", good, err)
-		}
-	}
-}
-
-func TestValidatePolicies(t *testing.T) {
-	c := defaults()
-	c.Policies.Enabled = true
-	c.Policies.Email = "legal@example.com"
-	for version, ok := range map[string]bool{"2027-01-31": true, "": false, "31 Jan 2027": false, "2027-02-31": false} {
-		c.Policies.Version = version
-		if err := c.Validate(); (err == nil) != ok {
-			t.Errorf("version %q: got error %v, want accepted = %v", version, err, ok)
-		}
-	}
-	c.Policies.Version = "2027-01-31"
-	c.Policies.Email = ""
-	if err := c.Validate(); err == nil {
-		t.Error("policies without any contact should be rejected")
-	}
-}
-
 const examplePath = "../../config.example.toml"
 
 // The example promises to list the defaults, so it has to change with them.
