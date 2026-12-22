@@ -2,10 +2,10 @@
 CREATE TABLE account
 (
     -- Random, and also what passkeys are tied to, so a username can change.
-    id              text PRIMARY KEY NOT NULL,
-    username        text             NOT NULL UNIQUE,
-    created_at      text             NOT NULL,
-    deletion_due_at text,
+    id                text PRIMARY KEY NOT NULL,
+    username          text             NOT NULL UNIQUE,
+    created_at        text             NOT NULL,
+    deletion_due_at   text,
     -- The effective date of the terms the person accepted last.
     terms_version     text,
     terms_accepted_at text
@@ -37,12 +37,12 @@ CREATE TABLE recovery_code
 CREATE TABLE session
 (
     id           integer PRIMARY KEY,
-    token_hash   text NOT NULL UNIQUE,
-    account_id   text NOT NULL REFERENCES account (id) ON DELETE CASCADE,
-    device       text NOT NULL,
-    created_at   text NOT NULL,
-    last_used_at text NOT NULL,
-    confirmed_at text NOT NULL,
+    token_hash   text    NOT NULL UNIQUE,
+    account_id   text    NOT NULL REFERENCES account (id) ON DELETE CASCADE,
+    device       text    NOT NULL,
+    created_at   text    NOT NULL,
+    last_used_at text    NOT NULL,
+    confirmed_at text    NOT NULL,
     -- Set after using a recovery code, until a passkey is added.
     recovering   integer NOT NULL
 );

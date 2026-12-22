@@ -13,7 +13,7 @@ FROM account
 WHERE username = @username;
 
 -- name: CountAccounts :one
-SELECT count(*)
+SELECT COUNT(*)
 FROM account;
 
 -- name: ScheduleAccountDeletion :exec
@@ -60,7 +60,7 @@ DELETE
 FROM passkey
 WHERE passkey.id = @id
   AND passkey.account_id = @account_id
-  AND (SELECT count(*) FROM passkey AS other WHERE other.account_id = @account_id) > 1;
+  AND (SELECT COUNT(*) FROM passkey AS other WHERE other.account_id = @account_id) > 1;
 
 -- name: CreateRecoveryCode :exec
 INSERT INTO recovery_code (account_id, code_hash)
@@ -78,7 +78,7 @@ FROM recovery_code
 WHERE account_id = @account_id;
 
 -- name: CountRecoveryCodes :one
-SELECT count(*)
+SELECT COUNT(*)
 FROM recovery_code
 WHERE account_id = @account_id;
 
