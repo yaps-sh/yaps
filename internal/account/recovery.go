@@ -51,7 +51,17 @@ func (s *Service) Recover(ctx context.Context, username, code, device string) (*
 			if n == 0 {
 				return ErrRejected
 			}
-			session, err = createSession(ctx, q, *a, device, true)
+			left, err := q.CountRecoveryCodes(ctx, a.ID)
+			if err != nil {
+				return err
+			}
+			recovering := recoveryTime
+			if left == 0 {
+				// There is no code left to try again with, so running out of time
+				// would lock them out.
+				recovering = SessionLifetime
+			}
+			session, err = createSession(ctx, q, *a, device, recovering)
 			return err
 		},
 	)

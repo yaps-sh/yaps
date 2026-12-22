@@ -107,12 +107,14 @@ func (s *Service) EndOtherSessions(ctx context.Context, session *Session) error 
 	)
 }
 
-func createSession(ctx context.Context, q *sqlc.Queries, a Account, userAgent string, recovering bool) (*Session, error) {
+// createSession signs someone in. recovering is how long they can add a passkey
+// without using one, after a recovery code.
+func createSession(ctx context.Context, q *sqlc.Queries, a Account, userAgent string, recovering time.Duration) (*Session, error) {
 	token := randomToken()
 	now := time.Now()
 	var recoveringUntil *string
-	if recovering {
-		recoveringUntil = new(formatTime(now.Add(recoveryTime)))
+	if recovering > 0 {
+		recoveringUntil = new(formatTime(now.Add(recovering)))
 	}
 	row, err := q.CreateSession(
 		ctx, sqlc.CreateSessionParams{

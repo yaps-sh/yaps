@@ -132,7 +132,7 @@ func (s *Service) FinishSignup(
 					return err
 				}
 			}
-			session, err = createSession(ctx, q, c.account, device, false)
+			session, err = createSession(ctx, q, c.account, device, 0)
 			return err
 		},
 	)
@@ -189,7 +189,7 @@ func (s *Service) FinishSignin(ctx context.Context, ceremonyID string, answer []
 				return err
 			}
 			var err error
-			session, err = createSession(ctx, q, found.Account, device, false)
+			session, err = createSession(ctx, q, found.Account, device, 0)
 			return err
 		},
 	)
