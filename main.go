@@ -13,11 +13,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/yaps-sh/yaps/internal/account"
 	"github.com/yaps-sh/yaps/internal/build"
 	"github.com/yaps-sh/yaps/internal/config"
 	"github.com/yaps-sh/yaps/internal/database"
 	"github.com/yaps-sh/yaps/internal/ogimage"
 	"github.com/yaps-sh/yaps/internal/paste"
+	"github.com/yaps-sh/yaps/internal/policy"
 	"github.com/yaps-sh/yaps/internal/web"
 )
 
@@ -80,6 +82,13 @@ func run() error {
 		"http.site_name", cfg.SiteName(),
 		"http.ratelimits.create.max_requests", cfg.HTTP.RateLimits.Create.MaxRequests,
 		"http.ratelimits.create.window", cfg.HTTP.RateLimits.Create.Window,
+		"http.ratelimits.signup.max_requests", cfg.HTTP.RateLimits.Signup.MaxRequests,
+		"http.ratelimits.signup.window", cfg.HTTP.RateLimits.Signup.Window,
+		"http.ratelimits.signin.max_requests", cfg.HTTP.RateLimits.Signin.MaxRequests,
+		"http.ratelimits.signin.window", cfg.HTTP.RateLimits.Signin.Window,
+		"accounts.signups", cfg.Accounts.Signups,
+		"policies.enabled", cfg.Policies.Enabled,
+		"policies.version", cfg.Policies.Version,
 		"paste.id_length", cfg.Paste.IDLength,
 		"paste.defaults.anonymous.expiry_length", cfg.Paste.Defaults.Anonymous.ExpiryLength,
 		"paste.defaults.anonymous.max_size", cfg.Paste.Defaults.Anonymous.MaxSize,
@@ -127,11 +136,12 @@ func run() error {
 	}
 
 	pasteSvc := paste.New(db)
-	pasteSvc.SetDeleteHook(func(id string) {
+	deleteImages := func(id string) {
 		if err := ogCache.Delete(id); err != nil {
 			slog.Warn("ogimage: cache delete failed", "id", id, "err", err)
 		}
-	})
+	}
+	pasteSvc.SetDeleteHook(deleteImages)
 	go pasteSvc.StartReaper(ctx, 0)
 
 	// Buffered view counts must be flushed after the HTTP server has drained (so
@@ -148,7 +158,24 @@ func run() error {
 		stopFlusher()
 		<-viewsFlushed
 	}()
-	webHandler := web.NewHandler(pasteSvc, cfg, bld, latestVersion, ogCache)
+
+	accounts, err := newAccounts(ctx, db, cfg)
+	if err != nil {
+		return fmt.Errorf("set up accounts: %w", err)
+	}
+	if accounts != nil {
+		accounts.SetPasteDeleteHook(deleteImages)
+		go accounts.RunSweeper(ctx)
+	}
+
+	var policies *policy.Service
+	if cfg.Policies.Enabled {
+		if policies, err = policy.New(ctx, db, cfg, accounts != nil); err != nil {
+			return fmt.Errorf("set up policies: %w", err)
+		}
+	}
+
+	webHandler := web.NewHandler(pasteSvc, accounts, policies, cfg, bld, latestVersion, ogCache)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTP.ListenAddr,
@@ -186,6 +213,22 @@ func run() error {
 	}
 
 	return nil
+}
+
+// newAccounts returns nil when nobody can have an account. Closing sign-ups
+// doesn't lock out the people who already have one.
+func newAccounts(ctx context.Context, db *database.Database, cfg *config.Config) (*account.Service, error) {
+	if cfg.Accounts.Signups != config.SignupsOpen {
+		exist, err := account.Exist(ctx, db)
+		if err != nil || !exist {
+			return nil, err
+		}
+		if err := cfg.PasskeySupport(); err != nil {
+			slog.Warn("nobody can sign in, because passkeys don't work on this http.base_url", "err", err)
+			return nil, nil
+		}
+	}
+	return account.New(db, cfg.HTTP.BaseURL, cfg.SiteName())
 }
 
 func closeWithTimeout(name string, close func(ctx context.Context) error) {

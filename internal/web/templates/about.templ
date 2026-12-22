@@ -1,71 +1,76 @@
 package templates
 
-import "github.com/yaps-sh/yaps/internal/build"
+import (
+	"fmt"
+	"time"
 
-templ about(bld build.Info, latest string) {
+	"github.com/dustin/go-humanize"
+	"github.com/yaps-sh/yaps/internal/build"
+)
+
+// Limits are what someone can post with or without an account.
+type Limits struct {
+	Expiry  time.Duration
+	MaxSize int64
+}
+
+func (l Limits) size() string {
+	return humanize.Bytes(uint64(l.MaxSize))
+}
+
+func limitsText(anonymous, account Limits, accounts bool) string {
+	if !accounts {
+		return fmt.Sprintf("Pastes last up to %s and can be up to %s.", formatExpiry(anonymous.Expiry), anonymous.size())
+	}
+	return fmt.Sprintf(
+		"Without an account, pastes last up to %s and can be up to %s. With one, it's %s and %s.",
+		formatExpiry(anonymous.Expiry), anonymous.size(), formatExpiry(account.Expiry), account.size(),
+	)
+}
+
+templ about(bld build.Info, latest string, anonymous, account Limits) {
 	<main class="page">
 		<div class="prose">
-			<h1>About</h1>
-			<p>
-				A small, self-hostable pasting service. Minimal UI, no frills. One
-				binary, one SQLite file, no external dependencies.
-			</p>
-			<h2>Basic usage</h2>
-			<p>
-				Paste your content, hit <code>Ctrl+S</code> or the Create button, and
-				you'll get a URL back. YAPS will do its best to guess the language, but you can override it with the
-				language selector or by adding the <code>.extension</code> at the end of the URL.
-			</p>
-			<p>
-				To link to a line, click its number and copy the URL. Shift-click another number to link to a range.
-			</p>
-			<h2>From the console</h2>
-			<p>
-				Not easily available at this time, will be in a future release.
-			</p>
-			<h2>Paste lifetime</h2>
-			<p>
-				By default, anonymous pastes will expire after 30 days unless otherwise specified in the config file.
-				They may be removed earlier and without notice.
-			</p>
+			<h1>About { siteName(ctx) }</h1>
+			<p>{ siteName(ctx) } runs YAPS, a small pasting service that anyone can host.</p>
+			<h2>How to use it</h2>
+			<p>Paste your text and press Create, or <code>Ctrl+S</code>. You'll get a link to share.</p>
+			<p>To color the code, pick a language from the list or add an extension to the link, like <code>.go</code>.</p>
+			<p>Click a line number to link to that line. Shift-click another to link to a range.</p>
+			<h2>Limits</h2>
+			<p>{ limitsText(anonymous, account, siteFrom(ctx).Accounts) } Admins can remove a paste sooner.</p>
 			<h2>Privacy</h2>
 			<p>
-				{ siteName(ctx) } does not collect any personal information. All pastes are stored anonymously unless otherwise configured
-				and are subject to deletion at any time without notice.
+				if siteFrom(ctx).Accounts {
+					Anyone with the link can open an unlisted paste,
+				} else {
+					Anyone with the link can open a paste,
+				}
+				so don't post passwords or keys. Admins of this instance can see every paste. We ask search engines not to list pastes, but can't promise they won't.
+			</p>
+			if siteFrom(ctx).Policies || siteFrom(ctx).ContactURL != "" {
+				<p class="links">
+					if siteFrom(ctx).Policies {
+						<a href="/privacy">Privacy policy</a>
+						<a href="/terms">Terms of service</a>
+					}
+					@contactLink()
+				</p>
+			}
+			<h2>About YAPS</h2>
+			<p>
+				YAPS is open source under AGPL-3.0, and the code is on <a href="https://github.com/yaps-sh/yaps" target="_blank" rel="noopener noreferrer">GitHub</a>.
+				It was made by <a href="https://github.com/MatthewSH" target="_blank" rel="noopener noreferrer">Matt Hatcher</a> and is based on Hastebin by John Crepezzi.
 			</p>
 			<p>
-				While attempts are made to keep content from being indexed and crawled by search engines and AI bots, there
-				is no guarantee that this will always be the case. There is no expectation of privacy. Create pastes at
-				your own risk. YAPS is not responsible or liable for any loss of data or removed content.
-			</p>
-			<h2>Open source</h2>
-			<p>
-				YAPS is open source, licensed AGPL-3.0. Source, issues, and
-				self-hosting instructions live on
-				<a href="https://github.com/yaps-sh/yaps" target="_blank" rel="noopener noreferrer">GitHub</a>.
-			</p>
-			<h2>Author</h2>
-			<p>
-				Created by <a href="https://github.com/MatthewSH" target="_blank" rel="noopener noreferrer">Matt Hatcher</a>.
-			</p>
-			<p>
-				Based on the work of John Crepezzi with Hastebin. Much love.
-			</p>
-			<h2>Version</h2>
-			<p>
-				<code>{ bld.Version }</code>
+				Version <code>{ bld.Version }</code>
 				if bld.Commit != "" && bld.Commit != "none" {
 					(<code>{ shortCommit(bld.Commit) }</code>)
 				}
-				if bld.Date != "" && bld.Date != "unknown" {
-					, built <code>{ bld.Date }</code>
+				if latest != "" && latest != bld.Version {
+					. The latest is <a href="https://github.com/yaps-sh/yaps/releases/latest" target="_blank" rel="noopener noreferrer"><code>{ latest }</code></a>
 				}
 			</p>
-			if latest != "" && latest != bld.Version {
-				<p>
-					Latest release: <a href="https://github.com/yaps-sh/yaps/releases/latest" target="_blank" rel="noopener noreferrer"><code>{ latest }</code></a>
-				</p>
-			}
 		</div>
 	</main>
 }

@@ -9,6 +9,45 @@ import (
 // the top bar, so a self-hosted instance doesn't present itself as yaps.sh.
 type Site struct {
 	Name string
+	// ContactURL is where people reach whoever runs the instance. May be empty.
+	ContactURL string
+	// Accounts is whether people can sign in, and Signups whether anyone can
+	// create an account.
+	Accounts bool
+	Signups  bool
+	// Policies is whether the instance has terms and a privacy policy.
+	Policies bool
+	// TermsChange is the date new terms take effect, if that is still to come.
+	TermsChange string
+}
+
+// Page holds what the layout needs to know about the request.
+type Page struct {
+	Path string
+	// Username is empty for someone who isn't signed in.
+	Username string
+}
+
+type pageKey struct{}
+
+// WithPage attaches the request's details to its context.
+func WithPage(ctx context.Context, p Page) context.Context {
+	return context.WithValue(ctx, pageKey{}, p)
+}
+
+func pageFrom(ctx context.Context) Page {
+	p, _ := ctx.Value(pageKey{}).(Page)
+	return p
+}
+
+// Username is who is signed in, or empty.
+func Username(ctx context.Context) string {
+	return pageFrom(ctx).Username
+}
+
+func isCurrent(ctx context.Context, path string) bool {
+	p := pageFrom(ctx).Path
+	return p == path || strings.HasPrefix(p, path+"/")
 }
 
 const defaultSiteName = "yaps.sh"
@@ -21,10 +60,11 @@ func WithSite(ctx context.Context, s Site) context.Context {
 }
 
 func siteFrom(ctx context.Context) Site {
-	if s, ok := ctx.Value(siteKey{}).(Site); ok && s.Name != "" {
-		return s
+	s, _ := ctx.Value(siteKey{}).(Site)
+	if s.Name == "" {
+		s.Name = defaultSiteName
 	}
-	return Site{Name: defaultSiteName}
+	return s
 }
 
 func siteName(ctx context.Context) string {

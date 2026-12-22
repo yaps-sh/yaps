@@ -24,9 +24,9 @@ templ Index(baseURL string, maxExpiry time.Duration) {
 	}
 }
 
-templ About(bld build.Info, latest string, baseURL string) {
+templ About(bld build.Info, latest string, baseURL string, anonymous, account Limits) {
 	@layout(siteName(ctx)+" - about", aboutHead(baseURL)) {
-		@about(bld, latest)
+		@about(bld, latest, anonymous, account)
 	}
 }
 
@@ -36,14 +36,18 @@ templ Changelog(html string, baseURL string) {
 	}
 }
 
-templ View(entry *paste.Entry, highlighted string, baseURL string, notice ViewNotice) {
+templ View(entry *paste.Entry, highlighted string, baseURL string, notice ViewNotice, owner *Owner) {
 	if entry.BurnAfterRead {
 		@layout(burnTitle(ctx), burnHead(entry, baseURL)) {
-			@view(entry, highlighted, notice)
+			@view(entry, highlighted, notice, owner)
+		}
+	} else if entry.Visibility == paste.Private {
+		@layout(title(ctx, entry), nil) {
+			@view(entry, highlighted, notice, owner)
 		}
 	} else {
 		@layout(title(ctx, entry), ogHead(entry, baseURL)) {
-			@view(entry, highlighted, notice)
+			@view(entry, highlighted, notice, owner)
 		}
 	}
 }

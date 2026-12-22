@@ -1,6 +1,7 @@
 package paste
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -140,7 +141,9 @@ func (p *Paste) CountOwn(ctx context.Context, accountID string) (int64, error) {
 func (p *Paste) Edit(ctx context.Context, id, author string, filename *string, language string) error {
 	return one(
 		p.db.WriteQueries.EditPaste(
-			ctx, sqlc.EditPasteParams{ID: id, AccountID: &author, Filename: filename, DetectedLanguage: language},
+			ctx, sqlc.EditPasteParams{
+				ID: id, AccountID: &author, Filename: filename, DetectedLanguage: cmp.Or(language, plaintext),
+			},
 		),
 	)
 }

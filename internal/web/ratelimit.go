@@ -5,16 +5,22 @@ import (
 	"math"
 	"net/http"
 	"net/netip"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/httprate"
+	"github.com/yaps-sh/yaps/internal/web/templates"
 )
 
 // RateLimit allows each client maxRequests per window and refuses the rest with
-// a 429. Counts are kept in memory, so they reset when the process restarts.
-func RateLimit(maxRequests int, window time.Duration) func(http.Handler) http.Handler {
+// a 429 and the message. Counts are kept in memory, so they reset when the
+// process restarts. A limit of 0 allows everything.
+func RateLimit(maxRequests int, window time.Duration, message string) func(http.Handler) http.Handler {
+	if maxRequests <= 0 {
+		return func(next http.Handler) http.Handler { return next }
+	}
 	var warnProxy sync.Once
 	key := func(r *http.Request) (string, error) {
 		if r.Header.Get("X-Forwarded-For") != "" && !middleware.GetClientIPAddr(r.Context()).IsValid() {
@@ -31,9 +37,13 @@ func RateLimit(maxRequests int, window time.Duration) func(http.Handler) http.Ha
 		httprate.WithLimitHandler(
 			func(w http.ResponseWriter, r *http.Request) {
 				slog.DebugContext(r.Context(), "rate limit exceeded", "path", r.URL.Path)
+				if !strings.HasPrefix(r.URL.Path, "/api/") && !strings.HasSuffix(r.URL.Path, "/options") {
+					page(w, r, http.StatusTooManyRequests, templates.Message("Too many attempts", message), "rate limit")
+					return
+				}
 				writeJSON(
 					w, http.StatusTooManyRequests, ErrorResponse{
-						Error: "too many pastes, try again later",
+						Error: message,
 						// The same upper bound httprate sends as Retry-After.
 						RetryAfter: int64(math.Ceil(window.Seconds())),
 					},

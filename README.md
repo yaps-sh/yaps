@@ -45,6 +45,22 @@ healthcheck:
   test: ["CMD", "/usr/local/bin/yaps", "-config", "/path/to/config.toml", "healthcheck"]
 ```
 
+### Accounts
+
+Anyone can paste without an account. To let people sign up, set `accounts.signups = "open"` and `http.contact_url`.
+Accounts have no passwords or email addresses. People sign in with a passkey, which only works on a domain with HTTPS, or
+on localhost. Passkeys belong to the domain in `http.base_url`, so if you change it, nobody can sign in with the passkeys
+they have.
+
+There are no moderation tools yet, so think twice before opening sign-ups on a public instance.
+
+### Terms and privacy policy
+
+YAPS can show terms of service and a privacy policy, made from templates and the `[policies]` settings. They are off by
+default. The templates are a starting point and not legal advice. Whoever runs an instance is responsible for it, for what
+people post on it, and for having policies that fit the law where they are. The YAPS project only makes the software and
+doesn't run anyone's instance except yaps.sh.
+
 ## Contributing
 
 ### Pre-Requisites
@@ -83,12 +99,13 @@ This project is pre-1.0 and under active development. What works today:
 - expiry, up to a limit you set
 - burn after read, self-destructing pastes
 - raw view and link previews
-- rate limits on creating pastes
+- rate limits on creating pastes and signing in
+- accounts with passkeys
+- private, unlisted, and public pastes, and profiles
+- terms of service and a privacy policy from templates
 
 Still to come:
 
 - creating pastes from the console
 - moderation tools
-- authentication
 - password locked pastes
-- private, unlisted, and public pastes

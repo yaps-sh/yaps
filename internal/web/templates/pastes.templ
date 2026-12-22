@@ -1,0 +1,237 @@
+package templates
+
+import (
+	"fmt"
+	"net/url"
+	"strconv"
+	"time"
+
+	"github.com/yaps-sh/yaps/internal/paste"
+)
+
+// VisibilityOption is one choice for who can open a paste.
+type VisibilityOption struct {
+	Value string
+	Label string
+	Hint  string
+}
+
+// The first one is the default.
+var visibilityOptions = []VisibilityOption{
+	{paste.Unlisted, "Unlisted", "Anyone with the link"},
+	{paste.Private, "Private", "Only you and the people you add"},
+	{paste.Public, "Public", "Anyone, and it's listed on your profile"},
+}
+
+func visibilityLabel(visibility string) string {
+	for _, opt := range visibilityOptions {
+		if opt.Value == visibility {
+			return opt.Label
+		}
+	}
+	return visibility
+}
+
+// whoCanSee describes a paste in one line, like "Private, shared with 2".
+func whoCanSee(visibility string, people int64, burn bool) string {
+	s := visibilityLabel(visibility)
+	if visibility == paste.Private && people > 0 {
+		s += fmt.Sprintf(", shared with %d", people)
+	}
+	if burn {
+		s += ", burns after read"
+	}
+	return s
+}
+
+func pasteURL(id string) templ.SafeURL {
+	return templ.URL("/" + id)
+}
+
+templ pasteCell(s paste.Summary) {
+	<th scope="row">
+		<a class="paste-link" href={ pasteURL(s.ID) }>
+			<span>
+				if s.Filename != "" {
+					{ s.Filename }
+				} else {
+					Untitled
+				}
+			</span>
+			<span class="id">{ s.ID }</span>
+		</a>
+	</th>
+}
+
+templ pager(page *paste.Page, path string, query url.Values) {
+	if page.Number > 1 || page.More {
+		<nav class="row" aria-label="More pastes">
+			if page.Number > 1 {
+				<a href={ pageURL(path, query, page.Number-1) }>Newer</a>
+			}
+			if page.More {
+				<a href={ pageURL(path, query, page.Number+1) }>Older</a>
+			}
+		</nav>
+	}
+}
+
+func pageURL(path string, query url.Values, number int) templ.SafeURL {
+	q := url.Values{}
+	for k, v := range query {
+		q[k] = v
+	}
+	q.Set("page", strconv.Itoa(number))
+	return templ.URL(path + "?" + q.Encode())
+}
+
+templ pasteTabs(shared bool) {
+	<h1>Your pastes</h1>
+	<nav class="tabs" aria-label="Pastes">
+		<a href="/pastes" aria-current?={ !shared }>Yours</a>
+		<a href="/pastes/shared" aria-current?={ shared }>Shared with you</a>
+	</nav>
+}
+
+templ OwnPastes(page *paste.Page, filter paste.Filter) {
+	@layout(siteName(ctx)+" - your pastes", nil) {
+		<main class="page">
+			<div class="wide stack">
+				@pasteTabs(false)
+				if len(page.Pastes) == 0 && page.Number == 1 && filter == (paste.Filter{}) {
+					<p>Nothing here yet. Pastes you create while signed in show up here.</p>
+					<div class="row"><a href="/" class="btn">New paste</a></div>
+				} else {
+					<form class="search" action="/pastes">
+						<input class="input" type="search" name="q" value={ filter.Search } aria-label="Search your pastes" placeholder="Search by name or ID"/>
+						<select class="input" name="type" aria-label="Type" onchange="this.form.requestSubmit()">
+							<option value="">Any type</option>
+							for _, opt := range visibilityOptions {
+								<option value={ opt.Value } selected?={ opt.Value == filter.Visibility }>{ opt.Label }</option>
+							}
+						</select>
+						<button class="btn line">Search</button>
+					</form>
+					if len(page.Pastes) == 0 {
+						<p>No pastes match.</p>
+					} else {
+						<div class="table" tabindex="0" role="region" aria-label="Your pastes">
+							<table>
+								<thead>
+									<tr>
+										<th scope="col">Paste</th>
+										<th scope="col">Who can see it</th>
+										<th scope="col">Language</th>
+										<th scope="col">Views</th>
+										<th scope="col">Time left</th>
+										<th scope="col">Created</th>
+									</tr>
+								</thead>
+								<tbody>
+									for _, s := range page.Pastes {
+										<tr>
+											@pasteCell(s)
+											<td class="strong">{ whoCanSee(s.Visibility, s.People, s.BurnAfterRead) }</td>
+											<td>{ s.DetectedLanguage }</td>
+											<td>{ fmt.Sprint(s.ViewCount) }</td>
+											<td>{ timeLeft(s.ExpiresAt, time.Now()) }</td>
+											<td>{ timeAgo(s.CreatedAt, time.Now()) }</td>
+										</tr>
+									}
+								</tbody>
+							</table>
+						</div>
+					}
+					@pager(page, "/pastes", url.Values{"q": {filter.Search}, "type": {filter.Visibility}})
+				}
+			</div>
+		</main>
+	}
+}
+
+templ SharedPastes(page *paste.Page) {
+	@layout(siteName(ctx)+" - shared with you", nil) {
+		<main class="page">
+			<div class="wide stack">
+				@pasteTabs(true)
+				if len(page.Pastes) == 0 {
+					<p>Nothing here yet. Private pastes people share with you show up here.</p>
+				} else {
+					<div class="table" tabindex="0" role="region" aria-label="Pastes shared with you">
+						<table>
+							<thead>
+								<tr>
+									<th scope="col">Paste</th>
+									<th scope="col">From</th>
+									<th scope="col">Language</th>
+									<th scope="col">Time left</th>
+									<th scope="col">Shared</th>
+								</tr>
+							</thead>
+							<tbody>
+								for _, s := range page.Pastes {
+									<tr>
+										@pasteCell(s)
+										<td class="strong"><a href={ templ.URL("/u/" + s.Author) }>{ s.Author }</a></td>
+										<td>
+											if s.BurnAfterRead {
+												Burns after read
+											} else {
+												{ s.DetectedLanguage }
+											}
+										</td>
+										<td>{ timeLeft(s.ExpiresAt, time.Now()) }</td>
+										<td>{ timeAgo(s.SharedAt, time.Now()) }</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				}
+				@pager(page, "/pastes/shared", nil)
+			</div>
+		</main>
+	}
+}
+
+templ Profile(username string, joined time.Time, page *paste.Page) {
+	@layout(siteName(ctx)+" - "+username, nil) {
+		<meta name="robots" content="noindex, nofollow"/>
+		<main class="page">
+			<div class="wide stack">
+				<div>
+					<h1>{ username }</h1>
+					<p class="small">Joined { formatDate(joined) }</p>
+				</div>
+				<h2>Public pastes</h2>
+				if len(page.Pastes) == 0 {
+					<p>None yet.</p>
+				} else {
+					<div class="table" tabindex="0" role="region" aria-label="Public pastes">
+						<table>
+							<thead>
+								<tr>
+									<th scope="col">Paste</th>
+									<th scope="col">Language</th>
+									<th scope="col">Views</th>
+									<th scope="col">Created</th>
+								</tr>
+							</thead>
+							<tbody>
+								for _, s := range page.Pastes {
+									<tr>
+										@pasteCell(s)
+										<td>{ s.DetectedLanguage }</td>
+										<td>{ fmt.Sprint(s.ViewCount) }</td>
+										<td>{ timeAgo(s.CreatedAt, time.Now()) }</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				}
+				@pager(page, "/u/"+username, nil)
+			</div>
+		</main>
+	}
+}

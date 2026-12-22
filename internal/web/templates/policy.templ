@@ -1,0 +1,39 @@
+package templates
+
+// Policy is the terms or the privacy policy. earlier lists the versions before
+// this one, as dates.
+templ Policy(title, path, html string, earlier []string) {
+	@layout(siteName(ctx)+" - "+title, nil) {
+		<main class="page">
+			<div class="prose policy">
+				<h1>{ title }</h1>
+				@templ.Raw(html)
+				if len(earlier) > 0 {
+					<h2>Earlier versions</h2>
+					<ul>
+						for _, date := range earlier {
+							<li><a href={ templ.URL(path + "/" + date) }>{ formatDateString(date) }</a></li>
+						}
+					</ul>
+				}
+			</div>
+		</main>
+	}
+}
+
+// TermsChanged asks someone to accept the terms before they can post.
+templ TermsChanged() {
+	@layout(siteName(ctx)+" - terms changed", nil) {
+		<main class="page">
+			<div class="prose stack">
+				<h1>Our terms have changed</h1>
+				<p>Please accept the new terms to keep posting. You can still view and delete your pastes.</p>
+				<p><a href="/terms">Read the new terms</a></p>
+				<div class="row">
+					<form method="post" action="/terms/accept"><button class="btn">Accept</button></form>
+					<a href="/pastes" class="quiet">Not now</a>
+				</div>
+			</div>
+		</main>
+	}
+}

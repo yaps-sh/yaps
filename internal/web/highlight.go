@@ -30,8 +30,8 @@ var (
 	})
 )
 
-func cssETag(css string) string {
-	sum := sha256.Sum256([]byte(css))
+func contentETag(content string) string {
+	sum := sha256.Sum256([]byte(content))
 	return fmt.Sprintf("\"%x\"", sum)
 }
 

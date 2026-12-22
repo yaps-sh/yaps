@@ -20,13 +20,57 @@ templ layout(title string, head templ.Component) {
 		<body>
 			<header class="site-header">
 				<a href="/" class="brand">{ brandHead(ctx) }<span>{ brandTail(ctx) }</span></a>
-				<nav class="site-nav">
-					<a href="/about">About</a>
-					<a href="/changelog">Changelog</a>
-					<a href="https://github.com/yaps-sh/yaps" target="_blank" rel="noopener noreferrer">GitHub</a>
+				<nav class="site-nav" aria-label="Site">
+					if user := Username(ctx); user != "" {
+						<a href="/pastes" aria-current?={ isCurrent(ctx, "/pastes") }>Your pastes</a>
+						<details class="menu">
+							<summary class="menu-user">{ user }@icon("caret-down")</summary>
+							<div class="menu-panel">
+								<a class="menu-item" href={ templ.URL("/u/" + user) }>Profile</a>
+								<a class="menu-item" href="/settings">Settings</a>
+								<form method="post" action="/logout"><button class="menu-item">Sign out</button></form>
+								<hr/>
+								@siteLinks()
+							</div>
+						</details>
+					} else {
+						if siteFrom(ctx).Accounts {
+							<a href="/login" aria-current?={ isCurrent(ctx, "/login") }>Sign in</a>
+						}
+						<details class="menu">
+							<summary class="menu-more" aria-label="More">@icon("dots-three")</summary>
+							<div class="menu-panel">
+								@siteLinks()
+							</div>
+						</details>
+					}
 				</nav>
 			</header>
+			if date := siteFrom(ctx).TermsChange; date != "" {
+				<p class="site-notice">Our terms change on { formatDateString(date) }. <a href={ templ.URL("/terms/" + date) }>Read the new terms</a></p>
+			}
 			{ children... }
+			<script>
+				(function () {
+					const menu = document.querySelector('.menu');
+					document.addEventListener('click', (e) => {
+						if (!menu.contains(e.target)) menu.open = false;
+					});
+					document.addEventListener('keydown', (e) => {
+						if (e.key !== 'Escape' || !menu.open) return;
+						menu.open = false;
+						menu.querySelector('summary').focus();
+					});
+				})();
+			</script>
 		</body>
 	</html>
+}
+
+templ siteLinks() {
+	<div class="menu-icons">
+		<a href="/about" aria-label="About" title="About" aria-current?={ isCurrent(ctx, "/about") }>@icon("info")</a>
+		<a href="/changelog" aria-label="Changelog" title="Changelog" aria-current?={ isCurrent(ctx, "/changelog") }>@icon("newspaper")</a>
+		<a href="https://github.com/yaps-sh/yaps" aria-label="GitHub" title="GitHub" target="_blank" rel="noopener noreferrer">@icon("github-logo")</a>
+	</div>
 }

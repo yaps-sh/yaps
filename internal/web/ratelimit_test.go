@@ -14,7 +14,7 @@ func TestRateLimit(t *testing.T) {
 	const header = "X-Real-IP"
 	calls := 0
 	h := middleware.ClientIPFromHeader(header)(
-		RateLimit(1, time.Hour)(
+		RateLimit(1, time.Hour, "slow down")(
 			http.HandlerFunc(func(http.ResponseWriter, *http.Request) { calls++ }),
 		),
 	)
@@ -75,7 +75,7 @@ func TestRateLimitGroupsAddresses(t *testing.T) {
 		{"neighbouring IPv4", "192.0.2.1:1", "192.0.2.2:1", false},
 	}
 	for _, tt := range tests {
-		h := RateLimit(1, time.Hour)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+		h := RateLimit(1, time.Hour, "slow down")(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 		var w *httptest.ResponseRecorder
 		for _, addr := range []string{tt.first, tt.second} {
 			r := httptest.NewRequest(http.MethodPost, "/api/v1/paste", nil)

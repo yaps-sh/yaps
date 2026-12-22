@@ -41,7 +41,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 		t.Fatalf("og cache: %v", err)
 	}
 
-	h := NewHandler(paste.New(db), cfg, build.Current(), "", og)
+	h := NewHandler(paste.New(db), nil, nil, cfg, build.Current(), "", og)
 	srv := httptest.NewServer(h.Router("", db.Ping))
 	t.Cleanup(srv.Close)
 	return srv

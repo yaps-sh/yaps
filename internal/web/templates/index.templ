@@ -28,6 +28,17 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
 						@icon("caret-down")
 					</div>
 				}
+				if Username(ctx) != "" {
+					<div class="dock-field dock-select" title="Who can see it">
+						@icon("link-simple")
+						<select id="visibilitySelect" aria-label="Who can see it">
+							for _, opt := range visibilityOptions {
+								<option value={ opt.Value }>{ opt.Label }</option>
+							}
+						</select>
+						@icon("caret-down")
+					</div>
+				}
 				<label class="dock-field" title="Delete the paste after the first person reads it">
 					@icon("fire")
 					Burn after read
@@ -204,6 +215,10 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
                 const expirySelect = document.getElementById('expirySelect');
                 if (expirySelect) {
                     payload.expires_in = parseInt(expirySelect.value, 10);
+                }
+                const visibilitySelect = document.getElementById('visibilitySelect');
+                if (visibilitySelect) {
+                    payload.visibility = visibilitySelect.value;
                 }
                 const burnToggle = document.getElementById('burnToggle');
                 if (burnToggle && burnToggle.checked) {

@@ -38,7 +38,8 @@ func TestStaticFontsServed(t *testing.T) {
 
 func TestAppCSS(t *testing.T) {
 	rec := httptest.NewRecorder()
-	AppCSS(rec, httptest.NewRequest(http.MethodGet, "/static/app.css", nil))
+	appCSS := StaticFile("app.css", "text/css; charset=utf-8")
+	appCSS(rec, httptest.NewRequest(http.MethodGet, "/static/app.css", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET app.css = %d, want 200", rec.Code)
 	}
@@ -59,7 +60,7 @@ func TestAppCSS(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/static/app.css", nil)
 	req.Header.Set("If-None-Match", rec.Header().Get("ETag"))
 	again := httptest.NewRecorder()
-	AppCSS(again, req)
+	appCSS(again, req)
 	if again.Code != http.StatusNotModified {
 		t.Errorf("revalidation = %d, want 304", again.Code)
 	}

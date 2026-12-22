@@ -27,9 +27,18 @@ func ExpiryOptions(maxExpiry time.Duration) []ExpiryOption {
 		}
 	}
 	if maxExpiry > 0 {
-		opts = append(opts, ExpiryOption{Seconds: int64(maxExpiry / time.Second), Label: formatExactDuration(maxExpiry)})
+		opts = append(opts, ExpiryOption{Seconds: int64(maxExpiry / time.Second), Label: formatExpiry(maxExpiry)})
 	}
 	return opts
+}
+
+// formatExpiry renders a maximum lifetime. The default for accounts is a bit over
+// 365 days, which people know as a year.
+func formatExpiry(d time.Duration) string {
+	if years := d / (365 * day); years > 0 && d-years*365*day < 7*day {
+		return plural(int64(years), "year")
+	}
+	return formatExactDuration(d)
 }
 
 // formatDuration renders a duration in the largest whole unit that fits,
