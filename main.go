@@ -49,6 +49,14 @@ func run() error {
 		return fmt.Errorf("load config: %w", err)
 	}
 
+	switch cmd := flag.Arg(0); cmd {
+	case "":
+	case "healthcheck":
+		return web.CheckHealth(context.Background(), cfg.HTTP.ListenAddr)
+	default:
+		return fmt.Errorf("unknown command %q", cmd)
+	}
+
 	slog.SetDefault(
 		slog.New(
 			slog.NewTextHandler(
@@ -149,6 +157,7 @@ func run() error {
 	r := chi.NewRouter()
 	r.Use(web.SecurityHeaders)
 	r.Use(middleware.Recoverer)
+	r.Use(web.Health(db.Ping))
 
 	if cfg.HTTP.ClientIPHeader != nil && *cfg.HTTP.ClientIPHeader != "" {
 		r.Use(middleware.ClientIPFromHeader(*cfg.HTTP.ClientIPHeader))
