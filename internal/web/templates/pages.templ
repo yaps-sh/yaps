@@ -25,13 +25,13 @@ templ Index(baseURL string, maxExpiry time.Duration) {
 
 templ About(html string, baseURL string) {
 	@layout(siteName(ctx)+" - about", aboutHead(baseURL)) {
-		@about(html)
+		@document("About "+siteName(ctx), html, "")
 	}
 }
 
 templ Changelog(html string, baseURL string) {
 	@layout(siteName(ctx)+" - changelog", changelogHead(baseURL)) {
-		@changelog(html)
+		@document("Changelog", html, "changelog")
 	}
 }
 

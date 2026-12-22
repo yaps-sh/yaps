@@ -1,0 +1,11 @@
+package templates
+
+// document is a page of rendered Markdown.
+templ document(title, html, class string) {
+	<main class="page">
+		<div class={ "prose", class }>
+			<h1>{ title }</h1>
+			@templ.Raw(html)
+		</div>
+	</main>
+}

@@ -2,12 +2,7 @@ package templates
 
 templ Policy(title, html string) {
 	@layout(siteName(ctx)+" - "+title, nil) {
-		<main class="page">
-			<div class="prose policy">
-				<h1>{ title }</h1>
-				@templ.Raw(html)
-			</div>
-		</main>
+		@document(title, html, "policy")
 	}
 }
 
