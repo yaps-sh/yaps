@@ -71,6 +71,7 @@ func run() error {
 	slog.Info(
 		"config",
 		"database.path", cfg.Database.Path,
+		"http.listen_addr", cfg.HTTP.ListenAddr,
 		"http.base_url", cfg.HTTP.BaseURL,
 		"http.site_name", cfg.SiteName(),
 		"http.ratelimits.create.max_requests", cfg.HTTP.RateLimits.Create.MaxRequests,
@@ -197,7 +198,7 @@ func run() error {
 	r.Post("/{id:[a-zA-Z0-9]+}.{ext}", webHandler.ConsumePaste)
 
 	srv := &http.Server{
-		Addr:              ":3000",
+		Addr:              cfg.HTTP.ListenAddr,
 		Handler:           r,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
