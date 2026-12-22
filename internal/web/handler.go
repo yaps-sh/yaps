@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -33,8 +34,8 @@ type Handler struct {
 
 type CreatePasteRequest struct {
 	Content       string  `json:"content" validate:"required,utf8,max_size"`
-	Filename      *string `json:"filename" validate:"omitempty"`
-	Language      *string `json:"language" validate:"omitempty"`
+	Filename      *string `json:"filename" validate:"omitempty,max=255,no_control"`
+	Language      *string `json:"language" validate:"omitempty,language"`
 	ExpiresIn     *int64  `json:"expires_in" validate:"omitempty,gt=0"`
 	BurnAfterRead *bool   `json:"burn_after_read" validate:"omitempty"`
 }
@@ -96,7 +97,10 @@ func (h *Handler) HighlightCSS(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 	// TODO switch this based on the auth status
 	limit := int64(h.cfg.Paste.Defaults.Anonymous.MaxSize)
-	r.Body = http.MaxBytesReader(w, r.Body, limit+1)
+	// The size limit applies to the paste itself and is checked after decoding.
+	// This only stops a request from being far bigger than any valid paste. JSON
+	// can escape one byte as six ("\u000a"), and the other fields need some room.
+	r.Body = http.MaxBytesReader(w, r.Body, limit*6+16*1024)
 
 	var req CreatePasteRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -142,6 +146,12 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 				msg = "content must be valid UTF-8 text"
 			case fe.Field() == "ExpiresIn" && fe.Tag() == "gt":
 				msg = "expires_in must be greater than 0"
+			case fe.Field() == "Language":
+				msg = "unknown language, use a name or alias like \"Go\" or \"js\", or leave it out to detect it"
+			case fe.Field() == "Filename" && fe.Tag() == "max":
+				msg = "filename must be 255 characters or fewer"
+			case fe.Field() == "Filename":
+				msg = "filename can't contain line breaks or control characters"
 			}
 		}
 		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: msg})
@@ -149,11 +159,18 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 	}
 
 	expiresIn := time.Duration(h.cfg.Paste.Defaults.Anonymous.ExpiryLength)
-	if req.ExpiresIn != nil {
-		requested := time.Duration(*req.ExpiresIn) * time.Second
-		if requested > 0 && requested < expiresIn {
-			expiresIn = requested
-		}
+	// Compared in seconds, because a huge expires_in overflows as a Duration.
+	if req.ExpiresIn != nil && *req.ExpiresIn < int64(expiresIn/time.Second) {
+		expiresIn = time.Duration(*req.ExpiresIn) * time.Second
+	}
+
+	// Store the language under its own name, so "golang" and "Go" are the same.
+	if req.Language != nil && *req.Language != "" {
+		name := paste.LookupLanguage(*req.Language).Config().Name
+		req.Language = &name
+	}
+	if req.Filename != nil && strings.TrimSpace(*req.Filename) == "" {
+		req.Filename = nil
 	}
 
 	burn := req.BurnAfterRead != nil && *req.BurnAfterRead
