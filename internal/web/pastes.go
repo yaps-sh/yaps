@@ -44,7 +44,7 @@ func (h *Handler) SharedPastes(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Profile(w http.ResponseWriter, r *http.Request) {
-	a, err := h.accounts.ByUsername(r.Context(), chi.URLParam(r, "name"))
+	a, err := h.accountSvc.ByUsername(r.Context(), chi.URLParam(r, "name"))
 	if errors.Is(err, sql.ErrNoRows) {
 		h.NotFound(w, r)
 		return

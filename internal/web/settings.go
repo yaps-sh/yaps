@@ -15,17 +15,17 @@ func (h *Handler) Settings(w http.ResponseWriter, r *http.Request) {
 	session := sessionOf(r)
 	data := templates.SettingsData{Session: session}
 	var err error
-	if data.Passkeys, err = h.accounts.Passkeys(r.Context(), session.Account.ID); err != nil {
+	if data.Passkeys, err = h.accountSvc.Passkeys(r.Context(), session.Account.ID); err != nil {
 		h.fail(w, r, "list passkeys", err)
 		return
 	}
 
-	if data.CodesLeft, err = h.accounts.RecoveryCodesLeft(r.Context(), session.Account.ID); err != nil {
+	if data.CodesLeft, err = h.accountSvc.RecoveryCodesLeft(r.Context(), session.Account.ID); err != nil {
 		h.fail(w, r, "count recovery codes", err)
 		return
 	}
 
-	if data.Sessions, err = h.accounts.Sessions(r.Context(), session.Account); err != nil {
+	if data.Sessions, err = h.accountSvc.Sessions(r.Context(), session.Account); err != nil {
 		h.fail(w, r, "list sessions", err)
 		return
 	}
@@ -38,12 +38,12 @@ func (h *Handler) NewPasskeyPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) NewPasskeyOptions(w http.ResponseWriter, r *http.Request) {
-	req, err := h.accounts.BeginAddPasskey(r.Context(), sessionOf(r).Account)
+	req, err := h.accountSvc.BeginAddPasskey(r.Context(), sessionOf(r).Account)
 	h.writeRequest(w, r, req, err)
 }
 
 func (h *Handler) NewPasskey(w http.ResponseWriter, r *http.Request) {
-	err := h.accounts.FinishAddPasskey(
+	err := h.accountSvc.FinishAddPasskey(
 		r.Context(), sessionOf(r), r.PostForm.Get("challenge"), []byte(r.PostForm.Get("credential")), r.UserAgent(),
 	)
 
@@ -58,7 +58,7 @@ func (h *Handler) NewPasskey(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) RemovePasskeyPage(w http.ResponseWriter, r *http.Request) {
-	passkeys, err := h.accounts.Passkeys(r.Context(), viewerID(r))
+	passkeys, err := h.accountSvc.Passkeys(r.Context(), viewerID(r))
 	if err != nil {
 		h.fail(w, r, "list passkeys", err)
 		return
@@ -75,7 +75,7 @@ func (h *Handler) RemovePasskeyPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) RemovePasskey(w http.ResponseWriter, r *http.Request) {
-	if err := h.accounts.RemovePasskey(r.Context(), sessionOf(r), chi.URLParam(r, "passkey")); err != nil {
+	if err := h.accountSvc.RemovePasskey(r.Context(), sessionOf(r), chi.URLParam(r, "passkey")); err != nil {
 		h.fail(w, r, "remove passkey", err)
 		return
 	}
@@ -88,7 +88,7 @@ func (h *Handler) RecoveryCodesPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) NewRecoveryCodes(w http.ResponseWriter, r *http.Request) {
-	codes, err := h.accounts.NewRecoveryCodes(r.Context(), viewerID(r))
+	codes, err := h.accountSvc.NewRecoveryCodes(r.Context(), viewerID(r))
 	if err != nil {
 		h.fail(w, r, "make recovery codes", err)
 		return
@@ -104,7 +104,7 @@ func (h *Handler) EndSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.accounts.EndSession(r.Context(), viewerID(r), id); err != nil {
+	if err := h.accountSvc.EndSession(r.Context(), viewerID(r), id); err != nil {
 		h.fail(w, r, "end session", err)
 		return
 	}
@@ -113,7 +113,7 @@ func (h *Handler) EndSession(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) EndOtherSessions(w http.ResponseWriter, r *http.Request) {
-	if err := h.accounts.EndOtherSessions(r.Context(), sessionOf(r)); err != nil {
+	if err := h.accountSvc.EndOtherSessions(r.Context(), sessionOf(r)); err != nil {
 		h.fail(w, r, "end other sessions", err)
 		return
 	}
@@ -141,7 +141,7 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	due, err := h.accounts.ScheduleDeletion(r.Context(), viewerID(r))
+	due, err := h.accountSvc.ScheduleDeletion(r.Context(), viewerID(r))
 	if err != nil {
 		h.fail(w, r, "delete account", err)
 		return

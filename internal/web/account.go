@@ -68,7 +68,7 @@ func (h *Handler) SignUpOptions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	req, err := h.accounts.BeginSignup(r.Context())
+	req, err := h.accountSvc.BeginSignup(r.Context())
 	h.writeRequest(w, r, req, err)
 }
 
@@ -78,7 +78,7 @@ func (h *Handler) SignUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	session, codes, err := h.accounts.FinishSignup(
+	session, codes, err := h.accountSvc.FinishSignup(
 		r.Context(), r.PostForm.Get("challenge"), []byte(r.PostForm.Get("credential")), r.UserAgent(), h.termsVersion(),
 	)
 	if errors.Is(err, account.ErrRejected) {
@@ -115,13 +115,13 @@ func (h *Handler) SignInPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) SignInOptions(w http.ResponseWriter, r *http.Request) {
-	req, err := h.accounts.BeginSignin()
+	req, err := h.accountSvc.BeginSignin()
 	h.writeRequest(w, r, req, err)
 }
 
 func (h *Handler) SignIn(w http.ResponseWriter, r *http.Request) {
 	next := localPath(r.PostForm.Get("next"), "/")
-	session, err := h.accounts.FinishSignin(
+	session, err := h.accountSvc.FinishSignin(
 		r.Context(), r.PostForm.Get("challenge"), []byte(r.PostForm.Get("credential")), r.UserAgent(),
 	)
 	if errors.Is(err, account.ErrRejected) {
@@ -155,7 +155,7 @@ func (h *Handler) endCurrentSession(r *http.Request) {
 		return
 	}
 
-	if err := h.accounts.EndSession(r.Context(), old.Account.ID, old.ID); err != nil {
+	if err := h.accountSvc.EndSession(r.Context(), old.Account.ID, old.ID); err != nil {
 		slog.WarnContext(r.Context(), "failed to end session", "err", err)
 	}
 }
@@ -172,7 +172,7 @@ func (h *Handler) RecoverPage(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) Recover(w http.ResponseWriter, r *http.Request) {
 	username := r.PostForm.Get("username")
-	session, err := h.accounts.Recover(r.Context(), username, r.PostForm.Get("code"), r.UserAgent())
+	session, err := h.accountSvc.Recover(r.Context(), username, r.PostForm.Get("code"), r.UserAgent())
 	if errors.Is(err, account.ErrRejected) {
 		writeTemplStatus(
 			w, r, http.StatusUnauthorized,
@@ -195,13 +195,13 @@ func (h *Handler) ConfirmPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) ConfirmOptions(w http.ResponseWriter, r *http.Request) {
-	req, err := h.accounts.BeginConfirm(r.Context(), sessionOf(r).Account)
+	req, err := h.accountSvc.BeginConfirm(r.Context(), sessionOf(r).Account)
 	h.writeRequest(w, r, req, err)
 }
 
 func (h *Handler) Confirm(w http.ResponseWriter, r *http.Request) {
 	next := localPath(r.PostForm.Get("next"), "/settings")
-	err := h.accounts.FinishConfirm(
+	err := h.accountSvc.FinishConfirm(
 		r.Context(), sessionOf(r), r.PostForm.Get("challenge"), []byte(r.PostForm.Get("credential")),
 	)
 
@@ -233,7 +233,7 @@ func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.accounts.Restore(r.Context(), s.Account.ID); err != nil {
+	if err := h.accountSvc.Restore(r.Context(), s.Account.ID); err != nil {
 		h.fail(w, r, "restore account", err)
 		return
 	}

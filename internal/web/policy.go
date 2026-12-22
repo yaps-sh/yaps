@@ -33,7 +33,7 @@ func (h *Handler) termsVersion() string {
 }
 
 func (h *Handler) AcceptTerms(w http.ResponseWriter, r *http.Request) {
-	if err := h.accounts.AcceptTerms(r.Context(), viewerID(r), h.termsVersion()); err != nil {
+	if err := h.accountSvc.AcceptTerms(r.Context(), viewerID(r), h.termsVersion()); err != nil {
 		h.fail(w, r, "accept terms", err)
 		return
 	}

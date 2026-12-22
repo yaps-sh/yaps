@@ -34,7 +34,7 @@ func (h *Handler) Session(next http.Handler) http.Handler {
 }
 
 func (h *Handler) loadSession(w http.ResponseWriter, r *http.Request) *account.Session {
-	if h.accounts == nil {
+	if h.accountSvc == nil {
 		return nil
 	}
 
@@ -43,7 +43,7 @@ func (h *Handler) loadSession(w http.ResponseWriter, r *http.Request) *account.S
 		return nil
 	}
 
-	session, renewed, err := h.accounts.Session(r.Context(), cookie.Value)
+	session, renewed, err := h.accountSvc.Session(r.Context(), cookie.Value)
 	switch {
 	case errors.Is(err, account.ErrRejected):
 		h.setSessionCookie(w, "")

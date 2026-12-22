@@ -24,7 +24,7 @@ import (
 type Handler struct {
 	pasteSvc *paste.Paste
 	// Nil when accounts are off.
-	accounts *account.Service
+	accountSvc *account.Service
 	// Nil when policies are off.
 	policies      *policy.Policies
 	anonymous     tier
@@ -94,12 +94,12 @@ type ErrorResponse struct {
 }
 
 func NewHandler(
-	pasteSvc *paste.Paste, accounts *account.Service, policies *policy.Policies,
+	pasteSvc *paste.Paste, accountSvc *account.Service, policies *policy.Policies,
 	cfg *config.Config, bld build.Info, latestVersion string, ogCache *ogimage.Cache,
 ) *Handler {
 	h := &Handler{
 		pasteSvc:      pasteSvc,
-		accounts:      accounts,
+		accountSvc:    accountSvc,
 		policies:      policies,
 		anonymous:     newTier(cfg.Paste.Defaults.Anonymous),
 		authenticated: newTier(cfg.Paste.Defaults.Authenticated),

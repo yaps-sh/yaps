@@ -48,12 +48,12 @@ func newInstance(t *testing.T) *instance {
 		t.Fatal(err)
 	}
 
-	accounts, err := account.New(db, cfg.HTTP.BaseURL, cfg.SiteName())
+	accountSvc, err := account.New(db, cfg.HTTP.BaseURL, cfg.SiteName())
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	handler := NewHandler(paste.New(db), accounts, nil, cfg, build.Current(), "", og).Router("", db.Ping)
+	handler := NewHandler(paste.New(db), accountSvc, nil, cfg, build.Current(), "", og).Router("", db.Ping)
 	return &instance{
 		db:      db,
 		handler: handler,

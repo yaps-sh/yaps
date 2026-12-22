@@ -52,7 +52,7 @@ func (h *Handler) SiteContext(next http.Handler) http.Handler {
 	site := templates.Site{
 		Name:       h.cfg.SiteName(),
 		ContactURL: h.cfg.HTTP.ContactURL,
-		Accounts:   h.accounts != nil,
+		Accounts:   h.accountSvc != nil,
 		Signups:    h.signupsOpen(),
 		Policies:   h.policies != nil,
 	}

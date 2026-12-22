@@ -160,7 +160,7 @@ func run() error {
 		<-viewsFlushed
 	}()
 
-	accounts, err := newAccounts(ctx, db, cfg)
+	accountSvc, err := newAccounts(ctx, db, cfg)
 	if err != nil {
 		return fmt.Errorf("set up accounts: %w", err)
 	}
@@ -168,12 +168,12 @@ func run() error {
 
 	var policies *policy.Policies
 	if cfg.Policies.Enabled {
-		if policies, err = policy.New(cfg, accounts != nil); err != nil {
+		if policies, err = policy.New(cfg, accountSvc != nil); err != nil {
 			return fmt.Errorf("set up policies: %w", err)
 		}
 	}
 
-	webHandler := web.NewHandler(pasteSvc, accounts, policies, cfg, bld, latestVersion, ogCache)
+	webHandler := web.NewHandler(pasteSvc, accountSvc, policies, cfg, bld, latestVersion, ogCache)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTP.ListenAddr,

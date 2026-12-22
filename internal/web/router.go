@@ -68,7 +68,7 @@ func (h *Handler) Router(changelog string, ping func(context.Context) error) htt
 			r.Use(h.sameSite, h.Session)
 			r.NotFound(h.NotFound)
 			h.pageRoutes(r, changelog)
-			if h.accounts != nil {
+			if h.accountSvc != nil {
 				r.Group(h.accountRoutes)
 			}
 
@@ -184,7 +184,7 @@ func (h *Handler) accountRoutes(r chi.Router) {
 func (h *Handler) policyRoutes(r chi.Router) {
 	r.Get("/terms", h.Terms)
 	r.Get("/privacy", h.Privacy)
-	if h.accounts != nil {
+	if h.accountSvc != nil {
 		r.With(signedIn).Post("/terms/accept", h.AcceptTerms)
 	}
 }
