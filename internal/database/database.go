@@ -99,6 +99,12 @@ func (db *Database) Writer() *sql.DB {
 	return db.write
 }
 
+// Ping checks that the database can answer a query.
+func (db *Database) Ping(ctx context.Context) error {
+	var tables int
+	return db.read.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master").Scan(&tables)
+}
+
 func (db *Database) Close(ctx context.Context) error {
 	var errs []error
 

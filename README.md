@@ -26,6 +26,19 @@ because of its simplicity and ease of use. I also wanted some more features on t
 By default, YAPS listens on `:3000` (`http.listen_addr`) and stores its database at `data/yaps.db`. See [config](./config.example.toml) for
 more configuration options.
 
+### Health check
+
+`GET /healthz` returns 200 when YAPS can read its database and 503 when it can't. `yaps healthcheck` asks the running
+instance and exits non-zero if it isn't healthy. The Docker image uses it as its health check.
+
+The command reads `config.toml` like the server does. If you start YAPS with `-config`, pass the same flag to the health
+check. In a compose file:
+
+```yaml
+healthcheck:
+  test: ["CMD", "/usr/local/bin/yaps", "-config", "/path/to/config.toml", "healthcheck"]
+```
+
 ## Contributing
 
 ### Pre-Requisites
