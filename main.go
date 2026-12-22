@@ -140,6 +140,7 @@ func run() error {
 	webHandler := web.NewHandler(pasteSvc, cfg, bld, latestVersion, ogCache)
 
 	r := chi.NewRouter()
+	r.Use(web.SecurityHeaders)
 	r.Use(middleware.Recoverer)
 
 	if cfg.HTTP.ClientIPHeader != nil && *cfg.HTTP.ClientIPHeader != "" {
