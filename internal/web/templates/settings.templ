@@ -1,0 +1,138 @@
+package templates
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/yaps-sh/yaps/internal/account"
+)
+
+type SettingsData struct {
+	Session   *account.Session
+	Passkeys  []account.Passkey
+	CodesLeft int64
+	Sessions  []account.Session
+}
+
+func passkeyDates(p account.Passkey, now time.Time) string {
+	s := "Added " + formatDate(p.CreatedAt) + ". "
+	if p.LastUsedAt == nil {
+		return s + "Not used yet"
+	}
+	return s + "Last used " + timeAgo(*p.LastUsedAt, now)
+}
+
+templ Settings(d SettingsData) {
+	@layout(siteName(ctx)+" - settings", nil) {
+		<main class="page">
+			<div class="prose settings">
+				<h1>Settings</h1>
+				<p class="small">You're { d.Session.Account.Username }. Names are random and can't be chosen.</p>
+				<section>
+					<h2>Passkeys</h2>
+					<p class="small">Keep at least two, so losing one doesn't lock you out.</p>
+					<ul class="rows">
+						for _, p := range d.Passkeys {
+							<li>
+								<span>{ p.Name }<span class="small">{ passkeyDates(p, time.Now()) }</span></span>
+								if len(d.Passkeys) > 1 {
+									<a class="quiet underline" href={ templ.URL("/settings/passkeys/" + p.ID + "/remove") } aria-label={ "Remove " + p.Name }>Remove</a>
+								}
+							</li>
+						}
+					</ul>
+					<a href="/settings/passkeys/new" class="btn line">Add passkey</a>
+				</section>
+				<section>
+					<h2>Recovery codes</h2>
+					<p class="small">{ fmt.Sprintf("%d of %d left.", d.CodesLeft, account.RecoveryCodeCount) } Making new ones cancels the old ones.</p>
+					<a href="/settings/recovery-codes" class="btn line">Make new codes</a>
+				</section>
+				<section>
+					<h2>Where you're signed in</h2>
+					<p class="small">You're signed out after 30 days without a visit.</p>
+					<ul class="rows">
+						for _, s := range d.Sessions {
+							<li>
+								if s.ID == d.Session.ID {
+									<span>{ s.Device }<span class="small">This device</span></span>
+								} else {
+									<span>{ s.Device }<span class="small">Last used { timeAgo(s.LastUsedAt, time.Now()) }</span></span>
+									<form method="post" action={ templ.URL(fmt.Sprintf("/settings/sessions/%d/end", s.ID)) }>
+										<button class="quiet underline" aria-label={ "Sign out " + s.Device }>Sign out</button>
+									</form>
+								}
+							</li>
+						}
+					</ul>
+					if len(d.Sessions) > 1 {
+						<form method="post" action="/settings/sessions/end-others"><button class="btn line">Sign out everywhere else</button></form>
+					}
+				</section>
+				<section>
+					<h2>Delete account</h2>
+					<p class="small">Hides your pastes right away, then deletes everything after 7 days.</p>
+					<a href="/settings/delete" class="btn line danger">Delete account</a>
+				</section>
+			</div>
+		</main>
+	}
+}
+
+templ RemovePasskey(p account.Passkey) {
+	@layout(siteName(ctx)+" - remove passkey", nil) {
+		<main class="page">
+			<div class="prose stack">
+				<h1>Remove this passkey?</h1>
+				<p>{ p.Name }. { passkeyDates(p, time.Now()) }.</p>
+				<p>It can't sign you in anymore, and you're signed out everywhere else. You can also delete it from the device or password manager it's saved in.</p>
+				<div class="row">
+					<form method="post"><button class="btn danger">Remove passkey</button></form>
+					<a href="/settings" class="quiet">Cancel</a>
+				</div>
+			</div>
+		</main>
+	}
+}
+
+templ NewRecoveryCodes() {
+	@layout(siteName(ctx)+" - new recovery codes", nil) {
+		<main class="page">
+			<div class="prose stack">
+				<h1>Make new recovery codes?</h1>
+				<p>Your old codes stop working.</p>
+				<div class="row">
+					<form method="post"><button class="btn">Make new codes</button></form>
+					<a href="/settings" class="quiet">Cancel</a>
+				</div>
+			</div>
+		</main>
+	}
+}
+
+templ DeleteAccount(username string, pastes int64, message string) {
+	@layout(siteName(ctx)+" - delete account", nil) {
+		<main class="page">
+			<div class="prose stack">
+				<h1>Delete your account?</h1>
+				<p>
+					if pastes > 0 {
+						Your { plural(pastes, "paste") } will be hidden right away.
+					}
+					After 7 days, everything is deleted for good. Sign in before then to restore your account.
+				</p>
+				@formError(message)
+				<form method="post" class="stack">
+					<label class="field">
+						Type { username } to confirm
+						<input name="username" autocomplete="off" autocapitalize="none" spellcheck="false" required/>
+					</label>
+					<div class="row">
+						<button class="btn danger">Delete account</button>
+						<a href="/settings" class="quiet">Cancel</a>
+					</div>
+				</form>
+			</div>
+		</main>
+	}
+}

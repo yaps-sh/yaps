@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/yaps-sh/yaps/internal/build"
 	"github.com/yaps-sh/yaps/internal/config"
 	"github.com/yaps-sh/yaps/internal/database"
@@ -42,15 +41,8 @@ func newTestServer(t *testing.T) *httptest.Server {
 		t.Fatalf("og cache: %v", err)
 	}
 
-	h := NewHandler(paste.New(db), cfg, build.Current(), "", og)
-	r := chi.NewRouter()
-	r.Post("/api/v1/paste", h.CreatePaste)
-	r.Get("/{id:[a-zA-Z0-9]+}", h.GetPaste)
-	r.Get("/{id:[a-zA-Z0-9]+}.{ext}", h.GetPaste)
-	r.Post("/{id:[a-zA-Z0-9]+}", h.ConsumePaste)
-	r.Post("/{id:[a-zA-Z0-9]+}.{ext}", h.ConsumePaste)
-
-	srv := httptest.NewServer(r)
+	h := NewHandler(paste.New(db), nil, nil, cfg, build.Current(), "", og)
+	srv := httptest.NewServer(h.Router("", db.Ping))
 	t.Cleanup(srv.Close)
 	return srv
 }
@@ -91,7 +83,10 @@ func do(t *testing.T, method, url string, cookie *http.Cookie) (int, string) {
 	t.Helper()
 	req, _ := http.NewRequest(method, url, nil)
 	if cookie != nil {
-		req.AddCookie(&http.Cookie{Name: cookie.Name, Value: cookie.Value})
+		req.AddCookie(&http.Cookie{
+			Name:  cookie.Name,
+			Value: cookie.Value,
+		})
 	}
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)
@@ -191,7 +186,11 @@ func TestBurnForgedOwnerCookieIsRejected(t *testing.T) {
 	srv := newTestServer(t)
 	id, _ := createBurn(t, srv)
 
-	forged := &http.Cookie{Name: ownerCookiePrefix + id, Value: "AAAA"}
+	forged := &http.Cookie{
+		Name:  ownerCookiePrefix + id,
+		Value: "AAAA",
+	}
+
 	_, body := do(t, http.MethodGet, srv.URL+"/"+id, forged)
 	if strings.Contains(body, secret) {
 		t.Fatal("forged owner cookie revealed the content")

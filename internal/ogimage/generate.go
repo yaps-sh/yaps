@@ -276,7 +276,11 @@ func wrapRows(lines [][]segment, cols, maxRows int) ([]row, bool) {
 					sb.WriteRune(cells[end].r)
 					end++
 				}
-				r.segs = append(r.segs, segment{text: sb.String(), col: cells[k].col})
+				r.segs = append(r.segs, segment{
+					text: sb.String(),
+					col:  cells[k].col,
+				})
+
 				k = end
 			}
 			rows = append(rows, r)
@@ -347,7 +351,10 @@ func highlightLines(lang, content string, maxLines int) [][]segment {
 		if text == "" {
 			return
 		}
-		lines[len(lines)-1] = append(lines[len(lines)-1], segment{text: text, col: col})
+		lines[len(lines)-1] = append(lines[len(lines)-1], segment{
+			text: text,
+			col:  col,
+		})
 	}
 
 	it, err := chroma.Coalesce(lexer).Tokenise(content)
@@ -365,7 +372,12 @@ func highlightLines(lang, content string, maxLines int) [][]segment {
 	for tok := range it {
 		col := colFg
 		if c := style.Get(tok.Type).Colour; c.IsSet() {
-			col = color.RGBA{R: c.Red(), G: c.Green(), B: c.Blue(), A: 0xff}
+			col = color.RGBA{
+				R: c.Red(),
+				G: c.Green(),
+				B: c.Blue(),
+				A: 0xff,
+			}
 		}
 		for i, part := range strings.Split(tok.Value, "\n") {
 			if i > 0 {
@@ -387,7 +399,12 @@ func expandTabs(s string) string {
 // --- drawing helpers ---
 
 func rgb(v uint32) color.RGBA {
-	return color.RGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: 0xff}
+	return color.RGBA{
+		R: uint8(v >> 16),
+		G: uint8(v >> 8),
+		B: uint8(v),
+		A: 0xff,
+	}
 }
 
 // blend mixes fg over bg; a=1 is fully fg.
@@ -396,7 +413,12 @@ func blend(fg, bg color.RGBA, a float64) color.RGBA {
 		return fg
 	}
 	mix := func(f, b uint8) uint8 { return uint8(float64(f)*a + float64(b)*(1-a) + 0.5) }
-	return color.RGBA{R: mix(fg.R, bg.R), G: mix(fg.G, bg.G), B: mix(fg.B, bg.B), A: 0xff}
+	return color.RGBA{
+		R: mix(fg.R, bg.R),
+		G: mix(fg.G, bg.G),
+		B: mix(fg.B, bg.B),
+		A: 0xff,
+	}
 }
 
 func fillRect(img *image.RGBA, r image.Rectangle, col color.RGBA) {

@@ -1,0 +1,74 @@
+Effective {{.Date}}
+
+{{.Site}} is run by {{.Operator}} ("we"). These terms apply when you use {{.Site}}. If you don't agree with them, please don't use it.
+
+{{.Site}} runs on [YAPS](https://github.com/yaps-sh/yaps), open source software that anyone can host. The YAPS project and its contributors don't run this site, can't see or remove anything on it, and aren't part of these terms. As far as the law allows, they aren't responsible for this site or its content. The software itself is covered by its AGPL-3.0 license.
+
+## Who can use {{.Site}}
+
+You must be at least 18.{{if .Accounts}} You can post without an account.{{end}}
+{{if .Accounts}}
+## Your account
+
+You sign in with a passkey, and we give you a random username. We can change a username, for example if a combination turns out to be offensive.
+
+Keep your passkeys and recovery codes safe. We don't have your email address, so if you lose all of them we may not be able to get you back in.
+
+You are responsible for what is done with your account.
+
+You can delete your account at any time in settings. Your pastes are hidden right away, and your account and pastes are deleted after 7 days. Signing in during those 7 days lets you restore the account.
+{{end}}
+## Your content
+
+Your pastes stay yours. You allow us to store, copy, format and display them, and to make preview images, only as needed to run {{.Site}}. That permission ends when a paste is deleted, except for copies we have a legal duty to keep.
+
+Only post what you have the right to post.
+
+## Who can see a paste
+{{if .Accounts}}
+| Type | Who can open it |
+| --- | --- |
+| Private | You and the people you add |
+| Unlisted | Anyone who has or guesses the link |
+| Public | Anyone, and it is listed on your profile |
+
+Pastes without an account are unlisted. Pastes made with an account always show your username.
+{{else}}
+Anyone who has or guesses the link to a paste can open it.
+{{end}}
+The admins of this instance can open every paste{{if .Accounts}}, including private ones{{end}}. Don't post passwords, keys or anything else you can't afford to have seen.
+
+## What you can't post or do
+
+- Sexual or abusive content involving a minor
+- Intimate images of someone shared without their consent, or links to them
+- Malware, phishing pages or instructions meant to harm someone's systems. Clearly labeled security research is fine
+- Doxxing: someone's address, phone number, workplace, documents or other private information, posted without their permission
+- Passwords, keys or other credentials that aren't yours
+- Threats, harassment, or content that promotes violence or terrorism
+- Content that infringes someone's copyright or other rights, or is otherwise illegal
+- Spam
+- Attempts to get around limits or access controls, to overload the service, or to collect pastes in bulk
+- Anything else the admins of this instance decide is unfit for it
+
+We don't check pastes before they are posted. The admins can remove any paste{{if .Accounts}} or close any account{{end}}, and we report apparent child sexual abuse material to the authorities responsible for it.
+
+## Copyright
+
+If a paste infringes your copyright, send us its link and details of your work.
+
+## Availability
+
+{{.Site}} may change, break or stop. Pastes expire, and we can remove them at any time, so keep your own copy of anything you need.
+
+{{.Site}} is provided "as is", without warranties. Pastes come from other people, so be careful with code you copy.
+
+## Changes
+
+We can change these terms. The date above shows when this version took effect.{{if .Accounts}} If you have an account, we will ask you to accept the new version. Until you do, your account is read-only.{{end}}
+
+If part of these terms can't be enforced, the rest still applies.
+
+## Contact
+
+To report a paste or ask a question, {{.Contact}}.

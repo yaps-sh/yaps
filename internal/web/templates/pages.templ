@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/dustin/go-humanize"
-	"github.com/yaps-sh/yaps/internal/build"
 	"github.com/yaps-sh/yaps/internal/paste"
 )
 
@@ -24,26 +23,30 @@ templ Index(baseURL string, maxExpiry time.Duration) {
 	}
 }
 
-templ About(bld build.Info, latest string, baseURL string) {
+templ About(html string, baseURL string) {
 	@layout(siteName(ctx)+" - about", aboutHead(baseURL)) {
-		@about(bld, latest)
+		@document("About "+siteName(ctx), html, "")
 	}
 }
 
 templ Changelog(html string, baseURL string) {
 	@layout(siteName(ctx)+" - changelog", changelogHead(baseURL)) {
-		@changelog(html)
+		@document("Changelog", html, "changelog")
 	}
 }
 
-templ View(entry *paste.Entry, highlighted string, baseURL string, notice ViewNotice) {
+templ View(entry *paste.Entry, highlighted string, baseURL string, notice ViewNotice, owner *Owner) {
 	if entry.BurnAfterRead {
 		@layout(burnTitle(ctx), burnHead(entry, baseURL)) {
-			@view(entry, highlighted, notice)
+			@view(entry, highlighted, notice, owner)
+		}
+	} else if entry.Visibility == paste.Private {
+		@layout(title(ctx, entry), nil) {
+			@view(entry, highlighted, notice, owner)
 		}
 	} else {
 		@layout(title(ctx, entry), ogHead(entry, baseURL)) {
-			@view(entry, highlighted, notice)
+			@view(entry, highlighted, notice, owner)
 		}
 	}
 }

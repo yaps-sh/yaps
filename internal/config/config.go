@@ -19,8 +19,28 @@ import (
 type Config struct {
 	Database DatabaseConfig `toml:"database"`
 	HTTP     HTTPConfig     `toml:"http"`
+	Accounts AccountsConfig `toml:"accounts"`
+	Policies PoliciesConfig `toml:"policies"`
 	Log      LogConfig      `toml:"log"`
 	Paste    PasteConfig    `toml:"paste"`
+}
+
+const (
+	SignupsOff  = "off"
+	SignupsOpen = "open"
+)
+
+type AccountsConfig struct {
+	Signups string `toml:"signups"`
+}
+
+type PoliciesConfig struct {
+	Enabled       bool   `toml:"enabled"`
+	EffectiveDate string `toml:"effective_date"`
+	Operator      string `toml:"operator"`
+	Providers     string `toml:"providers"`
+	TermsFile     string `toml:"terms_file"`
+	PrivacyFile   string `toml:"privacy_file"`
 }
 
 type LogConfig struct {
@@ -35,12 +55,15 @@ type HTTPConfig struct {
 	ListenAddr     string           `toml:"listen_addr"`
 	BaseURL        string           `toml:"base_url"`
 	SiteName       string           `toml:"site_name"`
+	ContactURL     string           `toml:"contact_url"`
 	ClientIPHeader *string          `toml:"client_ip_header"`
 	RateLimits     RateLimitsConfig `toml:"ratelimits"`
 }
 
 type RateLimitsConfig struct {
 	Create RateLimitConfig `toml:"create"`
+	Signup RateLimitConfig `toml:"signup"`
+	Signin RateLimitConfig `toml:"signin"`
 }
 
 // RateLimitConfig allows each client MaxRequests per Window. A MaxRequests of 0
@@ -79,7 +102,18 @@ func defaults() *Config {
 					MaxRequests: 60,
 					Window:      mustParseDuration("1h"),
 				},
+				Signup: RateLimitConfig{
+					MaxRequests: 10,
+					Window:      mustParseDuration("1h"),
+				},
+				Signin: RateLimitConfig{
+					MaxRequests: 60,
+					Window:      mustParseDuration("15m"),
+				},
 			},
+		},
+		Accounts: AccountsConfig{
+			Signups: SignupsOff,
 		},
 		Log: LogConfig{
 			Level: "info",
@@ -113,11 +147,29 @@ func (c *Config) Validate() error {
 	if u, err := url.Parse(c.HTTP.BaseURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
 		return fmt.Errorf("http.base_url must be an absolute URL like https://paste.example.com, got %q", c.HTTP.BaseURL)
 	}
-	if c.HTTP.RateLimits.Create.MaxRequests < 0 {
-		return fmt.Errorf("http.ratelimits.create.max_requests must be 0 (off) or more, got %d", c.HTTP.RateLimits.Create.MaxRequests)
+	for name, limit := range map[string]RateLimitConfig{
+		"create": c.HTTP.RateLimits.Create,
+		"signup": c.HTTP.RateLimits.Signup,
+		"signin": c.HTTP.RateLimits.Signin,
+	} {
+		if limit.MaxRequests < 0 {
+			return fmt.Errorf("http.ratelimits.%s.max_requests must be 0 (off) or more, got %d", name, limit.MaxRequests)
+		}
+
+		if limit.Window <= 0 {
+			return fmt.Errorf("http.ratelimits.%s.window must be greater than zero", name)
+		}
 	}
-	if c.HTTP.RateLimits.Create.Window <= 0 {
-		return fmt.Errorf("http.ratelimits.create.window must be greater than zero")
+
+	if err := validateContactURL(c.HTTP.ContactURL); err != nil {
+		return fmt.Errorf("http.contact_url: %w", err)
+	}
+	if err := c.validateAccounts(); err != nil {
+		return err
+	}
+
+	if err := c.validatePolicies(); err != nil {
+		return err
 	}
 	if c.Paste.IDLength <= 0 {
 		return fmt.Errorf("paste.id_length must be greater than zero, got %d", c.Paste.IDLength)
@@ -136,6 +188,83 @@ func (c *Config) Validate() error {
 
 	if _, err := parseLogLevel(c.Log.Level); err != nil {
 		return fmt.Errorf("log.level: %w", err)
+	}
+
+	return nil
+}
+
+func validateContactURL(contact string) error {
+	if contact == "" {
+		return nil
+	}
+
+	u, err := url.Parse(contact)
+	switch {
+	case err != nil:
+	case (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "":
+		return nil
+	case u.Scheme == "mailto" && u.Opaque != "":
+		return nil
+	}
+
+	return fmt.Errorf("must be a link like https://example.com/contact or mailto:you@example.com, got %q", contact)
+}
+
+func (c *Config) validateAccounts() error {
+	switch c.Accounts.Signups {
+	case SignupsOff:
+		return nil
+	case SignupsOpen:
+	default:
+		return fmt.Errorf("accounts.signups must be %q or %q, got %q", SignupsOpen, SignupsOff, c.Accounts.Signups)
+	}
+
+	if err := c.PasskeySupport(); err != nil {
+		return fmt.Errorf("accounts.signups is %q, but %w", c.Accounts.Signups, err)
+	}
+
+	if c.HTTP.ContactURL == "" {
+		return fmt.Errorf("accounts.signups is %q, so http.contact_url must be set for people to reach you", c.Accounts.Signups)
+	}
+
+	return nil
+}
+
+// PasskeySupport returns why passkeys can't work on http.base_url, or nil.
+// Browsers need HTTPS on a domain, or localhost.
+func (c *Config) PasskeySupport() error {
+	u, err := url.Parse(c.HTTP.BaseURL)
+	if err != nil {
+		return err
+	}
+
+	host := u.Hostname()
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return nil
+	}
+
+	if net.ParseIP(host) != nil {
+		return fmt.Errorf("passkeys need a domain name, and http.base_url (%s) is an IP address", c.HTTP.BaseURL)
+	}
+
+	if u.Scheme != "https" {
+		return fmt.Errorf("passkeys need HTTPS, and http.base_url (%s) doesn't use it", c.HTTP.BaseURL)
+	}
+
+	return nil
+}
+
+func (c *Config) validatePolicies() error {
+	if !c.Policies.Enabled {
+		return nil
+	}
+
+	if _, err := time.Parse(time.DateOnly, c.Policies.EffectiveDate); err != nil {
+		return fmt.Errorf("policies.effective_date must be the date the terms take effect, like \"2027-01-31\", got %q", c.Policies.EffectiveDate)
+	}
+
+	if c.HTTP.ContactURL == "" {
+		return errors.New("policies are enabled, so http.contact_url must be set for people to reach you")
 	}
 
 	return nil

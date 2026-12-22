@@ -14,6 +14,10 @@ base_url = "http://localhost:3000"
 # Name shown in page titles, link previews, the top bar and OG images. Defaults to the host of base_url.
 #site_name = "paste.example.com"
 
+# Where people can reach whoever runs this instance, shown as "Contact us". Any link works, like a Discord invite or
+# "mailto:you@example.com". Required when sign-ups are open or policies are on.
+#contact_url = "mailto:you@example.com"
+
 # The header your reverse proxy puts the visitor's IP in. Leave it unset if nothing is in front of YAPS. If there is a
 # proxy and this isn't set, every visitor shares one rate limit. Only use a header that the proxy always overwrites,
 # because visitors can send their own.
@@ -27,6 +31,41 @@ base_url = "http://localhost:3000"
 max_requests = 60
 window = "1h"
 
+# How many accounts each IP can create per window.
+[http.ratelimits.signup]
+max_requests = 10
+window = "1h"
+
+# How many times each IP can use a passkey or recovery code per window. Signing in once counts as two.
+[http.ratelimits.signin]
+max_requests = 60
+window = "15m"
+
+[accounts]
+# Who can create an account: "open" for anyone, "off" for nobody. Accounts use passkeys, which only work on a domain with
+# HTTPS (or on localhost), and stop working if the domain in base_url changes. People who already have an account can
+# still sign in when this is off.
+signups = "off"
+
+# The terms of service (/terms) and privacy policy (/privacy). YAPS ships with a template for each and fills it in from
+# these settings and the ones above. The templates are a starting point and not legal advice: you are responsible for your
+# instance, so read them and check them against the law where you are before turning this on.
+[policies]
+enabled = false
+
+# The date the terms take effect, shown on both pages. Change it when you change them in a way that matters: accounts are
+# then read-only until the person accepts the new version.
+#effective_date = "2027-01-31"
+
+# Who runs this instance. Defaults to "the operator of this instance".
+#operator = "Example Inc."
+# Companies that run your servers or see visitors' data, like a host or a CDN. Optional.
+#providers = "Example Hosting and Example CDN"
+# Markdown files to use instead of the templates. Placeholders like {{.Site}} are filled in here too, so you can start
+# from ours: https://github.com/yaps-sh/yaps/tree/main/internal/policy
+#terms_file = "terms.md"
+#privacy_file = "privacy.md"
+
 [log]
 level = "info" # debug | info | warn | error
 
@@ -37,7 +76,7 @@ id_length = 10
 expiry_length = "720h" # 30 days in hours
 max_size = "512KB"
 
-# Not used yet. These will apply to signed-in users once accounts exist.
+# For people who are signed in.
 [paste.defaults.authenticated]
 expiry_length = "8765h" # Roughly 1 year in hours
 max_size = "2MB"

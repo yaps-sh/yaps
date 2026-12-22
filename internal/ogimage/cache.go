@@ -1,6 +1,7 @@
 package ogimage
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -13,7 +14,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/yaps-sh/yaps/internal/httpheaders"
 	"github.com/yaps-sh/yaps/internal/paste"
 	"golang.org/x/sync/singleflight"
 )
@@ -44,7 +44,11 @@ func NewCache(dir, siteName string) (*Cache, error) {
 		return nil, fmt.Errorf("ogimage: create cache dir: %w", err)
 	}
 	removeStale(dir)
-	return &Cache{dir: dir, siteName: siteName, ids: make(map[string]*entryState)}, nil
+	return &Cache{
+		dir:      dir,
+		siteName: siteName,
+		ids:      make(map[string]*entryState),
+	}, nil
 }
 
 // removeStale deletes cached images from older designs.
@@ -67,8 +71,20 @@ func removeStale(dir string) {
 	}
 }
 
-func (c *Cache) path(id string) string {
-	return filepath.Join(c.dir, id+"."+designVersion+".png")
+// name depends on what the image shows, so editing a paste never serves the old one.
+func name(entry *paste.Entry) string {
+	h := sha256.New()
+	if entry.Filename != nil {
+		h.Write([]byte(*entry.Filename))
+	}
+
+	h.Write([]byte{0})
+	h.Write([]byte(entry.DetectedLanguage))
+	return entry.ID + "." + hex.EncodeToString(h.Sum(nil)[:4])
+}
+
+func (c *Cache) path(name string) string {
+	return filepath.Join(c.dir, name+"."+designVersion+".png")
 }
 
 func (c *Cache) acquire(id string) *entryState {
@@ -96,17 +112,24 @@ func (c *Cache) Delete(id string) error {
 	s := c.acquire(id)
 	s.mu.Lock()
 	s.tomb = true
-	err := os.Remove(c.path(id))
+	files, err := filepath.Glob(filepath.Join(c.dir, id+".*"))
+	for _, f := range files {
+		if rerr := os.Remove(f); rerr != nil && !errors.Is(rerr, os.ErrNotExist) {
+			err = rerr
+		}
+	}
+
 	s.mu.Unlock()
 	c.release(s, id)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err != nil {
 		return fmt.Errorf("ogimage: delete cache %q: %w", id, err)
 	}
 	return nil
 }
 
 func (c *Cache) Get(entry *paste.Entry) ([]byte, error) {
-	p := c.path(entry.ID)
+	key := name(entry)
+	p := c.path(key)
 	if b, err := os.ReadFile(p); err == nil {
 		slog.Debug("ogimage: cache hit", "id", entry.ID)
 		return b, nil
@@ -115,7 +138,7 @@ func (c *Cache) Get(entry *paste.Entry) ([]byte, error) {
 	}
 
 	v, err, _ := c.sf.Do(
-		entry.ID, func() (any, error) {
+		key, func() (any, error) {
 			if b, err := os.ReadFile(p); err == nil {
 				slog.Debug("ogimage: cache hit (post-flight)", "id", entry.ID)
 				return b, nil
@@ -176,13 +199,15 @@ func writeAtomic(p string, b []byte) error {
 }
 
 func (c *Cache) Serve(w http.ResponseWriter, r *http.Request, entry *paste.Entry) {
-	if entry.BurnAfterRead {
+	if entry.BurnAfterRead || entry.Visibility == paste.Private {
+		w.Header().Set("Cache-Control", "no-store")
 		http.NotFound(w, r)
 		return
 	}
 	b, err := c.Get(entry)
 	if err != nil {
 		if errors.Is(err, errTombstoned) {
+			w.Header().Set("Cache-Control", "no-store")
 			http.NotFound(w, r)
 			return
 		}
@@ -190,23 +215,10 @@ func (c *Cache) Serve(w http.ResponseWriter, r *http.Request, entry *paste.Entry
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	etag := etagFor(b)
 	w.Header().Set("Content-Type", "image/png")
-	ttl := time.Until(entry.ExpiresAt)
-	switch {
-	case ttl <= 0:
-		w.Header().Set("Cache-Control", "no-store")
-	case ttl.Seconds() <= 86400:
-		w.Header().Set("Cache-Control", fmt.Sprintf("public, max-age=%d, must-revalidate", int(ttl.Seconds())))
-	default:
-		w.Header().Set("Cache-Control", "public, max-age=86400, must-revalidate")
-	}
-	w.Header().Set("ETag", etag)
-	if httpheaders.ETagMatches(r.Header.Values("If-None-Match"), etag) {
-		w.WriteHeader(http.StatusNotModified)
-		return
-	}
-	_, _ = w.Write(b)
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("ETag", etagFor(b))
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
 }
 
 func etagFor(b []byte) string {

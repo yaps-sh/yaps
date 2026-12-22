@@ -1,0 +1,259 @@
+package templates
+
+import "fmt"
+
+// passkeyForm is handled by passkey.js. kind is "create" or "get".
+templ passkeyForm(kind, action, options, label, busy string) {
+	<form method="post" action={ templ.URL(action) } class="stack" data-passkey={ kind } data-options={ options } data-busy={ busy }>
+		<input type="hidden" name="challenge"/>
+		<input type="hidden" name="credential"/>
+		{ children... }
+		<p class="form-error" role="alert" hidden></p>
+		<div class="row">
+			<button type="submit" class="btn">
+				@icon("fingerprint")
+				<span class="label">{ label }</span>
+			</button>
+		</div>
+	</form>
+	<script src="/static/simplewebauthn.min.js" defer></script>
+	<script src="/static/passkey.js" defer></script>
+}
+
+templ contactLink() {
+	if url := siteFrom(ctx).ContactURL; url != "" {
+		<a href={ templ.SafeURL(url) }>Contact us</a>
+	}
+}
+
+templ formError(message string) {
+	if message != "" {
+		<p class="form-error" role="alert">{ message }</p>
+	}
+}
+
+templ Message(title, text string) {
+	@layout(siteName(ctx)+" - "+title, nil) {
+		<main class="page">
+			<div class="prose stack">
+				<h1>{ title }</h1>
+				<p>{ text }</p>
+				<div class="row"><a href="/" class="btn">New paste</a></div>
+			</div>
+		</main>
+	}
+}
+
+templ SignUp(message string) {
+	@layout(siteName(ctx)+" - create account", nil) {
+		<main class="page">
+			<div class="prose stack">
+				if !siteFrom(ctx).Signups {
+					<h1>Sign-ups are closed</h1>
+					<p>You can still paste without an account.</p>
+					<div class="row">
+						<a href="/" class="btn">New paste</a>
+						<a href="/login" class="quiet">Sign in</a>
+					</div>
+				} else {
+					<h1>Create an account</h1>
+					<p>You'll sign in with a passkey instead of a password.</p>
+					@formError(message)
+					@passkeyForm("create", "/signup", "/signup/options", "Create account", "Waiting for your passkey…")
+					if siteFrom(ctx).Policies {
+						<p class="small">By creating an account you confirm that you're 18 or older and agree to the <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>.</p>
+					}
+					<p class="small">Already have one? <a href="/login">Sign in</a></p>
+				}
+			</div>
+		</main>
+	}
+}
+
+templ RecoveryCodes(title string, codes []string, next string) {
+	@layout(siteName(ctx)+" - recovery codes", nil) {
+		<main class="page">
+			<div class="prose stack">
+				<h1>{ title }</h1>
+				<p>Save these recovery codes in case you lose your passkey. Each works once, and they're only shown now.</p>
+				<ol class="codes" id="codes">
+					for _, code := range codes {
+						<li>{ code }</li>
+					}
+				</ol>
+				<div class="row tight">
+					<button type="button" class="btn line" id="copyCodes">
+						@icon("copy")
+						<span class="label" aria-live="polite">Copy</span>
+					</button>
+					<button type="button" class="btn line" id="downloadCodes" data-name={ siteName(ctx) } data-user={ Username(ctx) }>
+						@icon("download-simple")
+						<span>Download</span>
+					</button>
+				</div>
+				<form action={ templ.URL(next) } class="stack">
+					<label class="check"><input type="checkbox" required/>I've saved my recovery codes</label>
+					<div class="row"><button class="btn">Continue</button></div>
+				</form>
+			</div>
+		</main>
+		<script>
+			(function () {
+				const codes = [...document.querySelectorAll('#codes li')].map((li) => li.textContent).join('\n') + '\n';
+				const copy = document.getElementById('copyCodes');
+				copy.addEventListener('click', () => {
+					navigator.clipboard.writeText(codes).then(() => { copy.querySelector('.label').textContent = 'Copied'; });
+				});
+				const download = document.getElementById('downloadCodes');
+				download.addEventListener('click', () => {
+					const { name, user } = download.dataset;
+					const text = 'Recovery codes for ' + user + ' on ' + name + '\nEach code works once.\n\n' + codes;
+					const link = document.createElement('a');
+					link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+					link.download = name.replace(/[^\w.-]+/g, '-') + '-recovery-codes.txt';
+					link.click();
+					URL.revokeObjectURL(link.href);
+				});
+			})();
+		</script>
+	}
+}
+
+templ AddPasskey(message string) {
+	@layout(siteName(ctx)+" - add a passkey", nil) {
+		<main class="page">
+			<div class="prose stack">
+				<h1>Add a passkey</h1>
+				<p>Add one on each device you use, so losing one doesn't lock you out.</p>
+				@formError(message)
+				@passkeyForm("create", "/settings/passkeys", "/settings/passkeys/options", "Add passkey", "Waiting for your passkey…")
+				<a href="/" class="quiet">Not now</a>
+			</div>
+		</main>
+	}
+}
+
+templ SignIn(next, message string) {
+	@layout(siteName(ctx)+" - sign in", nil) {
+		<main class="page">
+			<div class="prose stack">
+				<h1>Sign in</h1>
+				@formError(message)
+				@passkeyForm("get", "/login", "/login/options", "Sign in with passkey", "Waiting for your passkey…") {
+					<input type="hidden" name="next" value={ next }/>
+				}
+				<p class="small links">
+					<a href="/recover">Use a recovery code</a>
+					if siteFrom(ctx).Signups {
+						<a href="/signup">Create an account</a>
+					}
+					if message != "" {
+						@contactLink()
+					}
+				</p>
+			</div>
+		</main>
+	}
+}
+
+templ Recover(username, message string) {
+	@layout(siteName(ctx)+" - use a recovery code", nil) {
+		<main class="page">
+			<div class="prose stack">
+				<h1>Use a recovery code</h1>
+				@formError(message)
+				<form method="post" class="stack">
+					<label class="field">
+						Username
+						<input name="username" value={ username } autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="crimson-falcon" required/>
+					</label>
+					<label class="field">
+						Recovery code
+						<input name="code" class="mono" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" required/>
+					</label>
+					<div class="row"><button class="btn">Continue</button></div>
+				</form>
+				if siteFrom(ctx).ContactURL != "" {
+					<p class="small">
+						{ "No codes left? " }
+						@contactLink()
+					</p>
+				}
+			</div>
+		</main>
+	}
+}
+
+templ Confirm(next, message string) {
+	@layout(siteName(ctx)+" - confirm it's you", nil) {
+		<main class="page">
+			<div class="prose stack">
+				<h1>Confirm it's you</h1>
+				<p>Use your passkey to continue.</p>
+				@formError(message)
+				@passkeyForm("get", "/confirm", "/confirm/options", "Use passkey", "Waiting for your passkey…") {
+					<input type="hidden" name="next" value={ next }/>
+				}
+				<p class="small links">
+					<a href="/recover">Use a recovery code</a>
+					<a href="/settings">Cancel</a>
+				</p>
+			</div>
+		</main>
+	}
+}
+
+templ Deleted(due string) {
+	@layout(siteName(ctx)+" - account deleted", nil) {
+		<main class="page">
+			<div class="prose stack">
+				<h1>Your account will be deleted on { due }</h1>
+				<p>Your pastes are hidden now. To keep your account, sign in before then.</p>
+				<div class="row"><a href="/" class="btn line">New paste</a></div>
+			</div>
+		</main>
+	}
+}
+
+templ Restore(username, due string) {
+	@layout(siteName(ctx)+" - restore your account", nil) {
+		<main class="page">
+			<div class="prose stack">
+				<h1>Restore your account?</h1>
+				<p>{ username } will be deleted on { due }. Restoring it brings your pastes back.</p>
+				<div class="row">
+					<form method="post" action="/restore"><button class="btn">Restore account</button></form>
+					<form method="post" action="/logout"><button class="quiet">Keep deleting</button></form>
+				</div>
+			</div>
+		</main>
+	}
+}
+
+// NotFound looks the same for a paste that never existed and one the visitor
+// can't open.
+templ NotFound(paste bool, next string) {
+	@layout(siteName(ctx)+" - not found", nil) {
+		<meta name="robots" content="noindex, nofollow"/>
+		<main class="page">
+			<div class="prose stack">
+				if paste {
+					<h1>Paste not found</h1>
+					if siteFrom(ctx).Accounts && Username(ctx) == "" {
+						<p>It may have expired, been deleted, or never existed. If someone shared it with you, sign in to see it.</p>
+						<div class="row">
+							<a href={ templ.URL(fmt.Sprintf("/login?next=%s", next)) } class="btn">Sign in</a>
+							<a href="/" class="quiet">New paste</a>
+						</div>
+					} else {
+						<p>It may have expired, been deleted, or never existed.</p>
+						<div class="row"><a href="/" class="btn">New paste</a></div>
+					}
+				} else {
+					<h1>Page not found</h1>
+					<div class="row"><a href="/" class="btn">New paste</a></div>
+				}
+			</div>
+		</main>
+	}
+}

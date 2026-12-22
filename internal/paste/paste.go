@@ -1,6 +1,7 @@
 package paste
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -22,6 +23,12 @@ const (
 	defaultReaperInterval = 15 * time.Minute
 )
 
+const (
+	Private  = "private"
+	Unlisted = "unlisted"
+	Public   = "public"
+)
+
 type Paste struct {
 	db       *database.Database
 	onDelete func(id string)
@@ -38,6 +45,15 @@ type Entry struct {
 	ExpiresAt        time.Time
 	CreatedAt        time.Time
 	BurnAfterRead    bool
+	Visibility       string
+	// Empty for a paste made without an account.
+	AccountID string
+	Author    string
+}
+
+// OwnedBy is always false for a paste made without an account.
+func (e *Entry) OwnedBy(accountID string) bool {
+	return accountID != "" && e.AccountID == accountID
 }
 
 type CreateParams struct {
@@ -47,6 +63,9 @@ type CreateParams struct {
 	ExpiresIn     time.Duration
 	IDLength      int
 	BurnAfterRead bool
+	AccountID     string
+	// Defaults to Unlisted.
+	Visibility string
 }
 
 func New(db *database.Database) *Paste {
@@ -74,6 +93,7 @@ func (p *Paste) Create(ctx context.Context, params CreateParams) (*Entry, error)
 	sizeBytes := int64(len(params.Content))
 
 	filename := params.Filename
+	visibility := cmp.Or(params.Visibility, Unlisted)
 
 	var id string
 	for attempt := 1; ; attempt++ {
@@ -93,6 +113,8 @@ func (p *Paste) Create(ctx context.Context, params CreateParams) (*Entry, error)
 				ExpiresAt:        expiresAt.Format(time.RFC3339),
 				CreatedAt:        now.Format(time.RFC3339),
 				BurnAfterRead:    boolToInt(params.BurnAfterRead),
+				AccountID:        nullable(params.AccountID),
+				Visibility:       visibility,
 			},
 		)
 		if err == nil {
@@ -117,13 +139,16 @@ func (p *Paste) Create(ctx context.Context, params CreateParams) (*Entry, error)
 		ViewCount:        0,
 		CreatedAt:        now,
 		BurnAfterRead:    params.BurnAfterRead,
+		Visibility:       visibility,
+		AccountID:        params.AccountID,
 	}, nil
 }
 
-// Get returns a paste without changing it. It reads from the read pool and
-// never touches the writer. Burn-after-read pastes are returned as-is: callers
-// decide whether to show them, and use Consume to actually read one.
-func (p *Paste) Get(ctx context.Context, id string) (*Entry, error) {
+// Get returns sql.ErrNoRows if viewer, an account ID or empty, can't open the
+// paste. It reads from the read pool and never touches the writer.
+// Burn-after-read pastes are returned as-is: callers decide whether to show
+// them, and use Consume to actually read one.
+func (p *Paste) Get(ctx context.Context, id, viewer string) (*Entry, error) {
 	// Read the buffered count before the stored one. If a flush commits in
 	// between, the displayed count can briefly include a batch twice, but it
 	// can never drop below the true count (which reading in the other order
@@ -132,8 +157,9 @@ func (p *Paste) Get(ctx context.Context, id string) (*Entry, error) {
 
 	row, err := p.db.ReadQueries.GetPaste(
 		ctx, sqlc.GetPasteParams{
-			ID:  id,
-			Now: time.Now().UTC().Format(time.RFC3339),
+			ID:     id,
+			Now:    time.Now().UTC().Format(time.RFC3339),
+			Viewer: nullable(viewer),
 		},
 	)
 	if err != nil {
@@ -155,7 +181,7 @@ func (p *Paste) Get(ctx context.Context, id string) (*Entry, error) {
 // burn-after-read paste is deleted in the same transaction, so exactly one
 // Consume call can ever return its content. Ordinary pastes are returned
 // unchanged.
-func (p *Paste) Consume(ctx context.Context, id string) (*Entry, error) {
+func (p *Paste) Consume(ctx context.Context, id, viewer string) (*Entry, error) {
 	tx, err := p.db.Writer().BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to begin tx: %w", err)
@@ -172,16 +198,17 @@ func (p *Paste) Consume(ctx context.Context, id string) (*Entry, error) {
 
 	row, err := q.GetPaste(
 		ctx, sqlc.GetPasteParams{
-			ID:  id,
-			Now: time.Now().UTC().Format(time.RFC3339),
+			ID:     id,
+			Now:    time.Now().UTC().Format(time.RFC3339),
+			Viewer: nullable(viewer),
 		},
 	)
 	if err != nil {
 		return nil, err
 	}
 
-	if row.BurnAfterRead != 0 {
-		if err := q.DeletePasteByID(ctx, row.ID); err != nil {
+	if row.Paste.BurnAfterRead != 0 {
+		if err := q.DeletePasteByID(ctx, row.Paste.ID); err != nil {
 			return nil, fmt.Errorf("failed to delete burn paste: %w", err)
 		}
 	}
@@ -241,7 +268,8 @@ func (p *Paste) sweepExpired(ctx context.Context) {
 	slog.DebugContext(sweepCtx, "expired paste sweep completed", "count", len(ids))
 }
 
-func fromRow(row sqlc.Paste) (*Entry, error) {
+func fromRow(found sqlc.GetPasteRow) (*Entry, error) {
+	row := found.Paste
 	expiresAt, err := time.Parse(time.RFC3339, row.ExpiresAt)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse expires at: %w", err)
@@ -264,7 +292,26 @@ func fromRow(row sqlc.Paste) (*Entry, error) {
 		ExpiresAt:        expiresAt,
 		CreatedAt:        createdAt,
 		BurnAfterRead:    row.BurnAfterRead != 0,
+		Visibility:       row.Visibility,
+		AccountID:        deref(row.AccountID),
+		Author:           deref(found.Username),
 	}, nil
+}
+
+func nullable(s string) *string {
+	if s == "" {
+		return nil
+	}
+
+	return &s
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+
+	return *s
 }
 
 func boolToInt(b bool) int64 {

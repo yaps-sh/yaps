@@ -12,7 +12,7 @@ import (
 // Fonts are served from the binary instead of Google Fonts, so visitors' IPs
 // never leave the instance and YAPS works with no outbound access.
 //
-//go:embed static/app.css static/fonts/*.woff2 static/fonts/LICENSE-*.txt
+//go:embed static/app.css static/passkey.js static/simplewebauthn.min.js static/LICENSE-*.txt static/fonts/*.woff2 static/fonts/LICENSE-*.txt
 var staticFS embed.FS
 
 // StaticFonts serves the embedded font files under /static/fonts/.
@@ -36,18 +36,27 @@ func StaticFonts() http.Handler {
 	)
 }
 
-// AppCSS serves the site stylesheet.
-func AppCSS(w http.ResponseWriter, r *http.Request) {
-	css, err := staticFS.ReadFile("static/app.css")
+func StaticFile(name, contentType string) http.HandlerFunc {
+	content, err := staticFS.ReadFile("static/" + name)
 	if err != nil {
-		panic("web: embedded stylesheet missing: " + err.Error())
+		panic("web: embedded file missing: " + err.Error())
 	}
-	serveCSS(w, r, string(css))
+
+	return func(w http.ResponseWriter, r *http.Request) {
+		serveRevalidated(w, r, contentType, string(content))
+	}
 }
 
 // SiteContext makes the instance's branding available to every template.
 func (h *Handler) SiteContext(next http.Handler) http.Handler {
-	site := templates.Site{Name: h.cfg.SiteName()}
+	site := templates.Site{
+		Name:       h.cfg.SiteName(),
+		ContactURL: h.cfg.HTTP.ContactURL,
+		Accounts:   h.accountSvc != nil,
+		Signups:    h.signupsOpen(),
+		Policies:   h.policies != nil,
+	}
+
 	return http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
 			next.ServeHTTP(w, r.WithContext(templates.WithSite(r.Context(), site)))

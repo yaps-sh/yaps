@@ -9,12 +9,24 @@ import "github.com/alecthomas/chroma/v3"
 // in the light one would leak into dark mode.
 var (
 	Light = newStyle("yaps-light", palette{
-		bg: "#ffffff", text: "#17181a", muted: "#6b6e73", lineNo: "#85888d",
-		keyword: "#a1254b", fn: "#1f4fa8", str: "#2f6b3c", value: "#7a4b00",
+		bg:      "#ffffff",
+		text:    "#17181a",
+		muted:   "#6b6e73",
+		lineNo:  "#85888d",
+		keyword: "#a1254b",
+		fn:      "#1f4fa8",
+		str:     "#2f6b3c",
+		value:   "#7a4b00",
 	})
 	Dark = newStyle("yaps-dark", palette{
-		bg: "#121314", text: "#e6e6e6", muted: "#8c8f95", lineNo: "#6c6f74",
-		keyword: "#f09ab4", fn: "#9dbcf5", str: "#9ccb9f", value: "#e3bd7d",
+		bg:      "#121314",
+		text:    "#e6e6e6",
+		muted:   "#8c8f95",
+		lineNo:  "#6c6f74",
+		keyword: "#f09ab4",
+		fn:      "#9dbcf5",
+		str:     "#9ccb9f",
+		value:   "#e3bd7d",
 	})
 )
 

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -14,14 +13,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/andybalholm/brotli"
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
+	"github.com/yaps-sh/yaps/internal/account"
 	"github.com/yaps-sh/yaps/internal/build"
 	"github.com/yaps-sh/yaps/internal/config"
 	"github.com/yaps-sh/yaps/internal/database"
 	"github.com/yaps-sh/yaps/internal/ogimage"
 	"github.com/yaps-sh/yaps/internal/paste"
+	"github.com/yaps-sh/yaps/internal/policy"
 	"github.com/yaps-sh/yaps/internal/web"
 )
 
@@ -84,6 +82,13 @@ func run() error {
 		"http.site_name", cfg.SiteName(),
 		"http.ratelimits.create.max_requests", cfg.HTTP.RateLimits.Create.MaxRequests,
 		"http.ratelimits.create.window", cfg.HTTP.RateLimits.Create.Window,
+		"http.ratelimits.signup.max_requests", cfg.HTTP.RateLimits.Signup.MaxRequests,
+		"http.ratelimits.signup.window", cfg.HTTP.RateLimits.Signup.Window,
+		"http.ratelimits.signin.max_requests", cfg.HTTP.RateLimits.Signin.MaxRequests,
+		"http.ratelimits.signin.window", cfg.HTTP.RateLimits.Signin.Window,
+		"accounts.signups", cfg.Accounts.Signups,
+		"policies.enabled", cfg.Policies.Enabled,
+		"policies.effective_date", cfg.Policies.EffectiveDate,
 		"paste.id_length", cfg.Paste.IDLength,
 		"paste.defaults.anonymous.expiry_length", cfg.Paste.Defaults.Anonymous.ExpiryLength,
 		"paste.defaults.anonymous.max_size", cfg.Paste.Defaults.Anonymous.MaxSize,
@@ -131,11 +136,13 @@ func run() error {
 	}
 
 	pasteSvc := paste.New(db)
-	pasteSvc.SetDeleteHook(func(id string) {
+	deleteImages := func(id string) {
 		if err := ogCache.Delete(id); err != nil {
 			slog.Warn("ogimage: cache delete failed", "id", id, "err", err)
 		}
-	})
+	}
+
+	pasteSvc.SetDeleteHook(deleteImages)
 	go pasteSvc.StartReaper(ctx, 0)
 
 	// Buffered view counts must be flushed after the HTTP server has drained (so
@@ -152,63 +159,25 @@ func run() error {
 		stopFlusher()
 		<-viewsFlushed
 	}()
-	webHandler := web.NewHandler(pasteSvc, cfg, bld, latestVersion, ogCache)
 
-	r := chi.NewRouter()
-	r.Use(web.SecurityHeaders)
-	r.Use(middleware.Recoverer)
-	r.Use(web.Health(db.Ping))
+	accountSvc, err := newAccounts(ctx, db, cfg)
+	if err != nil {
+		return fmt.Errorf("set up accounts: %w", err)
+	}
+	go account.RunSweeper(ctx, db, deleteImages)
 
-	if cfg.HTTP.ClientIPHeader != nil && *cfg.HTTP.ClientIPHeader != "" {
-		r.Use(middleware.ClientIPFromHeader(*cfg.HTTP.ClientIPHeader))
+	var policies *policy.Policies
+	if cfg.Policies.Enabled {
+		if policies, err = policy.New(cfg, accountSvc != nil); err != nil {
+			return fmt.Errorf("set up policies: %w", err)
+		}
 	}
 
-	r.Use(middleware.Logger)
-	r.Use(middleware.CleanPath)
-	r.Use(middleware.StripSlashes)
-
-	compressor := middleware.NewCompressor(
-		5, "text/html", "text/plain", "text/css", "text/javascript", "application/json",
-	)
-
-	compressor.SetEncoder(
-		"br", func(w io.Writer, level int) io.Writer {
-			return brotli.NewWriterLevel(w, level)
-		},
-	)
-
-	r.Use(compressor.Handler)
-	r.Use(webHandler.SiteContext)
-
-	r.Get("/", webHandler.Index)
-	r.Get("/about", webHandler.About)
-	r.Get("/changelog", web.Changelog(changelog, cfg.HTTP.BaseURL))
-	r.Get("/static/code.css", webHandler.HighlightCSS)
-	r.Get("/static/app.css", web.AppCSS)
-	r.Handle("/static/fonts/*", web.StaticFonts())
-	r.Get("/robots.txt", webHandler.RobotsTXT)
-
-	createLimit := func(next http.Handler) http.Handler { return next }
-	if limit := cfg.HTTP.RateLimits.Create; limit.MaxRequests > 0 {
-		createLimit = web.RateLimit(limit.MaxRequests, time.Duration(limit.Window))
-	}
-
-	r.Route(
-		"/api/v1", func(r chi.Router) {
-			r.With(createLimit).Post("/paste", webHandler.CreatePaste)
-			r.Get("/version", webHandler.Version)
-		},
-	)
-
-	r.Get("/{id:[a-zA-Z0-9]+}/og.png", webHandler.OGImage)
-	r.Get("/{id:[a-zA-Z0-9]+}", webHandler.GetPaste)
-	r.Get("/{id:[a-zA-Z0-9]+}.{ext}", webHandler.GetPaste)
-	r.Post("/{id:[a-zA-Z0-9]+}", webHandler.ConsumePaste)
-	r.Post("/{id:[a-zA-Z0-9]+}.{ext}", webHandler.ConsumePaste)
+	webHandler := web.NewHandler(pasteSvc, accountSvc, policies, cfg, bld, latestVersion, ogCache)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTP.ListenAddr,
-		Handler:           r,
+		Handler:           webHandler.Router(changelog, db.Ping),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -242,6 +211,24 @@ func run() error {
 	}
 
 	return nil
+}
+
+// newAccounts returns nil when nobody can have an account. People who already
+// have one can still sign in when sign-ups are off.
+func newAccounts(ctx context.Context, db *database.Database, cfg *config.Config) (*account.Service, error) {
+	if cfg.Accounts.Signups != config.SignupsOpen {
+		exist, err := account.Exist(ctx, db)
+		if err != nil || !exist {
+			return nil, err
+		}
+
+		if err := cfg.PasskeySupport(); err != nil {
+			slog.Warn("nobody can sign in, because passkeys don't work on this http.base_url", "err", err)
+			return nil, nil
+		}
+	}
+
+	return account.New(db, cfg.HTTP.BaseURL, cfg.SiteName())
 }
 
 func closeWithTimeout(name string, close func(ctx context.Context) error) {

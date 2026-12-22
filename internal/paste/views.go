@@ -117,7 +117,11 @@ func (p *Paste) writeViewCounts(ctx context.Context, counts map[string]int64) er
 
 	q := p.db.WriteQueries.WithTx(tx)
 	for id, n := range counts {
-		if err := q.AddViewCount(ctx, sqlc.AddViewCountParams{ID: id, Count: n}); err != nil {
+		err := q.AddViewCount(ctx, sqlc.AddViewCountParams{
+			ID:    id,
+			Count: n,
+		})
+		if err != nil {
 			return err
 		}
 	}

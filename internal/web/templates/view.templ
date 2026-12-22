@@ -7,7 +7,12 @@ import (
 	"github.com/yaps-sh/yaps/internal/paste"
 )
 
-templ view(entry *paste.Entry, hightlighted string, notice ViewNotice) {
+type Owner struct {
+	People []string
+	Message string
+}
+
+templ view(entry *paste.Entry, hightlighted string, notice ViewNotice, owner *Owner) {
 	<meta name="robots" content="noindex, nofollow"/>
 	<main class="view">
 		<div class="paste">
@@ -28,6 +33,14 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice) {
 		<aside class="margin" aria-label="Paste details">
 			<h1>{ pasteName(entry) }</h1>
 			<div class="facts">
+				if entry.Author != "" {
+					<p>By <a href={ templ.URL("/u/" + entry.Author) }>{ entry.Author }</a></p>
+					if owner != nil {
+						<p>{ whoCanSee(entry.Visibility, int64(len(owner.People)), false) }</p>
+					} else {
+						<p>{ visibilityLabel(entry.Visibility) }</p>
+					}
+				}
 				<p>{ entry.DetectedLanguage }</p>
 				<p>{ lineCount(entry.Content) }, { humanize.Bytes(uint64(entry.SizeBytes)) }</p>
 				if entry.BurnAfterRead {
@@ -39,6 +52,24 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice) {
 					<p id="expiry" data-expires-at={ entry.ExpiresAt.UTC().Format(time.RFC3339) } title={ "Expires " + entry.ExpiresAt.UTC().Format("Jan 2, 2006 15:04 MST") }>{ timeLeft(entry.ExpiresAt, time.Now()) }</p>
 				}
 			</div>
+			if owner != nil {
+				<div class="actions owner-actions">
+					if !ReadOnly(ctx) {
+						<button type="button" class="action" data-dialog="details">
+							@icon("pencil-simple")
+							<span class="label">Edit details</span>
+						</button>
+						<button type="button" class="action" data-dialog="sharing">
+							@icon("users")
+							<span class="label">Sharing</span>
+						</button>
+					}
+					<button type="button" class="action danger" data-dialog="delete">
+						@icon("trash")
+						<span class="label">Delete</span>
+					</button>
+				</div>
+			}
 			<div class="actions">
 				<button type="button" class="action primary" id="copyBtn" data-key="c">
 					@icon("copy")
@@ -71,6 +102,9 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice) {
 			</div>
 		</aside>
 	</main>
+	if owner != nil {
+		@ownerDialogs(entry, owner)
+	}
 	<template id="paste-raw">{ entry.Content }</template>
 	<script>
         (function () {
@@ -163,7 +197,7 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice) {
             showHash();
 
             document.addEventListener('keydown', (e) => {
-                if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+                if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || document.querySelector('dialog[open]')) return;
                 const target = document.querySelector('[data-key="' + CSS.escape(e.key.toLowerCase()) + '"]');
                 if (target) target.click();
             });
@@ -192,4 +226,109 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice) {
             }
         })();
 	</script>
+}
+
+templ ownerDialogs(entry *paste.Entry, owner *Owner) {
+	<dialog id="details" aria-labelledby="details-title">
+		<form method="post" action={ templ.URL("/" + entry.ID + "/details") } class="stack">
+			<h2 id="details-title">Edit details</h2>
+			<label class="field">
+				Filename
+				<input name="filename" value={ filenameOf(entry) } maxlength="255" autocomplete="off" autocapitalize="none" spellcheck="false"/>
+			</label>
+			<label class="field">
+				Language
+				<select name="language">
+					<option value="">None</option>
+					for _, group := range [][]LanguageOption{PrimaryLanguages(), AllLanguages()} {
+						<hr/>
+						for _, opt := range group {
+							<option value={ opt.Name } selected?={ opt.Name == entry.DetectedLanguage }>{ opt.Name }</option>
+						}
+					}
+				</select>
+			</label>
+			<p class="small">The link stays the same. The text itself can't be changed.</p>
+			<div class="row tight end">
+				<button type="button" class="btn line" data-close>Cancel</button>
+				<button class="btn">Save</button>
+			</div>
+		</form>
+	</dialog>
+	<dialog id="sharing" aria-labelledby="sharing-title">
+		<div class="stack">
+			<h2 id="sharing-title">Who can see { pasteName(entry) }</h2>
+			<form method="post" action={ templ.URL("/" + entry.ID + "/visibility") } class="stack">
+				for _, opt := range visibilityOptions {
+					<label class="choice">
+						<input type="radio" name="visibility" value={ opt.Value } checked?={ opt.Value == entry.Visibility } autofocus?={ opt.Value == entry.Visibility && opt.Value != paste.Private }/>
+						<span>{ opt.Label }<span class="small">{ opt.Hint }</span></span>
+					</label>
+				}
+				<div class="row tight end">
+					<button type="button" class="btn line" data-close>Close</button>
+					<button class="btn">Save</button>
+				</div>
+			</form>
+			if entry.Visibility == paste.Private {
+				<form method="post" action={ templ.URL("/" + entry.ID + "/people") } class="field">
+					<label for="person">Add someone by username</label>
+					<div class="join">
+						<input id="person" name="username" placeholder="amber-otter" autocomplete="off" autocapitalize="none" spellcheck="false" required autofocus/>
+						<button class="btn line">Add</button>
+					</div>
+					@formError(owner.Message)
+				</form>
+				if len(owner.People) > 0 {
+					<ul class="rows">
+						for _, name := range owner.People {
+							<li>
+								<span>{ name }</span>
+								<form method="post" action={ templ.URL("/" + entry.ID + "/people/remove") }>
+									<input type="hidden" name="username" value={ name }/>
+									<button class="quiet icon-button" aria-label={ "Remove " + name } title="Remove">
+										@icon("x")
+									</button>
+								</form>
+							</li>
+						}
+					</ul>
+				}
+			}
+		</div>
+	</dialog>
+	<dialog id="delete" aria-labelledby="delete-title">
+		<form method="post" action={ templ.URL("/" + entry.ID + "/delete") } class="stack">
+			<h2 id="delete-title">Delete { pasteName(entry) }?</h2>
+			<p>The link stops working for everyone. This can't be undone.</p>
+			<div class="row tight end">
+				<button type="button" class="btn line" data-close>Cancel</button>
+				<button class="btn danger">Delete paste</button>
+			</div>
+		</form>
+	</dialog>
+	<script>
+        (function () {
+            document.querySelectorAll('[data-dialog]').forEach((button) => {
+                button.addEventListener('click', () => document.getElementById(button.dataset.dialog).showModal());
+            });
+            document.querySelectorAll('dialog').forEach((dialog) => {
+                dialog.addEventListener('click', (e) => {
+                    if (e.target === dialog || e.target.closest('[data-close]')) dialog.close();
+                });
+            });
+            // Reopen the dialog after the page reloads.
+            if (location.hash === '#sharing') {
+                document.getElementById('sharing').showModal();
+                history.replaceState(null, '', location.pathname);
+            }
+        })();
+	</script>
+}
+
+func filenameOf(entry *paste.Entry) string {
+	if entry.Filename == nil {
+		return ""
+	}
+	return *entry.Filename
 }
