@@ -38,6 +38,7 @@ type Handler struct {
 	latestVersion string
 	ogCache       *ogimage.Cache
 	owners        *ownerSigner
+	about         string
 }
 
 // tier is what someone may post.
@@ -98,7 +99,7 @@ func NewHandler(
 	pasteSvc *paste.Paste, accounts *account.Service, policies *policy.Service,
 	cfg *config.Config, bld build.Info, latestVersion string, ogCache *ogimage.Cache,
 ) *Handler {
-	return &Handler{
+	h := &Handler{
 		pasteSvc:      pasteSvc,
 		accounts:      accounts,
 		policies:      policies,
@@ -110,6 +111,8 @@ func NewHandler(
 		ogCache:       ogCache,
 		owners:        newOwnerSigner(cfg.HTTP.BaseURL),
 	}
+	h.about = h.renderAbout()
+	return h
 }
 
 func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
@@ -123,13 +126,6 @@ func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	renderIndex(w, r, h.cfg.HTTP.BaseURL, h.tierOf(r).maxExpiry)
-}
-
-func (h *Handler) About(w http.ResponseWriter, r *http.Request) {
-	about := templates.About(
-		h.buildInfo, h.latestVersion, h.cfg.HTTP.BaseURL, h.anonymous.limits(), h.authenticated.limits(),
-	)
-	writeTempl(w, r, about, "about")
 }
 
 func (h *Handler) Version(w http.ResponseWriter, r *http.Request) {

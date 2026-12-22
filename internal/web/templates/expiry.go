@@ -2,7 +2,10 @@ package templates
 
 import (
 	"fmt"
+	"strings"
 	"time"
+
+	"github.com/dustin/go-humanize"
 )
 
 const day = 24 * time.Hour
@@ -30,6 +33,20 @@ func ExpiryOptions(maxExpiry time.Duration) []ExpiryOption {
 		opts = append(opts, ExpiryOption{Seconds: int64(maxExpiry / time.Second), Label: formatExpiry(maxExpiry)})
 	}
 	return opts
+}
+
+// Limits are what someone can post with or without an account.
+type Limits struct {
+	Expiry  time.Duration
+	MaxSize int64
+}
+
+func (l Limits) Lifetime() string {
+	return formatExpiry(l.Expiry)
+}
+
+func (l Limits) Size() string {
+	return strings.Replace(humanize.Bytes(uint64(l.MaxSize)), ".0 ", " ", 1)
 }
 
 // formatExpiry renders a maximum lifetime. The default for accounts is a bit over

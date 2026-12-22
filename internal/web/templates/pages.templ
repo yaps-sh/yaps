@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/dustin/go-humanize"
-	"github.com/yaps-sh/yaps/internal/build"
 	"github.com/yaps-sh/yaps/internal/paste"
 )
 
@@ -24,9 +23,9 @@ templ Index(baseURL string, maxExpiry time.Duration) {
 	}
 }
 
-templ About(bld build.Info, latest string, baseURL string, anonymous, account Limits) {
+templ About(html string, baseURL string) {
 	@layout(siteName(ctx)+" - about", aboutHead(baseURL)) {
-		@about(bld, latest, anonymous, account)
+		@about(html)
 	}
 }
 

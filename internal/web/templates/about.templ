@@ -1,84 +1,10 @@
 package templates
 
-import (
-	"fmt"
-	"strings"
-	"time"
-
-	"github.com/dustin/go-humanize"
-	"github.com/yaps-sh/yaps/internal/build"
-)
-
-// Limits are what someone can post with or without an account.
-type Limits struct {
-	Expiry  time.Duration
-	MaxSize int64
-}
-
-func (l Limits) size() string {
-	return strings.Replace(humanize.Bytes(uint64(l.MaxSize)), ".0 ", " ", 1)
-}
-
-func limitsText(anonymous, account Limits, accounts bool) string {
-	if !accounts {
-		return fmt.Sprintf("Pastes last up to %s and can be up to %s.", formatExpiry(anonymous.Expiry), anonymous.size())
-	}
-	return fmt.Sprintf(
-		"Without an account, pastes last up to %s and can be up to %s. With one, it's %s and %s.",
-		formatExpiry(anonymous.Expiry), anonymous.size(), formatExpiry(account.Expiry), account.size(),
-	)
-}
-
-templ about(bld build.Info, latest string, anonymous, account Limits) {
+templ about(html string) {
 	<main class="page">
 		<div class="prose">
 			<h1>About { siteName(ctx) }</h1>
-			<p>{ siteName(ctx) } runs YAPS, a small pasting service that anyone can host.</p>
-			<h2>How to use it</h2>
-			<p>Paste your text and press Create, or <code>Ctrl+S</code>. You'll get a link to share.</p>
-			<p>To color the code, pick a language from the list or add an extension to the link, like <code>.go</code>.</p>
-			<p>Click a line number to link to that line. Shift-click another to link to a range.</p>
-			<h2>Limits</h2>
-			<p>{ limitsText(anonymous, account, siteFrom(ctx).Accounts) } Admins can remove a paste sooner.</p>
-			<h2>Privacy</h2>
-			<p>
-				if siteFrom(ctx).Accounts {
-					Anyone with the link can open an unlisted paste,
-				} else {
-					Anyone with the link can open a paste,
-				}
-				so don't post passwords or keys. Admins of this instance can see every paste. We ask search engines not to list pastes, but can't promise they won't.
-			</p>
-			if siteFrom(ctx).Policies || siteFrom(ctx).ContactURL != "" {
-				<p class="links">
-					if siteFrom(ctx).Policies {
-						<a href="/privacy">Privacy policy</a>
-						<a href="/terms">Terms of service</a>
-					}
-					@contactLink()
-				</p>
-			}
-			<h2>About YAPS</h2>
-			<p>
-				YAPS is open source under AGPL-3.0, and the code is on <a href="https://github.com/yaps-sh/yaps" target="_blank" rel="noopener noreferrer">GitHub</a>.
-				It was made by <a href="https://github.com/MatthewSH" target="_blank" rel="noopener noreferrer">Matt Hatcher</a> and is based on Hastebin by John Crepezzi.
-			</p>
-			<p>
-				Version <code>{ bld.Version }</code>
-				if bld.Commit != "" && bld.Commit != "none" {
-					(<code>{ shortCommit(bld.Commit) }</code>)
-				}
-				if latest != "" && latest != bld.Version {
-					. The latest is <a href="https://github.com/yaps-sh/yaps/releases/latest" target="_blank" rel="noopener noreferrer"><code>{ latest }</code></a>
-				}
-			</p>
+			@templ.Raw(html)
 		</div>
 	</main>
-}
-
-func shortCommit(c string) string {
-	if len(c) > 7 {
-		return c[:7]
-	}
-	return c
 }

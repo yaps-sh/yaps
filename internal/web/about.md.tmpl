@@ -1,0 +1,32 @@
+{{- /* The About page, in Markdown. The fields are in about.go. */ -}}
+{{.Site}} runs YAPS, a small pasting service that anyone can host.
+
+## How to use it
+
+Paste your text and press Create, or `Ctrl+S`. You'll get a link to share.
+
+To color the code, pick a language from the list or add an extension to the link, like `.go`.
+
+Click a line number to link to that line. Shift-click another to link to a range.
+
+## Limits
+
+{{if .Accounts -}}
+Without an account, pastes last up to {{.Anonymous.Lifetime}} and can be up to {{.Anonymous.Size}}. With one, it's {{.Account.Lifetime}} and {{.Account.Size}}.
+{{- else -}}
+Pastes last up to {{.Anonymous.Lifetime}} and can be up to {{.Anonymous.Size}}.
+{{- end}} Admins can remove a paste sooner.
+
+## Privacy
+
+Anyone with the link can open {{if .Accounts}}an unlisted{{else}}a{{end}} paste, so don't post passwords or keys. Admins of this instance can see every paste. We ask search engines not to list pastes, but can't promise they won't.
+{{if .Policies}}
+Read the [privacy policy](/privacy) and [terms of service](/terms){{if .Contact}}, or [contact us](<{{.Contact}}>){{end}}.
+{{else if .Contact}}
+Questions? [Contact us](<{{.Contact}}>).
+{{end}}
+## About YAPS
+
+YAPS is open source under AGPL-3.0, and the code is on [GitHub](https://github.com/yaps-sh/yaps). It was made by [Matt Hatcher](https://github.com/MatthewSH) and is based on Hastebin by John Crepezzi.
+
+Version `{{.Version}}`{{if .Commit}} (`{{.Commit}}`){{end}}{{if .Latest}}. The latest is [{{.Latest}}](https://github.com/yaps-sh/yaps/releases/latest).{{end}}

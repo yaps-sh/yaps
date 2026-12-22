@@ -6,8 +6,6 @@ import (
 	"strings"
 
 	"github.com/yaps-sh/yaps/internal/web/templates"
-	"github.com/yuin/goldmark/v2/parser"
-	"github.com/yuin/goldmark/v2/renderer/html"
 )
 
 // commitLink matches the commit hash release-please puts after every entry. The
@@ -20,13 +18,12 @@ func Changelog(markdown, baseURL string) http.HandlerFunc {
 	markdown = strings.TrimPrefix(markdown, "# Changelog\n")
 	markdown = commitLink.ReplaceAllString(markdown, "")
 
-	source := []byte(markdown)
-	var body strings.Builder
-	if err := html.New().Render(&body, source, parser.New().Parse(source)); err != nil {
+	body, err := renderMarkdown(markdown)
+	if err != nil {
 		panic("web: failed to render the changelog: " + err.Error())
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
-		writeTempl(w, r, templates.Changelog(body.String(), baseURL), "changelog")
+		writeTempl(w, r, templates.Changelog(body, baseURL), "changelog")
 	}
 }

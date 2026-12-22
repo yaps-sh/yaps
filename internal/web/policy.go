@@ -4,14 +4,10 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/yaps-sh/yaps/internal/policy"
 	"github.com/yaps-sh/yaps/internal/web/templates"
-	"github.com/yuin/goldmark/v2/extension"
-	"github.com/yuin/goldmark/v2/parser"
-	"github.com/yuin/goldmark/v2/renderer/html"
 )
 
 func (h *Handler) Terms(w http.ResponseWriter, r *http.Request) {
@@ -44,14 +40,12 @@ func (h *Handler) policyPage(
 		return
 	}
 
-	source := []byte(text(version))
-	doc := parser.New(parser.WithExtensions(extension.NewTableParser())).Parse(source)
-	var body strings.Builder
-	if err := html.New(html.WithExtensions(extension.NewTableHTMLRenderer())).Render(&body, source, doc); err != nil {
+	body, err := renderMarkdown(text(version))
+	if err != nil {
 		h.fail(w, r, "render policy", err)
 		return
 	}
-	writeTempl(w, r, templates.Policy(title, path, body.String(), earlier), "policy")
+	writeTempl(w, r, templates.Policy(title, path, body, earlier), "policy")
 }
 
 // termsInForce is the version of the terms people have to accept, or empty on
