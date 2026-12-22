@@ -102,6 +102,66 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice) {
 
             try { setWrap(localStorage.getItem('yaps.wrap') === '1'); } catch (_) {}
 
+            // Links to lines: #L12 or #L12-L20. Clicking a line number selects it,
+            // shift-click extends the selection, and clicking the only selected line
+            // clears it.
+            const lines = chroma ? chroma.querySelectorAll('.line') : [];
+            let selected = null;
+            let anchor = 1;
+
+            function select(range) {
+                if (selected) {
+                    for (let n = selected[0]; n <= selected[1]; n++) lines[n - 1].classList.remove('selected');
+                }
+                selected = range;
+                if (selected) {
+                    for (let n = selected[0]; n <= selected[1]; n++) lines[n - 1].classList.add('selected');
+                }
+            }
+
+            function rangeFromHash() {
+                const match = /^#L(\d+)(?:-L?(\d+))?$/.exec(location.hash);
+                if (!match) return null;
+                const a = Number(match[1]);
+                const b = Number(match[2] || a);
+                const from = Math.max(Math.min(a, b), 1);
+                const to = Math.min(Math.max(a, b), lines.length);
+                return from <= to ? [from, to] : null;
+            }
+
+            function showHash() {
+                select(rangeFromHash());
+                if (!selected) return;
+                anchor = selected[0];
+                lines[anchor - 1].scrollIntoView({ block: 'center', inline: 'nearest' });
+            }
+
+            if (chroma) {
+                // Keeps a shift-click from selecting the text in between.
+                chroma.addEventListener('mousedown', (e) => {
+                    if (e.target.closest('.ln')) e.preventDefault();
+                });
+
+                chroma.addEventListener('click', (e) => {
+                    const number = e.target.closest('.ln');
+                    if (!number) return;
+                    const n = Number(number.textContent);
+                    if (e.shiftKey && selected) {
+                        // Extend from the line that was clicked first.
+                        select([Math.min(anchor, n), Math.max(anchor, n)]);
+                    } else {
+                        const only = selected && selected[0] === n && selected[1] === n;
+                        select(only ? null : [n, n]);
+                        anchor = n;
+                    }
+                    const hash = !selected ? '' : '#L' + selected[0] + (selected[1] > selected[0] ? '-L' + selected[1] : '');
+                    history.replaceState(null, '', location.pathname + location.search + hash);
+                });
+            }
+
+            window.addEventListener('hashchange', showHash);
+            showHash();
+
             document.addEventListener('keydown', (e) => {
                 if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
                 const target = document.querySelector('[data-key="' + CSS.escape(e.key.toLowerCase()) + '"]');
