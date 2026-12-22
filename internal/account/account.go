@@ -30,7 +30,7 @@ var ErrRejected = errors.New("account: not accepted")
 type Service struct {
 	db         *database.Database
 	webauthn   *webauthn.WebAuthn
-	ceremonies *ceremonies
+	challenges *challengeStore
 }
 
 type Account struct {
@@ -54,8 +54,8 @@ func New(db *database.Database, baseURL, siteName string) (*Service, error) {
 
 	timeout := webauthn.TimeoutConfig{
 		Enforce:    true,
-		Timeout:    ceremonyTimeout,
-		TimeoutUVD: ceremonyTimeout,
+		Timeout:    challengeTimeout,
+		TimeoutUVD: challengeTimeout,
 	}
 
 	wa, err := webauthn.New(
@@ -82,7 +82,7 @@ func New(db *database.Database, baseURL, siteName string) (*Service, error) {
 	return &Service{
 		db:         db,
 		webauthn:   wa,
-		ceremonies: newCeremonies(),
+		challenges: newChallengeStore(),
 	}, nil
 }
 

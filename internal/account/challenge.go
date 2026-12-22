@@ -9,43 +9,43 @@ import (
 )
 
 const (
-	ceremonyTimeout = 5 * time.Minute
-	maxCeremonies   = 10_000
+	challengeTimeout = 5 * time.Minute
+	maxChallenges    = 10_000
 )
 
-type ceremonyKind int
+type challengeKind int
 
 const (
-	kindSignup ceremonyKind = iota
+	kindSignup challengeKind = iota
 	kindSignin
 	kindConfirm
 	kindAddPasskey
 )
 
-// ceremony is a passkey prompt the browser hasn't answered yet.
-type ceremony struct {
-	kind ceremonyKind
+// challenge is a passkey prompt the browser hasn't answered yet.
+type challenge struct {
+	kind challengeKind
 	// account is empty when signing in.
 	account Account
 	data    webauthn.SessionData
 	expires time.Time
 }
 
-type ceremonies struct {
+type challengeStore struct {
 	mu      sync.Mutex
-	pending map[string]ceremony
+	pending map[string]challenge
 }
 
-func newCeremonies() *ceremonies {
-	return &ceremonies{pending: make(map[string]ceremony)}
+func newChallengeStore() *challengeStore {
+	return &challengeStore{pending: make(map[string]challenge)}
 }
 
-func (c *ceremonies) add(entry ceremony) string {
+func (c *challengeStore) add(entry challenge) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	now := time.Now()
-	if len(c.pending) >= maxCeremonies {
+	if len(c.pending) >= maxChallenges {
 		for id, e := range c.pending {
 			if now.After(e.expires) {
 				delete(c.pending, id)
@@ -55,7 +55,7 @@ func (c *ceremonies) add(entry ceremony) string {
 		// Drop a random one instead of refusing, so a flood of requests can't stop
 		// everyone else from signing in.
 		for id := range c.pending {
-			if len(c.pending) < maxCeremonies {
+			if len(c.pending) < maxChallenges {
 				break
 			}
 
@@ -63,14 +63,14 @@ func (c *ceremonies) add(entry ceremony) string {
 		}
 	}
 
-	entry.expires = now.Add(ceremonyTimeout)
+	entry.expires = now.Add(challengeTimeout)
 	id := rand.Text()
 	c.pending[id] = entry
 	return id
 }
 
-// take also forgets the ceremony, so an answer can't be used twice.
-func (c *ceremonies) take(id string, kind ceremonyKind) (ceremony, bool) {
+// take also forgets the challenge, so an answer can't be used twice.
+func (c *challengeStore) take(id string, kind challengeKind) (challenge, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	entry, ok := c.pending[id]

@@ -5,7 +5,7 @@ import "fmt"
 // passkeyForm is handled by passkey.js. kind is "create" or "get".
 templ passkeyForm(kind, action, options, label, busy string) {
 	<form method="post" action={ templ.URL(action) } class="stack" data-passkey={ kind } data-options={ options } data-busy={ busy }>
-		<input type="hidden" name="ceremony"/>
+		<input type="hidden" name="challenge"/>
 		<input type="hidden" name="credential"/>
 		{ children... }
 		<p class="form-error" role="alert" hidden></p>

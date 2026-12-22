@@ -44,7 +44,7 @@ func (h *Handler) NewPasskeyOptions(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) NewPasskey(w http.ResponseWriter, r *http.Request) {
 	err := h.accounts.FinishAddPasskey(
-		r.Context(), sessionOf(r), r.PostForm.Get("ceremony"), []byte(r.PostForm.Get("credential")), r.UserAgent(),
+		r.Context(), sessionOf(r), r.PostForm.Get("challenge"), []byte(r.PostForm.Get("credential")), r.UserAgent(),
 	)
 
 	switch {

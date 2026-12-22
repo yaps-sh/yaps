@@ -40,7 +40,7 @@ func signUp(t *testing.T, s *Service, d *accounttest.Device) (*Session, []string
 		t.Fatal(err)
 	}
 
-	session, codes, err := s.FinishSignup(t.Context(), req.Ceremony, d.Create(t, req.Options), chrome, "2027-01-31")
+	session, codes, err := s.FinishSignup(t.Context(), req.Challenge, d.Create(t, req.Options), chrome, "2027-01-31")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func signIn(t *testing.T, s *Service, d *accounttest.Device) (*Session, error) {
 		t.Fatal(err)
 	}
 
-	return s.FinishSignin(t.Context(), req.Ceremony, d.Use(t, req.Options), chrome)
+	return s.FinishSignin(t.Context(), req.Challenge, d.Use(t, req.Options), chrome)
 }
 
 func wantRejected(t *testing.T, what string, err error) {
@@ -74,11 +74,11 @@ func TestSignInRejects(t *testing.T) {
 
 	req, _ := s.BeginSignin()
 	answer := device.Use(t, req.Options)
-	if _, err := s.FinishSignin(t.Context(), req.Ceremony, answer, chrome); err != nil {
+	if _, err := s.FinishSignin(t.Context(), req.Challenge, answer, chrome); err != nil {
 		t.Fatal(err)
 	}
 
-	_, err = s.FinishSignin(t.Context(), req.Ceremony, answer, chrome)
+	_, err = s.FinishSignin(t.Context(), req.Challenge, answer, chrome)
 	wantRejected(t, "same answer twice", err)
 
 	device.Origin = "https://paste.example.com.evil.test"

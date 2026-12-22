@@ -18,8 +18,8 @@ import (
 )
 
 type Request struct {
-	Ceremony string `json:"ceremony"`
-	Options  any    `json:"options"`
+	Challenge string `json:"challenge"`
+	Options   any    `json:"options"`
 }
 
 type Passkey struct {
@@ -122,9 +122,9 @@ func (s *Service) freeName(ctx context.Context) (string, error) {
 
 // FinishSignup returns the recovery codes, which can't be read again later.
 func (s *Service) FinishSignup(
-	ctx context.Context, ceremonyID string, answer []byte, device, termsVersion string,
+	ctx context.Context, challengeID string, answer []byte, device, termsVersion string,
 ) (*Session, []string, error) {
-	c, ok := s.ceremonies.take(ceremonyID, kindSignup)
+	c, ok := s.challenges.take(challengeID, kindSignup)
 	if !ok {
 		return nil, nil, ErrRejected
 	}
@@ -184,7 +184,7 @@ func (s *Service) BeginSignin() (*Request, error) {
 		return nil, err
 	}
 
-	return s.request(ceremony{
+	return s.request(challenge{
 		kind: kindSignin,
 		data: *data,
 	}, options.Response), nil
@@ -192,8 +192,8 @@ func (s *Service) BeginSignin() (*Request, error) {
 
 // FinishSignin also works for an account waiting to be deleted, so check
 // DeletionDueAt.
-func (s *Service) FinishSignin(ctx context.Context, ceremonyID string, answer []byte, device string) (*Session, error) {
-	c, ok := s.ceremonies.take(ceremonyID, kindSignin)
+func (s *Service) FinishSignin(ctx context.Context, challengeID string, answer []byte, device string) (*Session, error) {
+	c, ok := s.challenges.take(challengeID, kindSignin)
 	if !ok {
 		return nil, ErrRejected
 	}
@@ -250,15 +250,15 @@ func (s *Service) BeginConfirm(ctx context.Context, a Account) (*Request, error)
 		return nil, err
 	}
 
-	return s.request(ceremony{
+	return s.request(challenge{
 		kind:    kindConfirm,
 		account: a,
 		data:    *data,
 	}, options.Response), nil
 }
 
-func (s *Service) FinishConfirm(ctx context.Context, session *Session, ceremonyID string, answer []byte) error {
-	c, ok := s.ceremonies.take(ceremonyID, kindConfirm)
+func (s *Service) FinishConfirm(ctx context.Context, session *Session, challengeID string, answer []byte) error {
+	c, ok := s.challenges.take(challengeID, kindConfirm)
 	if !ok || c.account.ID != session.Account.ID {
 		return ErrRejected
 	}
@@ -301,8 +301,8 @@ func (s *Service) BeginAddPasskey(ctx context.Context, a Account) (*Request, err
 	return s.beginRegistration(kindAddPasskey, u)
 }
 
-func (s *Service) FinishAddPasskey(ctx context.Context, session *Session, ceremonyID string, answer []byte, device string) error {
-	c, ok := s.ceremonies.take(ceremonyID, kindAddPasskey)
+func (s *Service) FinishAddPasskey(ctx context.Context, session *Session, challengeID string, answer []byte, device string) error {
+	c, ok := s.challenges.take(challengeID, kindAddPasskey)
 	if !ok || c.account.ID != session.Account.ID {
 		return ErrRejected
 	}
@@ -381,7 +381,7 @@ func (s *Service) RemovePasskey(ctx context.Context, session *Session, id string
 	)
 }
 
-func (s *Service) beginRegistration(kind ceremonyKind, u *user) (*Request, error) {
+func (s *Service) beginRegistration(kind challengeKind, u *user) (*Request, error) {
 	exclude := make([]protocol.CredentialDescriptor, 0, len(u.credentials))
 	for _, c := range u.credentials {
 		exclude = append(exclude, c.Descriptor())
@@ -392,14 +392,14 @@ func (s *Service) beginRegistration(kind ceremonyKind, u *user) (*Request, error
 		return nil, err
 	}
 
-	return s.request(ceremony{
+	return s.request(challenge{
 		kind:    kind,
 		account: u.Account,
 		data:    *data,
 	}, options.Response), nil
 }
 
-func (s *Service) finishRegistration(u *user, c ceremony, answer []byte) (*webauthn.Credential, error) {
+func (s *Service) finishRegistration(u *user, c challenge, answer []byte) (*webauthn.Credential, error) {
 	parsed, err := protocol.ParseCredentialCreationResponseBytes(answer)
 	if err != nil {
 		return nil, rejected(err)
@@ -413,10 +413,10 @@ func (s *Service) finishRegistration(u *user, c ceremony, answer []byte) (*webau
 	return credential, nil
 }
 
-func (s *Service) request(c ceremony, options any) *Request {
+func (s *Service) request(c challenge, options any) *Request {
 	return &Request{
-		Ceremony: s.ceremonies.add(c),
-		Options:  options,
+		Challenge: s.challenges.add(c),
+		Options:   options,
 	}
 }
 

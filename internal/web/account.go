@@ -79,7 +79,7 @@ func (h *Handler) SignUp(w http.ResponseWriter, r *http.Request) {
 	}
 
 	session, codes, err := h.accounts.FinishSignup(
-		r.Context(), r.PostForm.Get("ceremony"), []byte(r.PostForm.Get("credential")), r.UserAgent(), h.termsVersion(),
+		r.Context(), r.PostForm.Get("challenge"), []byte(r.PostForm.Get("credential")), r.UserAgent(), h.termsVersion(),
 	)
 	if errors.Is(err, account.ErrRejected) {
 		slog.InfoContext(r.Context(), "sign-up refused", "err", err)
@@ -122,7 +122,7 @@ func (h *Handler) SignInOptions(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) SignIn(w http.ResponseWriter, r *http.Request) {
 	next := localPath(r.PostForm.Get("next"), "/")
 	session, err := h.accounts.FinishSignin(
-		r.Context(), r.PostForm.Get("ceremony"), []byte(r.PostForm.Get("credential")), r.UserAgent(),
+		r.Context(), r.PostForm.Get("challenge"), []byte(r.PostForm.Get("credential")), r.UserAgent(),
 	)
 	if errors.Is(err, account.ErrRejected) {
 		slog.InfoContext(r.Context(), "sign-in refused", "err", err)
@@ -202,7 +202,7 @@ func (h *Handler) ConfirmOptions(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Confirm(w http.ResponseWriter, r *http.Request) {
 	next := localPath(r.PostForm.Get("next"), "/settings")
 	err := h.accounts.FinishConfirm(
-		r.Context(), sessionOf(r), r.PostForm.Get("ceremony"), []byte(r.PostForm.Get("credential")),
+		r.Context(), sessionOf(r), r.PostForm.Get("challenge"), []byte(r.PostForm.Get("credential")),
 	)
 
 	switch {

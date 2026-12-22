@@ -130,7 +130,7 @@ func (b *browser) passkey(answer func(*testing.T, any) []byte, options, action s
 	w := b.post(options, nil)
 	wantStatus(b.t, options, w, http.StatusOK)
 	var req struct {
-		Ceremony string          `json:"ceremony"`
+		Challenge string          `json:"challenge"`
 		Options  json.RawMessage `json:"options"`
 	}
 
@@ -142,7 +142,7 @@ func (b *browser) passkey(answer func(*testing.T, any) []byte, options, action s
 		form = url.Values{}
 	}
 
-	form.Set("ceremony", req.Ceremony)
+	form.Set("challenge", req.Challenge)
 	form.Set("credential", string(answer(b.t, req.Options)))
 	return b.post(action, form)
 }

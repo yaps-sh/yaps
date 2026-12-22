@@ -39,7 +39,7 @@
 
                 const prompt = form.dataset.passkey === 'create' ? startRegistration : startAuthentication;
                 const credential = await prompt({ optionsJSON: body.options });
-                form.elements.ceremony.value = body.ceremony;
+                form.elements.challenge.value = body.challenge;
                 form.elements.credential.value = JSON.stringify(credential);
                 form.submit();
             } catch (err) {
