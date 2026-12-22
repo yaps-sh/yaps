@@ -29,7 +29,11 @@ type Session struct {
 }
 
 func (s *Session) Confirmed() bool {
-	return time.Since(s.ConfirmedAt) < confirmedFor
+	return s.ConfirmedWithin(confirmedFor)
+}
+
+func (s *Session) ConfirmedWithin(d time.Duration) bool {
+	return time.Since(s.ConfirmedAt) < d
 }
 
 // MayAddPasskey also allows someone who used a recovery code, because they
@@ -60,7 +64,7 @@ func (s *Service) Session(ctx context.Context, token string) (session *Session, 
 		return nil, false, err
 	}
 
-	if a.overdue() {
+	if a.overdue() || a.blocked() {
 		return nil, false, ErrRejected
 	}
 
@@ -126,18 +130,13 @@ func (s *Service) EndOtherSessions(ctx context.Context, session *Session) error 
 
 func createSession(ctx context.Context, q *sqlc.Queries, a Account, userAgent string, recovering bool) (*Session, error) {
 	token := rand.Text()
-	var flag int64
-	if recovering {
-		flag = 1
-	}
-
 	row, err := q.CreateSession(
 		ctx, sqlc.CreateSessionParams{
 			TokenHash:  hash(token),
 			AccountID:  a.ID,
 			Device:     deviceName(userAgent),
 			Now:        formatTime(time.Now()),
-			Recovering: flag,
+			Recovering: flag(recovering),
 		},
 	)
 	if err != nil {

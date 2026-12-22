@@ -25,7 +25,7 @@ func newService(t *testing.T) *Service {
 	}
 
 	t.Cleanup(func() { _ = db.Close(ctx) })
-	s, err := New(db, accounttest.BaseURL, "paste.example.com")
+	s, err := New(ctx, db, accounttest.BaseURL, "paste.example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func signUp(t *testing.T, s *Service, d *accounttest.Device) (*Session, []string
 		t.Fatal(err)
 	}
 
-	session, codes, err := s.FinishSignup(t.Context(), req.Challenge, d.Create(t, req.Options), chrome, "2027-01-31")
+	session, codes, err := s.FinishSignup(t.Context(), req.Challenge, d.Create(t, req.Options), chrome, "2027-01-31", "")
 	if err != nil {
 		t.Fatal(err)
 	}

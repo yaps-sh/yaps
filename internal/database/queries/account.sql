@@ -18,14 +18,26 @@ FROM account;
 
 -- name: ScheduleAccountDeletion :exec
 UPDATE account
-SET deletion_due_at = @deletion_due_at
+SET deletion_due_at  = @deletion_due_at,
+    deleted_by_admin = @by_admin
 WHERE id = @id;
 
 -- name: RestoreAccount :exec
 UPDATE account
 SET deletion_due_at = NULL
 WHERE id = @id
-  AND deletion_due_at > @now;
+  AND deletion_due_at > @now
+  AND deleted_by_admin = 0;
+
+-- name: KeepPastesOfDueAccounts :exec
+-- Evidence and pastes with an open report outlive the account.
+UPDATE paste
+SET former_author = (SELECT username FROM account WHERE account.id = paste.account_id),
+    removed_at    = coalesce(removed_at, @now),
+    account_id    = NULL
+WHERE account_id IN (SELECT account.id FROM account WHERE deletion_due_at <= @now)
+  AND (evidence_until IS NOT NULL
+    OR EXISTS (SELECT 1 FROM report WHERE report.paste_id = paste.id AND report.closed_at IS NULL));
 
 -- name: DeletePastesOfDueAccounts :many
 DELETE
@@ -138,3 +150,97 @@ UPDATE account
 SET terms_version     = @version,
     terms_accepted_at = @now
 WHERE id = @id;
+
+-- name: CountActiveAdmins :one
+SELECT COUNT(*)
+FROM account
+WHERE is_admin = 1
+  AND restriction = ''
+  AND deletion_due_at IS NULL;
+
+-- name: SetAdmin :exec
+UPDATE account
+SET is_admin = @is_admin
+WHERE id = @id;
+
+-- name: SetRestriction :exec
+UPDATE account
+SET restriction = @restriction
+WHERE id = @id;
+
+-- name: RenameAccount :exec
+UPDATE account
+SET username = @username
+WHERE id = @id;
+
+-- name: AdminRestoreAccount :exec
+UPDATE account
+SET deletion_due_at  = NULL,
+    deleted_by_admin = 0
+WHERE id = @id;
+
+-- name: ListAccounts :many
+SELECT sqlc.embed(account),
+       (SELECT count(*) FROM paste WHERE paste.account_id = account.id AND paste.removed_at IS NULL) AS pastes,
+       (SELECT count(*) FROM report WHERE report.author_id = account.id)                             AS reports,
+       CAST(coalesce((SELECT max(session.last_used_at) FROM session WHERE session.account_id = account.id),
+                     (SELECT max(passkey.last_used_at) FROM passkey WHERE passkey.account_id = account.id),
+                     account.created_at) AS text)                                                    AS last_active
+FROM account
+WHERE CAST(@search AS text) = ''
+   OR instr(account.username, CAST(@search AS text)) > 0
+ORDER BY account.created_at DESC, account.id
+LIMIT @page_size OFFSET @skip;
+
+-- name: CreateLink :exec
+INSERT INTO link (token_hash, kind, account_id, created_by, created_at, expires_at)
+VALUES (@token_hash, @kind, @account_id, @created_by, @now, @expires_at);
+
+-- name: GetLink :one
+SELECT *
+FROM link
+WHERE token_hash = @token_hash
+  AND used_by IS NULL
+  AND expires_at > @now;
+
+-- name: UseLink :one
+UPDATE link
+SET used_by = @used_by
+WHERE token_hash = @token_hash
+  AND used_by IS NULL
+  AND expires_at > @now
+RETURNING *;
+
+-- name: ListInvites :many
+SELECT *
+FROM link
+WHERE kind = 'invite'
+ORDER BY created_at DESC, id DESC;
+
+-- name: DeleteInvite :execrows
+DELETE
+FROM link
+WHERE id = @id
+  AND kind = 'invite'
+  AND used_by IS NULL;
+
+-- name: DeleteAdminLinks :exec
+DELETE
+FROM link
+WHERE kind = 'admin'
+  AND used_by IS NULL;
+
+-- name: DeleteRecoveryLinks :exec
+DELETE
+FROM link
+WHERE kind = 'recovery'
+  AND account_id = @account_id;
+
+-- name: DeleteOldLinks :exec
+DELETE
+FROM link
+WHERE expires_at <= @cutoff;
+
+-- name: AddLogEntry :exec
+INSERT INTO admin_log (created_at, actor, action, subject, detail)
+VALUES (@now, @actor, @action, @subject, @detail);

@@ -50,6 +50,10 @@ func (s *Service) Recover(ctx context.Context, username, code, device string) (*
 				return ErrRejected
 			}
 
+			if a.blocked() {
+				return ErrBlocked
+			}
+
 			session, err = createSession(ctx, q, *a, device, true)
 			return err
 		},
