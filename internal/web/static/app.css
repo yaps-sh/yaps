@@ -459,6 +459,17 @@ body:has(.view) .site-header {
   margin: 0;
   padding: 0 24px 0 var(--gutter);
   background: var(--bg);
+  cursor: pointer;
+}
+
+.paste-code .chroma .ln:hover,
+.paste-code .chroma .selected .ln {
+  color: var(--fg);
+}
+
+.paste-code .chroma .selected,
+.paste-code .chroma .selected .ln {
+  background: var(--hover);
 }
 
 .paste-code .chroma.wrap {
