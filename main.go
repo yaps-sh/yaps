@@ -22,6 +22,7 @@ import (
 	"github.com/yaps-sh/yaps/internal/database"
 	"github.com/yaps-sh/yaps/internal/ogimage"
 	"github.com/yaps-sh/yaps/internal/paste"
+	"github.com/yaps-sh/yaps/internal/ratelimit"
 	"github.com/yaps-sh/yaps/internal/web"
 )
 
@@ -73,6 +74,8 @@ func run() error {
 		"database.path", cfg.Database.Path,
 		"http.base_url", cfg.HTTP.BaseURL,
 		"http.site_name", cfg.SiteName(),
+		"http.ratelimits.create.max_requests", cfg.HTTP.RateLimits.Create.MaxRequests,
+		"http.ratelimits.create.window", cfg.HTTP.RateLimits.Create.Window,
 		"paste.id_length", cfg.Paste.IDLength,
 		"paste.defaults.anonymous.expiry_length", cfg.Paste.Defaults.Anonymous.ExpiryLength,
 		"paste.defaults.anonymous.max_size", cfg.Paste.Defaults.Anonymous.MaxSize,
@@ -154,7 +157,6 @@ func run() error {
 	r.Use(middleware.Logger)
 	r.Use(middleware.CleanPath)
 	r.Use(middleware.StripSlashes)
-	// TODO add ratelimiting middleware, make it configurable. should also only apply to the create paste endpoint
 
 	compressor := middleware.NewCompressor(
 		5, "text/html", "text/plain", "text/css", "text/javascript", "application/json",
@@ -177,9 +179,14 @@ func run() error {
 	r.Handle("/static/fonts/*", web.StaticFonts())
 	r.Get("/robots.txt", webHandler.RobotsTXT)
 
+	createLimit := func(next http.Handler) http.Handler { return next }
+	if limit := cfg.HTTP.RateLimits.Create; limit.MaxRequests > 0 {
+		createLimit = web.RateLimit(ratelimit.New(limit.MaxRequests, time.Duration(limit.Window)))
+	}
+
 	r.Route(
 		"/api/v1", func(r chi.Router) {
-			r.Post("/paste", webHandler.CreatePaste)
+			r.With(createLimit).Post("/paste", webHandler.CreatePaste)
 			r.Get("/version", webHandler.Version)
 		},
 	)
