@@ -1,0 +1,10 @@
+package templates
+
+templ changelog(html string) {
+	<main class="page">
+		<div class="prose changelog">
+			<h1>Changelog</h1>
+			@templ.Raw(html)
+		</div>
+	</main>
+}
