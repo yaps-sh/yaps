@@ -12,7 +12,7 @@ import (
 // Fonts are served from the binary instead of Google Fonts, so visitors' IPs
 // never leave the instance and YAPS works with no outbound access.
 //
-//go:embed static/fonts/*.woff2 static/fonts/fonts.css static/fonts/LICENSE-*.txt
+//go:embed static/app.css static/fonts/*.woff2 static/fonts/LICENSE-*.txt
 var staticFS embed.FS
 
 // StaticFonts serves the embedded font files under /static/fonts/.
@@ -34,6 +34,15 @@ func StaticFonts() http.Handler {
 			files.ServeHTTP(w, r)
 		},
 	)
+}
+
+// AppCSS serves the site stylesheet.
+func AppCSS(w http.ResponseWriter, r *http.Request) {
+	css, err := staticFS.ReadFile("static/app.css")
+	if err != nil {
+		panic("web: embedded stylesheet missing: " + err.Error())
+	}
+	serveCSS(w, r, string(css))
 }
 
 // SiteContext makes the instance's branding available to every template.

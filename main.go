@@ -167,6 +167,7 @@ func run() error {
 	r.Get("/", webHandler.Index)
 	r.Get("/about", webHandler.About)
 	r.Get("/static/chroma.css", webHandler.HighlightCSS)
+	r.Get("/static/app.css", web.AppCSS)
 	r.Handle("/static/fonts/*", web.StaticFonts())
 	r.Get("/robots.txt", webHandler.RobotsTXT)
 

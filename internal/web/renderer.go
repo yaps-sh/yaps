@@ -42,9 +42,15 @@ func renderHighlightCSS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	etag := highlightCSSETag(css)
+	serveCSS(w, r, css)
+}
+
+// serveCSS makes browsers revalidate on every load, which is a cheap 304, so
+// an upgraded instance never mixes new pages with an old cached stylesheet.
+func serveCSS(w http.ResponseWriter, r *http.Request, css string) {
+	etag := cssETag(css)
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("ETag", etag)
 	if httpheaders.ETagMatches(r.Header.Values("If-None-Match"), etag) {
 		w.WriteHeader(http.StatusNotModified)

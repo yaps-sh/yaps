@@ -6,93 +6,25 @@ templ layout(title string, head templ.Component) {
 		<head>
 			<meta charset="UTF-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"/>
+			<meta name="theme-color" content="#121314" media="(prefers-color-scheme: dark)"/>
 			<title>{ title }</title>
-			<link rel="preload" href="/static/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin="anonymous"/>
-			<link rel="preload" href="/static/fonts/ibm-plex-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin="anonymous"/>
-			<link href="/static/fonts/fonts.css" rel="stylesheet"/>
+			<link rel="preload" href="/static/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin="anonymous"/>
+			<link rel="preload" href="/static/fonts/geist-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin="anonymous"/>
 			<link href="/static/chroma.css" rel="stylesheet"/>
-			<style>
-			    :root {
-			        --background: #0d0f12;
-                    --background-raised: #14171c;
-                    --accent: #f0a83c;
-                    --foreground: #e8e6e3;
-                    --foreground-muted: #8b8f96;
-                    --foreground-faint: #565a61;
-                    --border: #22262b;
-                    --radius: 2px;
-                    --font-sans: 'Inter', system-ui, sans-serif;
-                    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
-			    }
-
-			    * {
-			        box-sizing: border-box;
-			    }
-
-                html, body {
-                    margin: 0;
-                    padding: 0;
-                    height: 100%;
-                    background: var(--background);
-                    color: var(--foreground);
-                    font-family: var(--font-sans);
-                }
-
-                body {
-                    display: flex;
-                    flex-direction: column;
-                }
-
-                a {
-                    color: inherit;
-                    text-decoration: none;
-                }
-
-                .accent-line {
-                    height: 2px;
-                    background: var(--accent);
-                    flex-shrink: 0;
-                }
-
-                .top-bar {
-                	flex-shrink: 0;
-                	border-bottom: 1px solid var(--border);
-                	background: var(--background-raised);
-                	padding: 0.65rem 1.25rem;
-                }
-
-                .brand {
-                	display: inline-block;
-                	font-family: var(--font-mono);
-                	font-size: 0.85rem;
-                	font-weight: 500;
-                	letter-spacing: 0.02em;
-                }
-
-                .brand:hover .brand-yaps {
-                    color: var(--accent);
-                }
-
-                .brand-yaps {
-                    color: var(--foreground);
-                    transition: color 0.15s ease-in-out;
-                }
-
-.brand-sh {
-                    color: var(--foreground-faint);
-                }
-		</style>
+			<link href="/static/app.css" rel="stylesheet"/>
 			if head != nil {
 				@head
 			}
 		</head>
 		<body>
-			<div class="accent-line"></div>
-			<div class="top-bar">
-				<a href="/about" class="brand">
-					<span class="brand-yaps">{ brandHead(ctx) }</span><span class="brand-sh">{ brandTail(ctx) }</span>
-				</a>
-			</div>
+			<header class="site-header">
+				<a href="/" class="brand">{ brandHead(ctx) }<span>{ brandTail(ctx) }</span></a>
+				<nav class="site-nav">
+					<a href="/about">About</a>
+					<a href="https://github.com/yaps-sh/yaps" target="_blank" rel="noopener noreferrer">GitHub</a>
+				</nav>
+			</header>
 			{ children... }
 		</body>
 	</html>
