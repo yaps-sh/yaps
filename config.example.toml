@@ -7,16 +7,18 @@ base_url = "https://yaps.sh"
 # Name shown in page titles, link previews, the top bar and OG images. Defaults to the host of base_url.
 #site_name = "yaps.sh"
 
-# When YAPS is behind a reverse proxy, use this header for getting the user IP, if none is set will assume the incoming
-# IP is the user IP
+# The header your reverse proxy puts the visitor's IP in. Leave it unset if nothing is in front of YAPS. If there is a
+# proxy and this isn't set, every visitor shares one rate limit. Only use a header that the proxy always overwrites,
+# because visitors can send their own.
 # Example:
 #  - Cloudflare: CF-Connecting-IP
 #  - Nginx: X-Real-IP
-#client_ip_header=""
+#client_ip_header = "X-Real-IP"
 
-#[http.ratelimits.create]
-#max_requests=10
-#window="1h"
+# How many pastes each IP can create per window. Set max_requests to 0 to turn the limit off.
+[http.ratelimits.create]
+max_requests = 60
+window = "1h"
 
 [log]
 level = "info" # debug | info | warn | error

@@ -30,9 +30,21 @@ type DatabaseConfig struct {
 }
 
 type HTTPConfig struct {
-	BaseURL        string  `toml:"base_url"`
-	SiteName       string  `toml:"site_name"`
-	ClientIPHeader *string `toml:"client_ip_header"`
+	BaseURL        string           `toml:"base_url"`
+	SiteName       string           `toml:"site_name"`
+	ClientIPHeader *string          `toml:"client_ip_header"`
+	RateLimits     RateLimitsConfig `toml:"ratelimits"`
+}
+
+type RateLimitsConfig struct {
+	Create RateLimitConfig `toml:"create"`
+}
+
+// RateLimitConfig allows each client MaxRequests per Window. A MaxRequests of 0
+// turns the limit off.
+type RateLimitConfig struct {
+	MaxRequests int      `toml:"max_requests"`
+	Window      Duration `toml:"window"`
 }
 
 type PasteConfig struct {
@@ -58,6 +70,12 @@ func defaults() *Config {
 		HTTP: HTTPConfig{
 			BaseURL:        "http://localhost:3000",
 			ClientIPHeader: nil,
+			RateLimits: RateLimitsConfig{
+				Create: RateLimitConfig{
+					MaxRequests: 60,
+					Window:      mustParseDuration("1h"),
+				},
+			},
 		},
 		Log: LogConfig{
 			Level: "info",
@@ -87,6 +105,12 @@ func (c *Config) Validate() error {
 	}
 	if u, err := url.Parse(c.HTTP.BaseURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
 		return fmt.Errorf("http.base_url must be an absolute URL like https://paste.example.com, got %q", c.HTTP.BaseURL)
+	}
+	if c.HTTP.RateLimits.Create.MaxRequests < 0 {
+		return fmt.Errorf("http.ratelimits.create.max_requests must be 0 (off) or more, got %d", c.HTTP.RateLimits.Create.MaxRequests)
+	}
+	if c.HTTP.RateLimits.Create.Window <= 0 {
+		return fmt.Errorf("http.ratelimits.create.window must be greater than zero")
 	}
 	if c.Paste.IDLength <= 0 {
 		return fmt.Errorf("paste.id_length must be greater than zero, got %d", c.Paste.IDLength)
