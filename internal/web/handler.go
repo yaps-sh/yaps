@@ -147,7 +147,7 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 			case fe.Field() == "ExpiresIn" && fe.Tag() == "gt":
 				msg = "expires_in must be greater than 0"
 			case fe.Field() == "Language":
-				msg = "unknown language, use a name or alias like \"Go\" or \"js\", or leave it out to detect it"
+				msg = "unknown language, use a name or alias like \"Go\" or \"js\", or leave it out"
 			case fe.Field() == "Filename" && fe.Tag() == "max":
 				msg = "filename must be 255 characters or fewer"
 			case fe.Field() == "Filename":
