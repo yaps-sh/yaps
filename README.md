@@ -47,12 +47,24 @@ healthcheck:
 
 ### Accounts
 
-Anyone can paste without an account. To let people sign up, set `accounts.signups = "open"` and `http.contact_url`.
-Accounts have no passwords or email addresses. People sign in with a passkey, which only works on a domain with HTTPS, or
+Anyone can paste without an account. To let people sign up, set `accounts.signups` to `"open"` or `"invite"`, and set
+`http.contact_url`. Accounts have no passwords or email addresses. People sign in with a passkey, which only works on a domain with HTTPS, or
 on localhost. Passkeys belong to the domain in `http.base_url`, so if you change it, nobody can sign in with the passkeys
 they have.
 
-There are no moderation tools yet, so think twice before opening sign-ups on a public instance.
+### Admins
+
+While there is no admin, YAPS writes a link in its log every time it starts. Open it within an hour to become the first
+admin, even when sign-ups are off. After that, admins can make other people admins from the dashboard at `/admin`.
+
+If the only admin is locked out, set `accounts.new_admin_link = true` and restart YAPS to get a new link.
+
+The dashboard is for handling reports, pastes, accounts, invites, bans and requests for data. Admins can open every
+paste, including private ones. Set `alerts.webhook_url` to get a message on Discord, or anywhere else that takes JSON,
+when someone reports a paste.
+
+YAPS stores IP addresses only as keyed hashes. The key is `app.key`, next to the database. Back it up with the database
+and keep it private: without it, bans stop matching.
 
 ### Terms and privacy policy
 
@@ -103,9 +115,9 @@ This project is pre-1.0 and under active development. What works today:
 - accounts with passkeys
 - private, unlisted, and public pastes, and profiles
 - terms of service and a privacy policy from templates
+- reports, moderation and an admin dashboard
 
 Still to come:
 
 - creating pastes from the console
-- moderation tools
 - password locked pastes
