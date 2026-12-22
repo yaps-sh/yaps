@@ -26,6 +26,12 @@ because of its simplicity and ease of use. I also wanted some more features on t
 By default, YAPS listens on `:3000` (`http.listen_addr`) and stores its database at `data/yaps.db`. See [config](./config.example.toml) for
 more configuration options.
 
+### Docker
+
+Save [`compose.example.yml`](./compose.example.yml) as `compose.yml` next to your `config.toml` and run
+`docker compose up -d`. In the image, YAPS runs from `/app`: the config is `/app/config.toml`, and the database and
+preview images are in `/app/data`.
+
 ### Health check
 
 `GET /healthz` returns 200 when YAPS can read its database and 503 when it can't. `yaps healthcheck` asks the running
@@ -70,11 +76,19 @@ and run YAPS.
 
 ## Status
 
-This project is pre-1.0 and under active development. Core anonymous paste create/view flow works today.
+This project is pre-1.0 and under active development. What works today:
 
-End goal is:
+- anonymous pastes, from the web or the API
+- syntax highlighting, with language detection
+- expiry, up to a limit you set
+- burn after read, self-destructing pastes
+- raw view and link previews
+- rate limits on creating pastes
 
-- burn after read, self destructing pastes
+Still to come:
+
+- creating pastes from the console
+- moderation tools
 - authentication
 - password locked pastes
 - private, unlisted, and public pastes
