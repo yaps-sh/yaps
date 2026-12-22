@@ -118,10 +118,6 @@ func (h *Handler) accountRoutes(r chi.Router) {
 
 			r.Get("/pastes", h.OwnPastes)
 			r.Get("/pastes/shared", h.SharedPastes)
-			r.Post("/{id:[a-zA-Z0-9]+}/details", h.EditPaste)
-			r.Post("/{id:[a-zA-Z0-9]+}/visibility", h.SetVisibility)
-			r.Post("/{id:[a-zA-Z0-9]+}/people", h.SharePaste)
-			r.Post("/{id:[a-zA-Z0-9]+}/people/remove", h.UnsharePaste)
 			r.Post("/{id:[a-zA-Z0-9]+}/delete", h.DeletePaste)
 
 			r.Get("/confirm", h.ConfirmPage)
@@ -132,6 +128,17 @@ func (h *Handler) accountRoutes(r chi.Router) {
 			r.Post("/settings/sessions/{session:[0-9]+}/end", h.EndSession)
 			r.Post("/settings/sessions/end-others", h.EndOtherSessions)
 			r.Get("/signup/backup", h.SecondPasskey)
+		},
+	)
+
+	r.Group(
+		func(r chi.Router) {
+			r.Use(signedIn, acceptedTerms)
+
+			r.Post("/{id:[a-zA-Z0-9]+}/details", h.EditPaste)
+			r.Post("/{id:[a-zA-Z0-9]+}/visibility", h.SetVisibility)
+			r.Post("/{id:[a-zA-Z0-9]+}/people", h.SharePaste)
+			r.Post("/{id:[a-zA-Z0-9]+}/people/remove", h.UnsharePaste)
 		},
 	)
 

@@ -25,6 +25,7 @@ func (h *Handler) Session(next http.Handler) http.Handler {
 				ctx = context.WithValue(ctx, sessionKey{}, session)
 				if session.Account.DeletionDueAt == nil {
 					page.Username = session.Account.Username
+					page.ReadOnly = h.mustAcceptTerms(ctx, session.Account.ID)
 				}
 			}
 			next.ServeHTTP(w, r.WithContext(templates.WithPage(ctx, page)))
@@ -144,6 +145,20 @@ func mayAddPasskey(next http.Handler) http.Handler {
 		func(w http.ResponseWriter, r *http.Request) {
 			if !sessionOf(r).MayAddPasskey() {
 				redirectToAsk(w, r, "/confirm")
+				return
+			}
+			next.ServeHTTP(w, r)
+		},
+	)
+}
+
+// acceptedTerms keeps an account read-only until the person accepts the terms
+// in force. The start page asks for that.
+func acceptedTerms(next http.Handler) http.Handler {
+	return http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			if templates.ReadOnly(r.Context()) {
+				http.Redirect(w, r, "/", http.StatusSeeOther)
 				return
 			}
 			next.ServeHTTP(w, r)

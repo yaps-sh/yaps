@@ -1,8 +1,10 @@
 package web
 
 import (
+	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -57,14 +59,18 @@ func (h *Handler) termsInForce() string {
 	return h.policies.InForce().Name
 }
 
-// acceptedTerms reports whether the visitor may post. Without an account there
-// is nobody to ask, so they always may.
-func (h *Handler) acceptedTerms(r *http.Request) (bool, error) {
-	id, terms := viewerID(r), h.termsInForce()
-	if id == "" || terms == "" {
-		return true, nil
+// mustAcceptTerms reports whether an account still has to accept the terms in
+// force. When that can't be checked it says yes, so nobody gets around it.
+func (h *Handler) mustAcceptTerms(ctx context.Context, accountID string) bool {
+	terms := h.termsInForce()
+	if terms == "" {
+		return false
 	}
-	return h.accounts.HasAcceptedTerms(r.Context(), id, terms)
+	accepted, err := h.accounts.HasAcceptedTerms(ctx, accountID, terms)
+	if err != nil {
+		slog.ErrorContext(ctx, "failed to check accepted terms", "err", err)
+	}
+	return !accepted
 }
 
 func (h *Handler) AcceptTerms(w http.ResponseWriter, r *http.Request) {

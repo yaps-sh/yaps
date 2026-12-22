@@ -26,6 +26,9 @@ type Page struct {
 	Path string
 	// Username is empty for someone who isn't signed in.
 	Username string
+	// ReadOnly is whether the account can't be used to post or change pastes,
+	// because the person hasn't accepted the terms in force.
+	ReadOnly bool
 }
 
 type pageKey struct{}
@@ -43,6 +46,11 @@ func pageFrom(ctx context.Context) Page {
 // Username is who is signed in, or empty.
 func Username(ctx context.Context) string {
 	return pageFrom(ctx).Username
+}
+
+// ReadOnly is explained at Page.ReadOnly.
+func ReadOnly(ctx context.Context) bool {
+	return pageFrom(ctx).ReadOnly
 }
 
 func isCurrent(ctx context.Context, path string) bool {

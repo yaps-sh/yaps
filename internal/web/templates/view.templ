@@ -57,14 +57,16 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice, owner *Ow
 			</div>
 			if owner != nil {
 				<div class="actions owner-actions">
-					<button type="button" class="action" data-dialog="details">
-						@icon("pencil-simple")
-						<span class="label">Edit details</span>
-					</button>
-					<button type="button" class="action" data-dialog="sharing">
-						@icon("users")
-						<span class="label">Sharing</span>
-					</button>
+					if !ReadOnly(ctx) {
+						<button type="button" class="action" data-dialog="details">
+							@icon("pencil-simple")
+							<span class="label">Edit details</span>
+						</button>
+						<button type="button" class="action" data-dialog="sharing">
+							@icon("users")
+							<span class="label">Sharing</span>
+						</button>
+					}
 					<button type="button" class="action danger" data-dialog="delete">
 						@icon("trash")
 						<span class="label">Delete</span>

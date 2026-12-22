@@ -116,12 +116,7 @@ func NewHandler(
 }
 
 func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
-	accepted, err := h.acceptedTerms(r)
-	if err != nil {
-		h.fail(w, r, "check accepted terms", err)
-		return
-	}
-	if !accepted {
+	if templates.ReadOnly(r.Context()) {
 		page(w, r, http.StatusOK, templates.TermsChanged(), "terms changed")
 		return
 	}
@@ -218,13 +213,7 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "sign in to create a private or public paste"})
 		return
 	}
-	accepted, err := h.acceptedTerms(r)
-	if err != nil {
-		slog.ErrorContext(r.Context(), "failed to check accepted terms", "err", err)
-		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "failed to create paste"})
-		return
-	}
-	if !accepted {
+	if templates.ReadOnly(r.Context()) {
 		writeJSON(
 			w, http.StatusForbidden, ErrorResponse{Error: "Our policies have changed. Open the start page in a new tab to accept them, then try again."},
 		)

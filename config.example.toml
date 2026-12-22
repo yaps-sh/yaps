@@ -54,7 +54,7 @@ signups = "off"
 enabled = false
 
 # The date the terms take effect. Change it when you change the terms in a way that matters. Until that date the site links
-# to the new terms, and from then on people with an account are asked to accept them before they can post.
+# to the new terms, and from then on accounts are read-only until the person accepts them.
 #effective_date = "2027-01-31"
 
 # Who runs this instance. Defaults to "the operator of this instance".
