@@ -48,6 +48,17 @@ func p(weight int, expr string) pattern {
 
 // signatures is in order of preference: the first one wins a tie.
 var signatures = []signature{
+	{language: "markdown", patterns: []pattern{
+		// Outweighs whatever language is inside the code block, even a certain one.
+		p(2*certain, "^```[\\w+-]*\\s*$"),
+		p(3, `^\s*[-*] \[[ xX]\] `),
+		p(3, `^\|(\s*:?-+:?\s*\|)+\s*$`),
+		p(2, `\[[^\]\n]+\]\((https?://|\.?/|#)[^)\s]*\)`),
+		p(2, `^#{2,6} \S`),
+		p(1, `^# \S`),
+		p(1, `^\s*[-*] \S`),
+		p(1, `\*\*[^*\s][^*\n]*\*\*`),
+	}},
 	{language: "Diff", patterns: []pattern{
 		p(certain, `^diff --git `),
 		p(certain, `^@@ -\d+(,\d+)? \+\d+(,\d+)? @@`),
@@ -64,17 +75,6 @@ var signatures = []signature{
 		p(certain, `\A\s*(?i:<!doctype html|<html\b)`),
 		p(2, `<(div|span|p|a|ul|ol|li|table|h[1-6]|script|style|head|body|form|img|button|input|section|nav)(\s[^<>]*)?>`),
 		p(2, `</(div|span|p|a|ul|ol|li|table|h[1-6]|script|style|head|body|form|button|section|nav)>`),
-	}},
-	{language: "markdown", patterns: []pattern{
-		// Outweighs whatever language is inside the code block.
-		p(certain, "^```[\\w+-]*\\s*$"),
-		p(3, `^\s*[-*] \[[ xX]\] `),
-		p(3, `^\|(\s*:?-+:?\s*\|)+\s*$`),
-		p(2, `\[[^\]\n]+\]\((https?://|\.?/|#)[^)\s]*\)`),
-		p(2, `^#{2,6} \S`),
-		p(1, `^# \S`),
-		p(1, `^\s*[-*] \S`),
-		p(1, `\*\*[^*\s][^*\n]*\*\*`),
 	}},
 	{language: "Go", patterns: []pattern{
 		p(3, `^package \w+\s*$`),
