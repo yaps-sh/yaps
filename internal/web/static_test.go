@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -15,9 +16,8 @@ func TestStaticFontsServed(t *testing.T) {
 	h := StaticFonts()
 
 	for _, path := range []string{
-		"/static/fonts/fonts.css",
-		"/static/fonts/inter-latin-wght-normal.woff2",
-		"/static/fonts/ibm-plex-mono-latin-400-normal.woff2",
+		"/static/fonts/geist-latin-wght-normal.woff2",
+		"/static/fonts/geist-mono-latin-wght-normal.woff2",
 	} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
@@ -33,6 +33,35 @@ func TestStaticFontsServed(t *testing.T) {
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/static/fonts/", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("directory listing = %d, want 404", rec.Code)
+	}
+}
+
+func TestAppCSS(t *testing.T) {
+	rec := httptest.NewRecorder()
+	AppCSS(rec, httptest.NewRequest(http.MethodGet, "/static/app.css", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET app.css = %d, want 200", rec.Code)
+	}
+
+	// Every font the stylesheet names must be embedded.
+	fonts := regexp.MustCompile(`url\((/static/fonts/[^)]+)\)`).FindAllStringSubmatch(rec.Body.String(), -1)
+	if len(fonts) == 0 {
+		t.Fatal("no fonts found in app.css")
+	}
+	for _, m := range fonts {
+		font := httptest.NewRecorder()
+		StaticFonts().ServeHTTP(font, httptest.NewRequest(http.MethodGet, m[1], nil))
+		if font.Code != http.StatusOK {
+			t.Errorf("GET %s = %d, want 200", m[1], font.Code)
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/static/app.css", nil)
+	req.Header.Set("If-None-Match", rec.Header().Get("ETag"))
+	again := httptest.NewRecorder()
+	AppCSS(again, req)
+	if again.Code != http.StatusNotModified {
+		t.Errorf("revalidation = %d, want 304", again.Code)
 	}
 }
 

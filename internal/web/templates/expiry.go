@@ -62,13 +62,13 @@ func formatExactDuration(d time.Duration) string {
 	}
 }
 
-// expiresIn describes how long until t, relative to now, for the paste view.
-func expiresIn(t, now time.Time) string {
+// timeLeft describes how long until t, relative to now, for the paste view.
+func timeLeft(t, now time.Time) string {
 	remaining := t.Sub(now)
 	if remaining < time.Minute {
-		return "expires soon"
+		return "Expires soon"
 	}
-	return "expires in " + formatDuration(remaining)
+	return formatDuration(remaining) + " left"
 }
 
 func plural(n int64, unit string) string {

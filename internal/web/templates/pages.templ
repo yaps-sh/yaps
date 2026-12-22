@@ -99,15 +99,22 @@ func ogTitle(ctx context.Context, entry *paste.Entry) string {
 	return fmt.Sprintf("%s/%s", siteName(ctx), entry.ID)
 }
 
+func lineCount(content string) string {
+	return plural(int64(strings.Count(strings.TrimRight(content, "\n"), "\n")+1), "line")
+}
+
+// pasteName is the heading on the paste page.
+func pasteName(entry *paste.Entry) string {
+	if entry.Filename != nil && *entry.Filename != "" {
+		return *entry.Filename
+	}
+	return entry.ID
+}
+
 // ogDescription is the line under the title in link previews, e.g.
 // "Go · 14 lines · 285 B".
 func ogDescription(entry *paste.Entry) string {
-	lines := strings.Count(strings.TrimRight(entry.Content, "\n"), "\n") + 1
-	unit := "lines"
-	if lines == 1 {
-		unit = "line"
-	}
-	return fmt.Sprintf("%s · %d %s · %s", entry.DetectedLanguage, lines, unit, humanize.Bytes(uint64(entry.SizeBytes)))
+	return fmt.Sprintf("%s · %s · %s", entry.DetectedLanguage, lineCount(entry.Content), humanize.Bytes(uint64(entry.SizeBytes)))
 }
 
 func ogImageURL(entry *paste.Entry, baseURL string) string {
