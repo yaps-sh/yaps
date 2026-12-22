@@ -14,6 +14,10 @@ base_url = "http://localhost:3000"
 # Name shown in page titles, link previews, the top bar and OG images. Defaults to the host of base_url.
 #site_name = "paste.example.com"
 
+# Where people can reach whoever runs this instance, shown as "Contact us". Any link works, like a Discord invite or
+# "mailto:you@example.com". Required when sign-ups are open.
+#contact_url = "mailto:you@example.com"
+
 # The header your reverse proxy puts the visitor's IP in. Leave it unset if nothing is in front of YAPS. If there is a
 # proxy and this isn't set, every visitor shares one rate limit. Only use a header that the proxy always overwrites,
 # because visitors can send their own.
@@ -27,6 +31,51 @@ base_url = "http://localhost:3000"
 max_requests = 60
 window = "1h"
 
+# How many accounts each IP can create per window.
+[http.ratelimits.signup]
+max_requests = 10
+window = "1h"
+
+# How many times each IP can use a passkey or recovery code per window. Signing in once counts as two.
+[http.ratelimits.signin]
+max_requests = 60
+window = "15m"
+
+[accounts]
+# Who can create an account: "open" for anyone, "off" for nobody. Accounts use passkeys, which only work on a domain with
+# HTTPS (or on localhost), and stop working if the domain in base_url changes. People who already have an account can
+# still sign in when this is off.
+signups = "off"
+
+# The terms of service (/terms) and privacy policy (/privacy). YAPS ships with a template for each and fills it in from
+# these settings and the ones above. The templates are a starting point and not legal advice: you are responsible for your
+# instance, so read them and check them against the law where you are before turning this on.
+[policies]
+enabled = false
+
+# The date the terms take effect. Change it when you change the terms in a way that matters. Until that date the site links
+# to the new terms, and from then on people with an account are asked to accept them before they can post.
+#version = "2027-01-31"
+
+# Who runs this instance. Defaults to "the operator of this instance".
+#operator = "Example Inc."
+# For legal notices. The rest of these are optional too, and sentences about anything you leave out are left out.
+#email = "legal@example.com"
+#postal_address = "1 Example Street, Springfield"
+# Whose law and courts apply.
+#jurisdiction = "the State of Example"
+#server_location = "Germany"
+# Companies that run your servers or see visitors' data, like a host or a CDN.
+#providers = "Example Hosting and Example CDN"
+# Your designated agent for US copyright notices, if you registered one.
+#copyright_agent = "Jane Doe, 1 Example Street, Springfield, copyright@example.com"
+# How long you keep server logs and backups. YAPS doesn't manage either.
+#log_retention = "30 days"
+#backup_retention = "30 days"
+# Markdown files to use instead of the templates. They are shown as they are, without filling anything in.
+#terms_file = "terms.md"
+#privacy_file = "privacy.md"
+
 [log]
 level = "info" # debug | info | warn | error
 
@@ -37,7 +86,7 @@ id_length = 10
 expiry_length = "720h" # 30 days in hours
 max_size = "512KB"
 
-# Not used yet. These will apply to signed-in users once accounts exist.
+# For people who are signed in.
 [paste.defaults.authenticated]
 expiry_length = "8765h" # Roughly 1 year in hours
 max_size = "2MB"
