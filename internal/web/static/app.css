@@ -707,6 +707,8 @@ body:has(.view) .site-header {
 /* Text pages */
 
 .page {
+  /* Not a flexbox, which would squeeze long pages and lose the space below. */
+  display: block;
   overflow-y: auto;
 }
 

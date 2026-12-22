@@ -21,14 +21,15 @@ templ Policy(title, path, html string, earlier []string) {
 	}
 }
 
-// TermsChanged asks someone to accept the terms before they can post.
+// TermsChanged asks someone to accept the terms and privacy policy, which change
+// together, before they can post.
 templ TermsChanged() {
-	@layout(siteName(ctx)+" - terms changed", nil) {
+	@layout(siteName(ctx)+" - updated policies", nil) {
 		<main class="page">
 			<div class="prose stack">
-				<h1>Our terms have changed</h1>
-				<p>Please accept the new terms to keep posting. You can still view and delete your pastes.</p>
-				<p><a href="/terms">Read the new terms</a></p>
+				<h1>We've updated our policies</h1>
+				<p>To keep posting, please accept our new <a href="/terms">terms of service</a> and <a href="/privacy">privacy policy</a>.</p>
+				<p>You can still view and delete your pastes without accepting.</p>
 				<div class="row">
 					<form method="post" action="/terms/accept"><button class="btn">Accept</button></form>
 					<a href="/pastes" class="quiet">Not now</a>

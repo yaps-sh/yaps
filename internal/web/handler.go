@@ -226,7 +226,7 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 	}
 	if !accepted {
 		writeJSON(
-			w, http.StatusForbidden, ErrorResponse{Error: "Our terms have changed. Open the start page in a new tab to accept them, then try again."},
+			w, http.StatusForbidden, ErrorResponse{Error: "Our policies have changed. Open the start page in a new tab to accept them, then try again."},
 		)
 		return
 	}
