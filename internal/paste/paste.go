@@ -56,6 +56,14 @@ func (e *Entry) OwnedBy(accountID string) bool {
 	return accountID != "" && e.AccountID == accountID
 }
 
+func (e *Entry) Name() string {
+	if e.Filename != nil && *e.Filename != "" {
+		return *e.Filename
+	}
+
+	return "Untitled"
+}
+
 type CreateParams struct {
 	Content       string
 	Filename      *string
@@ -66,6 +74,8 @@ type CreateParams struct {
 	AccountID     string
 	// Defaults to Unlisted.
 	Visibility string
+	// Visitor is the hashed IP address of someone without an account.
+	Visitor string
 }
 
 func New(db *database.Database) *Paste {
@@ -115,6 +125,7 @@ func (p *Paste) Create(ctx context.Context, params CreateParams) (*Entry, error)
 				BurnAfterRead:    boolToInt(params.BurnAfterRead),
 				AccountID:        nullable(params.AccountID),
 				Visibility:       visibility,
+				Visitor:          nullable(params.Visitor),
 			},
 		)
 		if err == nil {
@@ -166,7 +177,7 @@ func (p *Paste) Get(ctx context.Context, id, viewer string) (*Entry, error) {
 		return nil, err
 	}
 
-	e, err := fromRow(row)
+	e, err := FromRow(row.Paste, row.Username)
 	if err != nil {
 		return nil, fmt.Errorf("failed to convert row to entry: %w", err)
 	}
@@ -208,7 +219,7 @@ func (p *Paste) Consume(ctx context.Context, id, viewer string) (*Entry, error) 
 	}
 
 	if row.Paste.BurnAfterRead != 0 {
-		if err := q.DeletePasteByID(ctx, row.Paste.ID); err != nil {
+		if err := remove(ctx, q, row.Paste.ID); err != nil {
 			return nil, fmt.Errorf("failed to delete burn paste: %w", err)
 		}
 	}
@@ -218,7 +229,7 @@ func (p *Paste) Consume(ctx context.Context, id, viewer string) (*Entry, error) 
 	}
 	committed = true
 
-	e, err := fromRow(row)
+	e, err := FromRow(row.Paste, row.Username)
 	if err != nil {
 		return nil, fmt.Errorf("failed to convert row to entry: %w", err)
 	}
@@ -268,8 +279,22 @@ func (p *Paste) sweepExpired(ctx context.Context) {
 	slog.DebugContext(sweepCtx, "expired paste sweep completed", "count", len(ids))
 }
 
-func fromRow(found sqlc.GetPasteRow) (*Entry, error) {
-	row := found.Paste
+// remove deletes a paste, or only takes it away from everyone but admins while a
+// report about it is open.
+func remove(ctx context.Context, q *sqlc.Queries, id string) error {
+	kept, err := q.RemoveReportedPaste(ctx, sqlc.RemoveReportedPasteParams{
+		ID:  id,
+		Now: new(now()),
+	})
+	if err != nil || kept > 0 {
+		return err
+	}
+
+	return q.DeletePasteByID(ctx, id)
+}
+
+// FromRow takes the author's username, which is nil without an account.
+func FromRow(row sqlc.Paste, author *string) (*Entry, error) {
 	expiresAt, err := time.Parse(time.RFC3339, row.ExpiresAt)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse expires at: %w", err)
@@ -294,7 +319,7 @@ func fromRow(found sqlc.GetPasteRow) (*Entry, error) {
 		BurnAfterRead:    row.BurnAfterRead != 0,
 		Visibility:       row.Visibility,
 		AccountID:        deref(row.AccountID),
-		Author:           deref(found.Username),
+		Author:           deref(author),
 	}, nil
 }
 
