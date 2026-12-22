@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/yaps-sh/yaps/internal/build"
 	"github.com/yaps-sh/yaps/internal/config"
 	"github.com/yaps-sh/yaps/internal/database"
@@ -43,14 +42,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 	}
 
 	h := NewHandler(paste.New(db), cfg, build.Current(), "", og)
-	r := chi.NewRouter()
-	r.Post("/api/v1/paste", h.CreatePaste)
-	r.Get("/{id:[a-zA-Z0-9]+}", h.GetPaste)
-	r.Get("/{id:[a-zA-Z0-9]+}.{ext}", h.GetPaste)
-	r.Post("/{id:[a-zA-Z0-9]+}", h.ConsumePaste)
-	r.Post("/{id:[a-zA-Z0-9]+}.{ext}", h.ConsumePaste)
-
-	srv := httptest.NewServer(r)
+	srv := httptest.NewServer(h.Router("", db.Ping))
 	t.Cleanup(srv.Close)
 	return srv
 }

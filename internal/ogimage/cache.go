@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/yaps-sh/yaps/internal/httpheaders"
 	"github.com/yaps-sh/yaps/internal/paste"
@@ -177,12 +176,14 @@ func writeAtomic(p string, b []byte) error {
 
 func (c *Cache) Serve(w http.ResponseWriter, r *http.Request, entry *paste.Entry) {
 	if entry.BurnAfterRead {
+		w.Header().Set("Cache-Control", "no-store")
 		http.NotFound(w, r)
 		return
 	}
 	b, err := c.Get(entry)
 	if err != nil {
 		if errors.Is(err, errTombstoned) {
+			w.Header().Set("Cache-Control", "no-store")
 			http.NotFound(w, r)
 			return
 		}
@@ -192,15 +193,9 @@ func (c *Cache) Serve(w http.ResponseWriter, r *http.Request, entry *paste.Entry
 	}
 	etag := etagFor(b)
 	w.Header().Set("Content-Type", "image/png")
-	ttl := time.Until(entry.ExpiresAt)
-	switch {
-	case ttl <= 0:
-		w.Header().Set("Cache-Control", "no-store")
-	case ttl.Seconds() <= 86400:
-		w.Header().Set("Cache-Control", fmt.Sprintf("public, max-age=%d, must-revalidate", int(ttl.Seconds())))
-	default:
-		w.Header().Set("Cache-Control", "public, max-age=86400, must-revalidate")
-	}
+	// Stored copies have to be checked before use, so a deleted or edited paste
+	// doesn't keep its old image.
+	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("ETag", etag)
 	if httpheaders.ETagMatches(r.Header.Values("If-None-Match"), etag) {
 		w.WriteHeader(http.StatusNotModified)

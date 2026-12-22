@@ -30,7 +30,7 @@ func RateLimit(maxRequests int, window time.Duration) func(http.Handler) http.Ha
 		maxRequests, window, key,
 		httprate.WithLimitHandler(
 			func(w http.ResponseWriter, r *http.Request) {
-				slog.DebugContext(r.Context(), "rate limit exceeded", "ip", clientIP(r))
+				slog.DebugContext(r.Context(), "rate limit exceeded", "path", r.URL.Path)
 				writeJSON(
 					w, http.StatusTooManyRequests, ErrorResponse{
 						Error: "too many pastes, try again later",

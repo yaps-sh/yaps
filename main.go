@@ -6,7 +6,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -14,9 +13,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/andybalholm/brotli"
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 	"github.com/yaps-sh/yaps/internal/build"
 	"github.com/yaps-sh/yaps/internal/config"
 	"github.com/yaps-sh/yaps/internal/database"
@@ -154,61 +150,9 @@ func run() error {
 	}()
 	webHandler := web.NewHandler(pasteSvc, cfg, bld, latestVersion, ogCache)
 
-	r := chi.NewRouter()
-	r.Use(web.SecurityHeaders)
-	r.Use(middleware.Recoverer)
-	r.Use(web.Health(db.Ping))
-
-	if cfg.HTTP.ClientIPHeader != nil && *cfg.HTTP.ClientIPHeader != "" {
-		r.Use(middleware.ClientIPFromHeader(*cfg.HTTP.ClientIPHeader))
-	}
-
-	r.Use(middleware.Logger)
-	r.Use(middleware.CleanPath)
-	r.Use(middleware.StripSlashes)
-
-	compressor := middleware.NewCompressor(
-		5, "text/html", "text/plain", "text/css", "text/javascript", "application/json",
-	)
-
-	compressor.SetEncoder(
-		"br", func(w io.Writer, level int) io.Writer {
-			return brotli.NewWriterLevel(w, level)
-		},
-	)
-
-	r.Use(compressor.Handler)
-	r.Use(webHandler.SiteContext)
-
-	r.Get("/", webHandler.Index)
-	r.Get("/about", webHandler.About)
-	r.Get("/changelog", web.Changelog(changelog, cfg.HTTP.BaseURL))
-	r.Get("/static/code.css", webHandler.HighlightCSS)
-	r.Get("/static/app.css", web.AppCSS)
-	r.Handle("/static/fonts/*", web.StaticFonts())
-	r.Get("/robots.txt", webHandler.RobotsTXT)
-
-	createLimit := func(next http.Handler) http.Handler { return next }
-	if limit := cfg.HTTP.RateLimits.Create; limit.MaxRequests > 0 {
-		createLimit = web.RateLimit(limit.MaxRequests, time.Duration(limit.Window))
-	}
-
-	r.Route(
-		"/api/v1", func(r chi.Router) {
-			r.With(createLimit).Post("/paste", webHandler.CreatePaste)
-			r.Get("/version", webHandler.Version)
-		},
-	)
-
-	r.Get("/{id:[a-zA-Z0-9]+}/og.png", webHandler.OGImage)
-	r.Get("/{id:[a-zA-Z0-9]+}", webHandler.GetPaste)
-	r.Get("/{id:[a-zA-Z0-9]+}.{ext}", webHandler.GetPaste)
-	r.Post("/{id:[a-zA-Z0-9]+}", webHandler.ConsumePaste)
-	r.Post("/{id:[a-zA-Z0-9]+}.{ext}", webHandler.ConsumePaste)
-
 	srv := &http.Server{
 		Addr:              cfg.HTTP.ListenAddr,
-		Handler:           r,
+		Handler:           webHandler.Router(changelog, db.Ping),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

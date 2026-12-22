@@ -324,6 +324,7 @@ func (h *Handler) rejectBurnRaw(w http.ResponseWriter, id string) {
 
 func (h *Handler) writeFetchError(w http.ResponseWriter, r *http.Request, id string, err error) {
 	if errors.Is(err, sql.ErrNoRows) {
+		w.Header().Set("Cache-Control", "no-store")
 		http.NotFound(w, r)
 		return
 	}
@@ -342,19 +343,9 @@ func writeRaw(w http.ResponseWriter, r *http.Request, entry *paste.Entry) {
 		return
 	}
 
-	ttl := time.Until(entry.ExpiresAt)
-	if ttl <= 0 {
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(entry.Content))
-		return
-	}
-
-	maxAge := int(ttl.Seconds())
-	if maxAge > 86400 {
-		maxAge = 86400
-	}
-	w.Header().Set("Cache-Control", fmt.Sprintf("public, max-age=%d, must-revalidate", maxAge))
+	// A stored copy may only be used after asking, so an edited, deleted or
+	// hidden paste changes everywhere at once. Asking costs a small 304.
+	w.Header().Set("Cache-Control", "no-cache")
 
 	etag := rawETag([]byte(entry.Content))
 	w.Header().Set("ETag", etag)
@@ -389,12 +380,7 @@ func (h *Handler) OGImage(w http.ResponseWriter, r *http.Request) {
 
 	entry, err := h.pasteSvc.Get(r.Context(), id)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			http.NotFound(w, r)
-			return
-		}
-		slog.ErrorContext(r.Context(), "ogimage: fetch paste", "id", id, "error", err)
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		h.writeFetchError(w, r, id, err)
 		return
 	}
 
