@@ -21,7 +21,7 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice) {
 						<strong>This paste has been deleted.</strong> You're the only one who will see it. Copy anything you need before leaving this page.
 					</p>
 			}
-			<div class="paste-code">
+			<div class="paste-code" role="region" aria-label="Paste content">
 				@templ.Raw(hightlighted)
 			</div>
 		</div>
@@ -107,6 +107,21 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice) {
                 const target = document.querySelector('[data-key="' + CSS.escape(e.key.toLowerCase()) + '"]');
                 if (target) target.click();
             });
+
+            // On narrow screens long lines scroll inside the code area. Safari only
+            // lets the keyboard reach a scrolling area that has a tabindex. The
+            // breakpoint matches app.css.
+            const codeArea = document.querySelector('.paste-code');
+            const narrow = window.matchMedia('(max-width: 720px)');
+            function updateCodeFocus() {
+                if (narrow.matches) {
+                    codeArea.setAttribute('tabindex', '0');
+                } else {
+                    codeArea.removeAttribute('tabindex');
+                }
+            }
+            narrow.addEventListener('change', updateCodeFocus);
+            updateCodeFocus();
 
             const expiry = document.getElementById('expiry');
             if (expiry) {
