@@ -2,6 +2,7 @@ package moderation
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 	"time"
 
@@ -36,7 +37,8 @@ type NewReport struct {
 }
 
 // Report hides the paste at once when it is about child safety, unless an admin
-// has checked the paste before. Repeating a report changes nothing.
+// has checked the paste before. Repeating a report changes nothing. It returns
+// sql.ErrNoRows when the paste is gone.
 func (s *Service) Report(ctx context.Context, entry *paste.Entry, r NewReport) error {
 	if !ValidReason(r.Reason) {
 		return ErrInvalidReason
@@ -51,6 +53,16 @@ func (s *Service) Report(ctx context.Context, entry *paste.Entry, r NewReport) e
 	var first, hidden bool
 	err := s.inTx(
 		ctx, func(q *sqlc.Queries) ([]string, error) {
+			// Someone may have burned or deleted it in the meantime.
+			row, err := q.AdminGetPaste(ctx, entry.ID)
+			if err != nil {
+				return nil, err
+			}
+
+			if row.Paste.RemovedAt != nil {
+				return nil, sql.ErrNoRows
+			}
+
 			open, err := q.CountOpenReports(ctx, entry.ID)
 			if err != nil {
 				return nil, err
@@ -84,6 +96,10 @@ func (s *Service) Report(ctx context.Context, entry *paste.Entry, r NewReport) e
 
 			n, err := q.HideReportedPaste(ctx, entry.ID)
 			if err != nil || n == 0 {
+				return nil, err
+			}
+
+			if err := q.RedoDataFiles(ctx, entry.ID); err != nil {
 				return nil, err
 			}
 

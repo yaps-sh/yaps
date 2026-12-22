@@ -161,3 +161,20 @@ func TestRestrictedAccounts(t *testing.T) {
 		wantStatus(t, "undo "+action, visitor.get("/"+p.ID), http.StatusOK)
 	}
 }
+
+func TestDataFilesLeaveOutChildSafety(t *testing.T) {
+	in := newInstance(t)
+	admin, user, visitor := in.admin(t), in.browser(t), in.browser(t)
+	user.signUp()
+	_, p := user.create(fields{"content": secret, "visibility": "public"})
+	wantStatus(t, "ask for a copy", user.post("/settings/data", url.Values{"kind": {"copy"}}), http.StatusSeeOther)
+	wantStatus(t, "prepare", admin.post("/admin/requests/1/prepare", nil), http.StatusSeeOther)
+	wantStatus(t, "send", admin.post("/admin/requests/1/ready", nil), http.StatusSeeOther)
+	wantStatus(t, "download", user.get("/settings/data/1/file"), http.StatusOK)
+	wantStatus(t, "someone else's file", admin.get("/settings/data/1/file"), http.StatusNotFound)
+
+	wantStatus(t, "report", visitor.post("/"+p.ID+"/report", url.Values{"reason": {moderation.ChildSafety}}), http.StatusOK)
+	wantStatus(t, "download the old file", user.get("/settings/data/1/file"), http.StatusNotFound)
+	wantStatus(t, "send the old file", admin.post("/admin/requests/1/ready", nil), http.StatusNotFound)
+	wantStatus(t, "prepare a new one", admin.post("/admin/requests/1/prepare", nil), http.StatusSeeOther)
+}

@@ -211,6 +211,12 @@ func (s *Service) Hide(ctx context.Context, actor string, ids []string, reason s
 			return nil, err
 		}
 
+		if reason == ChildSafety {
+			if err := q.RedoDataFiles(ctx, p.ID); err != nil {
+				return nil, err
+			}
+		}
+
 		return nil, addLog(ctx, q, actor, "Hid a paste", name(p), p.ID)
 	})
 }
@@ -282,6 +288,10 @@ func (s *Service) KeepEvidence(ctx context.Context, actor, id string) error {
 			Until: new(formatTime(now.Add(evidenceMemory))),
 		})
 		if err != nil {
+			return nil, err
+		}
+
+		if err := q.RedoDataFiles(ctx, p.ID); err != nil {
 			return nil, err
 		}
 

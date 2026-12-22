@@ -115,6 +115,7 @@ CREATE TABLE data_request
     status     text NOT NULL DEFAULT 'received' CHECK (status IN ('received', 'ready', 'closed')),
     reply      text NOT NULL DEFAULT '',
     file       blob,
+    file_at    text,
     created_at text NOT NULL,
     closed_at  text
 );

@@ -55,6 +55,8 @@ func (h *Handler) Report(w http.ResponseWriter, r *http.Request) {
 		writeTemplStatus(w, r, http.StatusBadRequest, templates.Report(entry, "Choose what's wrong with it."), "report")
 	case errors.Is(err, moderation.ErrBanned):
 		writeTemplStatus(w, r, http.StatusForbidden, templates.Report(entry, bannedMessage), "report")
+	case errors.Is(err, sql.ErrNoRows):
+		h.writeFetchError(w, r, entry.ID, err)
 	case err != nil:
 		h.fail(w, r, "report paste", err)
 	default:

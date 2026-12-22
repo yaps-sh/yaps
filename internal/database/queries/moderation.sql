@@ -312,7 +312,8 @@ WHERE id = @id
 
 -- name: SetDataFile :execrows
 UPDATE data_request
-SET file = @file
+SET file    = @file,
+    file_at = @now
 WHERE id = @id
   AND status = 'received';
 
@@ -320,6 +321,7 @@ WHERE id = @id
 UPDATE data_request
 SET status    = @status,
     reply     = @reply,
+    file_at   = @now,
     closed_at = @now
 WHERE id = @id
   AND status = 'received'
@@ -328,7 +330,16 @@ WHERE id = @id
 -- name: DeleteOldDataFiles :exec
 UPDATE data_request
 SET file = NULL
-WHERE closed_at <= @cutoff
+WHERE file_at <= @cutoff
+  AND file IS NOT NULL;
+
+-- name: RedoDataFiles :exec
+-- A file made before a paste was held for child safety still has that paste in it.
+UPDATE data_request
+SET status    = 'received',
+    file      = NULL,
+    closed_at = NULL
+WHERE account_id = (SELECT paste.account_id FROM paste WHERE paste.id = @paste_id)
   AND file IS NOT NULL;
 
 -- name: ListPasteIDsForExport :many

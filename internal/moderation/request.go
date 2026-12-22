@@ -255,16 +255,17 @@ type exported map[string]any
 // PrepareFile collects an account's data in a ZIP file. It leaves out secrets
 // and anything about other people.
 func (s *Service) PrepareFile(ctx context.Context, actor string, r *DataRequest) error {
-	file, err := s.export(ctx, r.AccountID)
-	if err != nil {
-		return err
-	}
-
 	return s.inTx(
 		ctx, func(q *sqlc.Queries) ([]string, error) {
-			err := found(q.SetDataFile(ctx, sqlc.SetDataFileParams{
+			file, err := export(ctx, q, r.AccountID)
+			if err != nil {
+				return nil, err
+			}
+
+			err = found(q.SetDataFile(ctx, sqlc.SetDataFileParams{
 				ID:   r.ID,
 				File: file,
+				Now:  new(formatTime(time.Now())),
 			}))
 			if err != nil {
 				return nil, err
@@ -275,8 +276,7 @@ func (s *Service) PrepareFile(ctx context.Context, actor string, r *DataRequest)
 	)
 }
 
-func (s *Service) export(ctx context.Context, accountID string) ([]byte, error) {
-	q := s.db.ReadQueries
+func export(ctx context.Context, q *sqlc.Queries, accountID string) ([]byte, error) {
 	a, err := q.GetAccount(ctx, accountID)
 	if err != nil {
 		return nil, err
