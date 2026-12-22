@@ -2,7 +2,6 @@ package account
 
 import (
 	"crypto/rand"
-	"errors"
 	"sync"
 	"time"
 
@@ -41,7 +40,7 @@ func newCeremonies() *ceremonies {
 	return &ceremonies{pending: make(map[string]ceremony)}
 }
 
-func (c *ceremonies) add(entry ceremony) (string, error) {
+func (c *ceremonies) add(entry ceremony) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -53,15 +52,21 @@ func (c *ceremonies) add(entry ceremony) (string, error) {
 			}
 		}
 
-		if len(c.pending) >= maxCeremonies {
-			return "", errors.New("account: too many passkey requests in progress")
+		// Drop a random one instead of refusing, so a flood of requests can't stop
+		// everyone else from signing in.
+		for id := range c.pending {
+			if len(c.pending) < maxCeremonies {
+				break
+			}
+
+			delete(c.pending, id)
 		}
 	}
 
 	entry.expires = now.Add(ceremonyTimeout)
 	id := rand.Text()
 	c.pending[id] = entry
-	return id, nil
+	return id
 }
 
 // take also forgets the ceremony, so an answer can't be used twice.

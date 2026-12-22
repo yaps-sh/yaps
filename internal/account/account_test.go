@@ -91,6 +91,36 @@ func TestSignInRejects(t *testing.T) {
 	wantRejected(t, "passkey that wasn't unlocked", err)
 }
 
+func TestRemovingAPasskeySignsOutOtherDevices(t *testing.T) {
+	s, lost := newService(t), accounttest.NewDevice()
+	signUp(t, s, lost)
+	stolen, err := signIn(t, s, lost)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	current, err := signIn(t, s, lost)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	passkeys, err := s.Passkeys(t.Context(), current.Account.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.RemovePasskey(t.Context(), current, passkeys[0].ID); err != nil {
+		t.Fatal(err)
+	}
+
+	_, _, err = s.Session(t.Context(), stolen.Token)
+	wantRejected(t, "session on the lost device", err)
+
+	if _, _, err := s.Session(t.Context(), current.Token); err != nil {
+		t.Errorf("current session: %v", err)
+	}
+}
+
 func TestRecoveryCodes(t *testing.T) {
 	s := newService(t)
 	session, codes := signUp(t, s, accounttest.NewDevice())

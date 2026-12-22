@@ -180,7 +180,7 @@ func (s *Service) BeginSignin() (*Request, error) {
 		return nil, err
 	}
 
-	return s.request(ceremony{kind: kindSignin, data: *data}, options.Response)
+	return s.request(ceremony{kind: kindSignin, data: *data}, options.Response), nil
 }
 
 // FinishSignin also works for an account waiting to be deleted, so check
@@ -247,7 +247,7 @@ func (s *Service) BeginConfirm(ctx context.Context, a Account) (*Request, error)
 		kind:    kindConfirm,
 		account: a,
 		data:    *data,
-	}, options.Response)
+	}, options.Response), nil
 }
 
 func (s *Service) FinishConfirm(ctx context.Context, session *Session, ceremonyID string, answer []byte) error {
@@ -346,8 +346,19 @@ func (s *Service) Passkeys(ctx context.Context, accountID string) ([]Passkey, er
 	return out, nil
 }
 
-func (s *Service) RemovePasskey(ctx context.Context, accountID, id string) error {
-	return s.db.WriteQueries.DeletePasskey(ctx, sqlc.DeletePasskeyParams{ID: id, AccountID: accountID})
+// RemovePasskey also signs out everywhere else, because the passkey may be on a
+// device that was lost or stolen.
+func (s *Service) RemovePasskey(ctx context.Context, session *Session, id string) error {
+	return s.inTx(
+		ctx, func(q *sqlc.Queries) error {
+			err := q.DeletePasskey(ctx, sqlc.DeletePasskeyParams{ID: id, AccountID: session.Account.ID})
+			if err != nil {
+				return err
+			}
+
+			return q.DeleteOtherSessions(ctx, sqlc.DeleteOtherSessionsParams{AccountID: session.Account.ID, Keep: session.ID})
+		},
+	)
 }
 
 func (s *Service) beginRegistration(kind ceremonyKind, u *user) (*Request, error) {
@@ -365,7 +376,7 @@ func (s *Service) beginRegistration(kind ceremonyKind, u *user) (*Request, error
 		kind:    kind,
 		account: u.Account,
 		data:    *data,
-	}, options.Response)
+	}, options.Response), nil
 }
 
 func (s *Service) finishRegistration(u *user, c ceremony, answer []byte) (*webauthn.Credential, error) {
@@ -382,13 +393,8 @@ func (s *Service) finishRegistration(u *user, c ceremony, answer []byte) (*webau
 	return credential, nil
 }
 
-func (s *Service) request(c ceremony, options any) (*Request, error) {
-	id, err := s.ceremonies.add(c)
-	if err != nil {
-		return nil, err
-	}
-
-	return &Request{Ceremony: id, Options: options}, nil
+func (s *Service) request(c ceremony, options any) *Request {
+	return &Request{Ceremony: s.ceremonies.add(c), Options: options}
 }
 
 func passkeyID(c *webauthn.Credential) string {

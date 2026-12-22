@@ -54,7 +54,14 @@ func resolveLexer(lang, ext string) chroma.Lexer {
 	return lexers.Fallback
 }
 
+// maxHighlight is where highlighting starts to take seconds of CPU per view.
+const maxHighlight = 512_000
+
 func highlight(lang, ext, content string) (string, error) {
+	if len(content) > maxHighlight {
+		return format(lexers.Fallback, content)
+	}
+
 	lexer := resolveLexer(lang, ext)
 	out, err := format(lexer, content)
 	if err != nil && lexer != lexers.Fallback {

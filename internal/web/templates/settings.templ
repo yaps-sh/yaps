@@ -85,7 +85,7 @@ templ RemovePasskey(p account.Passkey) {
 			<div class="prose stack">
 				<h1>Remove this passkey?</h1>
 				<p>{ p.Name }. { passkeyDates(p, time.Now()) }.</p>
-				<p>It can't sign you in anymore. You can also delete it from the device or password manager it's saved in.</p>
+				<p>It can't sign you in anymore, and you're signed out everywhere else. You can also delete it from the device or password manager it's saved in.</p>
 				<div class="row">
 					<form method="post"><button class="btn danger">Remove passkey</button></form>
 					<a href="/settings" class="quiet">Cancel</a>

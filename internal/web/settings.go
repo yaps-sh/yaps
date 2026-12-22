@@ -79,7 +79,7 @@ func (h *Handler) RemovePasskeyPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) RemovePasskey(w http.ResponseWriter, r *http.Request) {
-	if err := h.accounts.RemovePasskey(r.Context(), viewerID(r), chi.URLParam(r, "passkey")); err != nil {
+	if err := h.accounts.RemovePasskey(r.Context(), sessionOf(r), chi.URLParam(r, "passkey")); err != nil {
 		h.fail(w, r, "remove passkey", err)
 		return
 	}
