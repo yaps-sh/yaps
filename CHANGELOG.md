@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.9.0](https://github.com/yaps-sh/yaps/compare/v0.8.0...v0.9.0) (2026-12-22)
+
+
+### Features
+
+* add /healthz and a Docker health check ([#44](https://github.com/yaps-sh/yaps/issues/44)) ([5419182](https://github.com/yaps-sh/yaps/commit/54191829d2b1ccd5fd7fbc9857ac7f0bbe3eb7c0))
+* add a changelog page ([#49](https://github.com/yaps-sh/yaps/issues/49)) ([fefacba](https://github.com/yaps-sh/yaps/commit/fefacbaed7dad1d8210f1f90a5ae4300bff7feae))
+* **docker:** move the working directory from /data to /app ([#45](https://github.com/yaps-sh/yaps/issues/45)) ([2014b00](https://github.com/yaps-sh/yaps/commit/2014b007e5cf9551e48a65d65484907a81d61e06))
+* link to specific lines in a paste ([#50](https://github.com/yaps-sh/yaps/issues/50)) ([df71cce](https://github.com/yaps-sh/yaps/commit/df71cce83b9fca0213573a09d2c7f9744a22f9a9))
+* make the listen address configurable ([#43](https://github.com/yaps-sh/yaps/issues/43)) ([80f27ec](https://github.com/yaps-sh/yaps/commit/80f27eca75e53b1234d05c52ab5572c1d7daecd3))
+* match the preview image to the new design ([#51](https://github.com/yaps-sh/yaps/issues/51)) ([53ac20e](https://github.com/yaps-sh/yaps/commit/53ac20e2e2d6dd433443d68c730c9e5d3033cb64))
+* rate limit paste creation ([#42](https://github.com/yaps-sh/yaps/issues/42)) ([8602887](https://github.com/yaps-sh/yaps/commit/86028879ba442269e1f48721fe38cf5ff067a4d1))
+* send security headers on every response ([#48](https://github.com/yaps-sh/yaps/issues/48)) ([3f09220](https://github.com/yaps-sh/yaps/commit/3f092200991125cc5a1c89901f70e568e55ddbc3))
+
+
+### Bug Fixes
+
+* scroll the window on the paste page instead of the code box ([#40](https://github.com/yaps-sh/yaps/issues/40)) ([71fadd6](https://github.com/yaps-sh/yaps/commit/71fadd62296d67c70030f88b120c91e88875895b))
+* stop guessing the language of a paste ([#46](https://github.com/yaps-sh/yaps/issues/46)) ([bd9d178](https://github.com/yaps-sh/yaps/commit/bd9d178f1cbd13214de639172704e28cc19d1cae))
+* validate paste size, expiry, language and filename properly ([#47](https://github.com/yaps-sh/yaps/issues/47)) ([ea7375c](https://github.com/yaps-sh/yaps/commit/ea7375ceb0b09902a5d667e577d6e030d7f860b7))
+
 ## [0.8.0](https://github.com/yaps-sh/yaps/compare/v0.7.1...v0.8.0) (2026-12-22)
 
 
