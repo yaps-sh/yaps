@@ -35,7 +35,11 @@ func (h *Handler) Router(changelog string, ping func(context.Context) error) htt
 		r.Use(middleware.ClientIPFromHeader(*header))
 	}
 
-	r.Use(httplog.RequestLogger(slog.Default(), &httplog.Options{Schema: logSchema, RecoverPanics: true}))
+	r.Use(httplog.RequestLogger(slog.Default(), &httplog.Options{
+		Schema:        logSchema,
+		RecoverPanics: true,
+	}))
+
 	r.Use(middleware.CleanPath)
 	r.Use(middleware.StripSlashes)
 

@@ -13,10 +13,23 @@ func TestResolveLexer(t *testing.T) {
 	tests := []struct {
 		lang, ext, want string
 	}{
-		{lang: "Go", want: "Go"},
-		{lang: "python", want: "Python"},
-		{lang: "plaintext", ext: "rs", want: "Rust"},
-		{lang: "no such language", want: lexers.Fallback.Config().Name},
+		{
+			lang: "Go",
+			want: "Go",
+		},
+		{
+			lang: "python",
+			want: "Python",
+		},
+		{
+			lang: "plaintext",
+			ext:  "rs",
+			want: "Rust",
+		},
+		{
+			lang: "no such language",
+			want: lexers.Fallback.Config().Name,
+		},
 	}
 	for _, tt := range tests {
 		got := resolveLexer(tt.lang, tt.ext).Config().Name
@@ -44,7 +57,10 @@ func TestHighlightFallsBackToPlainTextOnLexerFailure(t *testing.T) {
 	// A catastrophically backtracking rule times out, which chroma reports as
 	// a formatting error.
 	slow, err := chroma.NewLexer(&chroma.Config{Name: "yaps-test-slow"}, func() chroma.Rules {
-		return chroma.Rules{"root": {{Pattern: `(a+)+b`, Type: chroma.Text}}}
+		return chroma.Rules{"root": {{
+			Pattern: `(a+)+b`,
+			Type:    chroma.Text,
+		}}}
 	})
 	if err != nil {
 		t.Fatal(err)

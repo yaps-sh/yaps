@@ -42,7 +42,10 @@ func (s *Session) MayAddPasskey() bool {
 func (s *Service) Session(ctx context.Context, token string) (session *Session, renewed bool, err error) {
 	now := time.Now()
 	row, err := s.db.ReadQueries.GetSession(
-		ctx, sqlc.GetSessionParams{TokenHash: hash(token), Cutoff: sessionCutoff(now)},
+		ctx, sqlc.GetSessionParams{
+			TokenHash: hash(token),
+			Cutoff:    sessionCutoff(now),
+		},
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, ErrRejected
@@ -66,7 +69,11 @@ func (s *Service) Session(ctx context.Context, token string) (session *Session, 
 	}
 
 	if now.Sub(session.LastUsedAt) >= touchAfter {
-		if err := s.db.WriteQueries.TouchSession(ctx, sqlc.TouchSessionParams{ID: session.ID, Now: formatTime(now)}); err != nil {
+		err := s.db.WriteQueries.TouchSession(ctx, sqlc.TouchSessionParams{
+			ID:  session.ID,
+			Now: formatTime(now),
+		})
+		if err != nil {
 			return nil, false, err
 		}
 
@@ -79,7 +86,10 @@ func (s *Service) Session(ctx context.Context, token string) (session *Session, 
 
 func (s *Service) Sessions(ctx context.Context, a Account) ([]Session, error) {
 	rows, err := s.db.ReadQueries.ListSessions(
-		ctx, sqlc.ListSessionsParams{AccountID: a.ID, Cutoff: sessionCutoff(time.Now())},
+		ctx, sqlc.ListSessionsParams{
+			AccountID: a.ID,
+			Cutoff:    sessionCutoff(time.Now()),
+		},
 	)
 	if err != nil {
 		return nil, err
@@ -99,12 +109,18 @@ func (s *Service) Sessions(ctx context.Context, a Account) ([]Session, error) {
 }
 
 func (s *Service) EndSession(ctx context.Context, accountID string, id int64) error {
-	return s.db.WriteQueries.DeleteSession(ctx, sqlc.DeleteSessionParams{ID: id, AccountID: accountID})
+	return s.db.WriteQueries.DeleteSession(ctx, sqlc.DeleteSessionParams{
+		ID:        id,
+		AccountID: accountID,
+	})
 }
 
 func (s *Service) EndOtherSessions(ctx context.Context, session *Session) error {
 	return s.db.WriteQueries.DeleteOtherSessions(
-		ctx, sqlc.DeleteOtherSessionsParams{AccountID: session.Account.ID, Keep: session.ID},
+		ctx, sqlc.DeleteOtherSessionsParams{
+			AccountID: session.Account.ID,
+			Keep:      session.ID,
+		},
 	)
 }
 

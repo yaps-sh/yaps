@@ -54,7 +54,10 @@ func newInstance(t *testing.T) *instance {
 	}
 
 	handler := NewHandler(paste.New(db), accounts, nil, cfg, build.Current(), "", og).Router("", db.Ping)
-	return &instance{db: db, handler: handler}
+	return &instance{
+		db:      db,
+		handler: handler,
+	}
 }
 
 type browser struct {
@@ -77,7 +80,10 @@ func (in *instance) browser(t *testing.T) *browser {
 func (b *browser) do(r *http.Request) *httptest.ResponseRecorder {
 	b.t.Helper()
 	for name, value := range b.cookies {
-		r.AddCookie(&http.Cookie{Name: name, Value: value})
+		r.AddCookie(&http.Cookie{
+			Name:  name,
+			Value: value,
+		})
 	}
 
 	w := httptest.NewRecorder()

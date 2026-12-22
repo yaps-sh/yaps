@@ -37,7 +37,10 @@ func (s *Service) Recover(ctx context.Context, username, code, device string) (*
 	err = s.inTx(
 		ctx, func(q *sqlc.Queries) error {
 			n, err := q.UseRecoveryCode(
-				ctx, sqlc.UseRecoveryCodeParams{AccountID: a.ID, CodeHash: hash(normalizeCode(code))},
+				ctx, sqlc.UseRecoveryCodeParams{
+					AccountID: a.ID,
+					CodeHash:  hash(normalizeCode(code)),
+				},
 			)
 			if err != nil {
 				return err
@@ -81,7 +84,10 @@ func replaceRecoveryCodes(ctx context.Context, q *sqlc.Queries, accountID string
 	for i := range codes {
 		codes[i] = newRecoveryCode()
 		err := q.CreateRecoveryCode(
-			ctx, sqlc.CreateRecoveryCodeParams{AccountID: accountID, CodeHash: hash(normalizeCode(codes[i]))},
+			ctx, sqlc.CreateRecoveryCodeParams{
+				AccountID: accountID,
+				CodeHash:  hash(normalizeCode(codes[i])),
+			},
 		)
 		if err != nil {
 			return nil, err

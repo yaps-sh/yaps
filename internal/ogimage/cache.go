@@ -44,7 +44,11 @@ func NewCache(dir, siteName string) (*Cache, error) {
 		return nil, fmt.Errorf("ogimage: create cache dir: %w", err)
 	}
 	removeStale(dir)
-	return &Cache{dir: dir, siteName: siteName, ids: make(map[string]*entryState)}, nil
+	return &Cache{
+		dir:      dir,
+		siteName: siteName,
+		ids:      make(map[string]*entryState),
+	}, nil
 }
 
 // removeStale deletes cached images from older designs.

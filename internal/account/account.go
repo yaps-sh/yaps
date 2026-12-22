@@ -69,7 +69,10 @@ func New(db *database.Database, baseURL, siteName string) (*Service, error) {
 				UserVerification: protocol.VerificationRequired,
 			},
 			AttestationPreference: protocol.PreferNoAttestation,
-			Timeouts:              webauthn.TimeoutsConfig{Login: timeout, Registration: timeout},
+			Timeouts: webauthn.TimeoutsConfig{
+				Login:        timeout,
+				Registration: timeout,
+			},
 		},
 	)
 	if err != nil {
@@ -111,12 +114,18 @@ func (s *Service) ScheduleDeletion(ctx context.Context, accountID string) (time.
 	err := s.inTx(
 		ctx, func(q *sqlc.Queries) error {
 			formatted := formatTime(due)
-			err := q.ScheduleAccountDeletion(ctx, sqlc.ScheduleAccountDeletionParams{ID: accountID, DeletionDueAt: &formatted})
+			err := q.ScheduleAccountDeletion(ctx, sqlc.ScheduleAccountDeletionParams{
+				ID:            accountID,
+				DeletionDueAt: &formatted,
+			})
 			if err != nil {
 				return err
 			}
 
-			return q.DeleteOtherSessions(ctx, sqlc.DeleteOtherSessionsParams{AccountID: accountID, Keep: 0})
+			return q.DeleteOtherSessions(ctx, sqlc.DeleteOtherSessionsParams{
+				AccountID: accountID,
+				Keep:      0,
+			})
 		},
 	)
 
@@ -124,7 +133,10 @@ func (s *Service) ScheduleDeletion(ctx context.Context, accountID string) (time.
 }
 
 func (s *Service) Restore(ctx context.Context, accountID string) error {
-	return s.db.WriteQueries.RestoreAccount(ctx, sqlc.RestoreAccountParams{ID: accountID, Now: new(formatTime(time.Now()))})
+	return s.db.WriteQueries.RestoreAccount(ctx, sqlc.RestoreAccountParams{
+		ID:  accountID,
+		Now: new(formatTime(time.Now())),
+	})
 }
 
 func (s *Service) AcceptTerms(ctx context.Context, accountID, version string) error {

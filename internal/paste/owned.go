@@ -141,7 +141,11 @@ func (p *Paste) page(rows, number int, err error, row func(int) (Summary, error)
 		return nil, fmt.Errorf("failed to list pastes: %w", err)
 	}
 
-	out := &Page{Number: max(number, 1), More: rows > PageSize}
+	out := &Page{
+		Number: max(number, 1),
+		More:   rows > PageSize,
+	}
+
 	for i := range min(rows, PageSize) {
 		s, err := row(i)
 		if err != nil {
@@ -156,7 +160,10 @@ func (p *Paste) page(rows, number int, err error, row func(int) (Summary, error)
 }
 
 func (p *Paste) CountOwn(ctx context.Context, accountID string) (int64, error) {
-	return p.db.ReadQueries.CountLivePastes(ctx, sqlc.CountLivePastesParams{AccountID: &accountID, Now: now()})
+	return p.db.ReadQueries.CountLivePastes(ctx, sqlc.CountLivePastesParams{
+		AccountID: &accountID,
+		Now:       now(),
+	})
 }
 
 // Edit, like the functions below, returns sql.ErrNoRows when the account didn't
@@ -187,7 +194,10 @@ func (p *Paste) SetVisibility(ctx context.Context, id, author, visibility string
 }
 
 func (p *Paste) Delete(ctx context.Context, id, author string) error {
-	err := one(p.db.WriteQueries.DeleteOwnPaste(ctx, sqlc.DeleteOwnPasteParams{ID: id, AccountID: &author}))
+	err := one(p.db.WriteQueries.DeleteOwnPaste(ctx, sqlc.DeleteOwnPasteParams{
+		ID:        id,
+		AccountID: &author,
+	}))
 	if err == nil && p.onDelete != nil {
 		p.onDelete(id)
 	}

@@ -52,7 +52,10 @@ func newTier(cfg config.PasteTierConfig) tier {
 }
 
 func (t tier) limits() templates.Limits {
-	return templates.Limits{Expiry: t.maxExpiry, MaxSize: t.maxSize}
+	return templates.Limits{
+		Expiry:  t.maxExpiry,
+		MaxSize: t.maxSize,
+	}
 }
 
 func (h *Handler) tierOf(r *http.Request) tier {

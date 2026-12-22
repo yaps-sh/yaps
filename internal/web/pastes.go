@@ -19,7 +19,11 @@ func pageNumber(r *http.Request) int {
 }
 
 func (h *Handler) OwnPastes(w http.ResponseWriter, r *http.Request) {
-	filter := paste.Filter{Search: strings.TrimSpace(r.URL.Query().Get("q")), Visibility: r.URL.Query().Get("type")}
+	filter := paste.Filter{
+		Search:     strings.TrimSpace(r.URL.Query().Get("q")),
+		Visibility: r.URL.Query().Get("type"),
+	}
+
 	list, err := h.pasteSvc.ListOwn(r.Context(), viewerID(r), filter, pageNumber(r))
 	if err != nil {
 		h.fail(w, r, "list pastes", err)

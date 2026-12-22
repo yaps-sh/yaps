@@ -25,7 +25,11 @@ type Info struct {
 }
 
 func Current() Info {
-	return Info{Version: version, Commit: commit, Date: date}
+	return Info{
+		Version: version,
+		Commit:  commit,
+		Date:    date,
+	}
 }
 
 func IsDev() bool {

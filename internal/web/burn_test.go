@@ -83,7 +83,10 @@ func do(t *testing.T, method, url string, cookie *http.Cookie) (int, string) {
 	t.Helper()
 	req, _ := http.NewRequest(method, url, nil)
 	if cookie != nil {
-		req.AddCookie(&http.Cookie{Name: cookie.Name, Value: cookie.Value})
+		req.AddCookie(&http.Cookie{
+			Name:  cookie.Name,
+			Value: cookie.Value,
+		})
 	}
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)
@@ -183,7 +186,11 @@ func TestBurnForgedOwnerCookieIsRejected(t *testing.T) {
 	srv := newTestServer(t)
 	id, _ := createBurn(t, srv)
 
-	forged := &http.Cookie{Name: ownerCookiePrefix + id, Value: "AAAA"}
+	forged := &http.Cookie{
+		Name:  ownerCookiePrefix + id,
+		Value: "AAAA",
+	}
+
 	_, body := do(t, http.MethodGet, srv.URL+"/"+id, forged)
 	if strings.Contains(body, secret) {
 		t.Fatal("forged owner cookie revealed the content")

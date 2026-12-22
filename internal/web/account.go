@@ -93,7 +93,11 @@ func (h *Handler) SignUp(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.setSessionCookie(w, session.Token)
-	r = r.WithContext(templates.WithPage(r.Context(), templates.Page{Path: r.URL.Path, Username: session.Account.Username}))
+	r = r.WithContext(templates.WithPage(r.Context(), templates.Page{
+		Path:     r.URL.Path,
+		Username: session.Account.Username,
+	}))
+
 	writeTemplStatus(
 		w, r, http.StatusOK,
 		templates.RecoveryCodes("You're "+session.Account.Username, codes, "/settings/passkeys/new"), "recovery codes",

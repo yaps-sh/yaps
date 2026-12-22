@@ -26,11 +26,17 @@ func ExpiryOptions(maxExpiry time.Duration) []ExpiryOption {
 	var opts []ExpiryOption
 	for _, d := range expiryPresets {
 		if d < maxExpiry {
-			opts = append(opts, ExpiryOption{Seconds: int64(d / time.Second), Label: formatDuration(d)})
+			opts = append(opts, ExpiryOption{
+				Seconds: int64(d / time.Second),
+				Label:   formatDuration(d),
+			})
 		}
 	}
 	if maxExpiry > 0 {
-		opts = append(opts, ExpiryOption{Seconds: int64(maxExpiry / time.Second), Label: formatExpiry(maxExpiry)})
+		opts = append(opts, ExpiryOption{
+			Seconds: int64(maxExpiry / time.Second),
+			Label:   formatExpiry(maxExpiry),
+		})
 	}
 	return opts
 }

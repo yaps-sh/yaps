@@ -91,7 +91,11 @@ func (s *Service) BeginSignup(ctx context.Context) (*Request, error) {
 		return nil, err
 	}
 
-	a := Account{ID: rand.Text(), Username: name}
+	a := Account{
+		ID:       rand.Text(),
+		Username: name,
+	}
+
 	return s.beginRegistration(kindSignup, &user{Account: a})
 }
 
@@ -180,7 +184,10 @@ func (s *Service) BeginSignin() (*Request, error) {
 		return nil, err
 	}
 
-	return s.request(ceremony{kind: kindSignin, data: *data}, options.Response), nil
+	return s.request(ceremony{
+		kind: kindSignin,
+		data: *data,
+	}, options.Response), nil
 }
 
 // FinishSignin also works for an account waiting to be deleted, so check
@@ -277,7 +284,10 @@ func (s *Service) FinishConfirm(ctx context.Context, session *Session, ceremonyI
 				return err
 			}
 
-			return q.ConfirmSession(ctx, sqlc.ConfirmSessionParams{ID: session.ID, Now: formatTime(time.Now())})
+			return q.ConfirmSession(ctx, sqlc.ConfirmSessionParams{
+				ID:  session.ID,
+				Now: formatTime(time.Now()),
+			})
 		},
 	)
 }
@@ -326,7 +336,11 @@ func (s *Service) Passkeys(ctx context.Context, accountID string) ([]Passkey, er
 
 	out := make([]Passkey, 0, len(rows))
 	for _, r := range rows {
-		p := Passkey{ID: r.ID, Name: r.Name}
+		p := Passkey{
+			ID:   r.ID,
+			Name: r.Name,
+		}
+
 		if p.CreatedAt, err = time.Parse(time.RFC3339, r.CreatedAt); err != nil {
 			return nil, err
 		}
@@ -351,12 +365,18 @@ func (s *Service) Passkeys(ctx context.Context, accountID string) ([]Passkey, er
 func (s *Service) RemovePasskey(ctx context.Context, session *Session, id string) error {
 	return s.inTx(
 		ctx, func(q *sqlc.Queries) error {
-			err := q.DeletePasskey(ctx, sqlc.DeletePasskeyParams{ID: id, AccountID: session.Account.ID})
+			err := q.DeletePasskey(ctx, sqlc.DeletePasskeyParams{
+				ID:        id,
+				AccountID: session.Account.ID,
+			})
 			if err != nil {
 				return err
 			}
 
-			return q.DeleteOtherSessions(ctx, sqlc.DeleteOtherSessionsParams{AccountID: session.Account.ID, Keep: session.ID})
+			return q.DeleteOtherSessions(ctx, sqlc.DeleteOtherSessionsParams{
+				AccountID: session.Account.ID,
+				Keep:      session.ID,
+			})
 		},
 	)
 }
@@ -394,7 +414,10 @@ func (s *Service) finishRegistration(u *user, c ceremony, answer []byte) (*webau
 }
 
 func (s *Service) request(c ceremony, options any) *Request {
-	return &Request{Ceremony: s.ceremonies.add(c), Options: options}
+	return &Request{
+		Ceremony: s.ceremonies.add(c),
+		Options:  options,
+	}
 }
 
 func passkeyID(c *webauthn.Credential) string {

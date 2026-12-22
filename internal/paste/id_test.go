@@ -74,7 +74,11 @@ func newTestPaste(t *testing.T) *Paste {
 }
 
 func createParams() CreateParams {
-	return CreateParams{Content: "hello", ExpiresIn: time.Hour, IDLength: 10}
+	return CreateParams{
+		Content:   "hello",
+		ExpiresIn: time.Hour,
+		IDLength:  10,
+	}
 }
 
 func TestCreateRetriesOnCollision(t *testing.T) {

@@ -231,7 +231,10 @@ func TestGenerateID(t *testing.T) {
 }
 
 func getParams(id string) sqlc.GetPasteParams {
-	return sqlc.GetPasteParams{ID: id, Now: time.Now().UTC().Format(time.RFC3339)}
+	return sqlc.GetPasteParams{
+		ID:  id,
+		Now: time.Now().UTC().Format(time.RFC3339),
+	}
 }
 
 func TestViewCountStableWhileFlushing(t *testing.T) {

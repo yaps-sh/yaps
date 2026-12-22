@@ -20,8 +20,11 @@ type Device struct {
 
 func NewDevice() *Device {
 	return &Device{
-		Origin:     BaseURL,
-		rp:         virtualwebauthn.RelyingParty{ID: "paste.example.com", Name: "paste.example.com"},
+		Origin: BaseURL,
+		rp: virtualwebauthn.RelyingParty{
+			ID:   "paste.example.com",
+			Name: "paste.example.com",
+		},
 		credential: virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2),
 	}
 }
@@ -52,7 +55,10 @@ func (d *Device) Use(t *testing.T, options any) []byte {
 
 func (d *Device) authenticator() virtualwebauthn.Authenticator {
 	return virtualwebauthn.NewAuthenticatorWithOptions(
-		virtualwebauthn.AuthenticatorOptions{UserHandle: d.userHandle, UserNotVerified: d.NoPIN},
+		virtualwebauthn.AuthenticatorOptions{
+			UserHandle:      d.userHandle,
+			UserNotVerified: d.NoPIN,
+		},
 	)
 }
 

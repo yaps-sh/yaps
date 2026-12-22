@@ -64,11 +64,32 @@ func TestWrapRows(t *testing.T) {
 func TestGenerateSmoke(t *testing.T) {
 	name := "main.go"
 	for _, e := range []*paste.Entry{
-		{ID: "a", Content: "package main\n\nfunc main() {}\n", DetectedLanguage: "Go", Filename: &name},
-		{ID: "b", Content: strings.Repeat("lorem ipsum ", 200), DetectedLanguage: "plaintext"},
-		{ID: "c", Content: "", DetectedLanguage: ""},
-		{ID: "d", Content: "x", DetectedLanguage: "no-such-language"},
-		{ID: "e", Content: strings.Repeat("x", 512*1024), DetectedLanguage: strings.Repeat("VeryLongLanguageName", 10)},
+		{
+			ID:               "a",
+			Content:          "package main\n\nfunc main() {}\n",
+			DetectedLanguage: "Go",
+			Filename:         &name,
+		},
+		{
+			ID:               "b",
+			Content:          strings.Repeat("lorem ipsum ", 200),
+			DetectedLanguage: "plaintext",
+		},
+		{
+			ID:               "c",
+			Content:          "",
+			DetectedLanguage: "",
+		},
+		{
+			ID:               "d",
+			Content:          "x",
+			DetectedLanguage: "no-such-language",
+		},
+		{
+			ID:               "e",
+			Content:          strings.Repeat("x", 512*1024),
+			DetectedLanguage: strings.Repeat("VeryLongLanguageName", 10),
+		},
 	} {
 		b, err := Generate(e, strings.Repeat("very-long-site-name.", 5)+"example.com")
 		if err != nil {
