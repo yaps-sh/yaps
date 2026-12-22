@@ -227,14 +227,16 @@ func (p *Paste) Delete(ctx context.Context, id, author string) error {
 	return nil
 }
 
-// HiddenReason returns sql.ErrNoRows unless the author may know why the paste is
-// hidden.
-func (p *Paste) HiddenReason(ctx context.Context, id, author string) (string, error) {
-	return p.db.ReadQueries.GetHiddenReason(ctx, sqlc.GetHiddenReasonParams{
+// HiddenReason also returns the admin's note, if there is one. It returns
+// sql.ErrNoRows unless the author may know why the paste is hidden.
+func (p *Paste) HiddenReason(ctx context.Context, id, author string) (reason, note string, err error) {
+	row, err := p.db.ReadQueries.GetHiddenReason(ctx, sqlc.GetHiddenReasonParams{
 		ID:     id,
 		Author: &author,
 		Now:    now(),
 	})
+
+	return row.Reason, row.HiddenNote, err
 }
 
 // Leave takes a paste off the list of what others shared with an account.

@@ -45,7 +45,9 @@ type Item struct {
 type Paste struct {
 	Entry *paste.Entry
 	// Hidden is the reason, or empty.
-	Hidden  string
+	Hidden string
+	// Note is what the admin wrote for the author, when no reason fits.
+	Note    string
 	Removed bool
 	// Evidence is when the paste stops being kept as evidence.
 	Evidence time.Time
@@ -166,6 +168,7 @@ func (s *Service) Paste(ctx context.Context, id string) (*Paste, error) {
 	p := &Paste{
 		Entry:   entry,
 		Hidden:  deref(row.Paste.HiddenReason),
+		Note:    row.Paste.HiddenNote,
 		Removed: row.Paste.RemovedAt != nil,
 		Former:  deref(row.Paste.FormerAuthor),
 		Visitor: deref(row.Paste.Visitor),
@@ -196,16 +199,22 @@ func (s *Service) LogOpened(ctx context.Context, actor string, p *Paste) error {
 	return addLog(ctx, s.db.WriteQueries, actor, action, p.Entry.Name(), p.Entry.ID)
 }
 
-// Hide leaves the reports open, so an admin can still decide.
-func (s *Service) Hide(ctx context.Context, actor string, ids []string, reason string) error {
-	if !ValidReason(reason) {
+// Hide leaves the reports open, so an admin can still decide. The author sees
+// the note, which is required for Other and ignored for every other reason.
+func (s *Service) Hide(ctx context.Context, actor string, ids []string, reason, note string) error {
+	if !ValidReason(reason) || (reason == Other && note == "") {
 		return ErrInvalidReason
+	}
+
+	if reason != Other {
+		note = ""
 	}
 
 	return s.each(ctx, ids, func(q *sqlc.Queries, p sqlc.Paste) ([]string, error) {
 		_, err := q.HidePaste(ctx, sqlc.HidePasteParams{
 			ID:     p.ID,
 			Reason: &reason,
+			Note:   note,
 		})
 		if err != nil {
 			return nil, err

@@ -135,6 +135,14 @@ func TestReportsHideAndRestore(t *testing.T) {
 		t.Errorf("the author of a hidden paste got %d", w.Code)
 	}
 
+	other := url.Values{"id": {p.ID}, "action": {"hide"}, "hide_reason": {moderation.Other}}
+	wantStatus(t, "hide without saying why", admin.post("/admin/pastes", other), http.StatusBadRequest)
+	other.Set("note", "Please remove the phone number")
+	change(other)
+	if !contains(author.get(path), "Please remove the phone number") {
+		t.Error("the author can't see why the paste is hidden")
+	}
+
 	change(url.Values{"action": {"delete"}, "reason": {"malware"}, "block": {"on"}})
 	wantStatus(t, "deleted", author.get(path), http.StatusNotFound)
 	if w, _ := visitor.create(fields{"content": secret}); w.Code != http.StatusForbidden {

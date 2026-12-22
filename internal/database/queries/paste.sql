@@ -22,7 +22,7 @@ WHERE paste.id = @id
 
 -- name: GetHiddenReason :one
 -- The author learns why a paste is hidden, except after a child safety report.
-SELECT CAST(paste.hidden_reason AS text) AS reason
+SELECT CAST(paste.hidden_reason AS text) AS reason, paste.hidden_note
 FROM paste
 WHERE id = @id
   AND account_id = @author

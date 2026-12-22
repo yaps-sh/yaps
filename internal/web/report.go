@@ -92,7 +92,7 @@ func (h *Handler) hiddenPage(w http.ResponseWriter, r *http.Request, id string) 
 		return false
 	}
 
-	reason, err := h.pasteSvc.HiddenReason(r.Context(), id, author)
+	reason, note, err := h.pasteSvc.HiddenReason(r.Context(), id, author)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false
 	}
@@ -103,6 +103,6 @@ func (h *Handler) hiddenPage(w http.ResponseWriter, r *http.Request, id string) 
 	}
 
 	w.Header().Set("Cache-Control", "no-store")
-	writeTemplStatus(w, r, http.StatusForbidden, templates.HiddenPaste(reason), "hidden paste")
+	writeTemplStatus(w, r, http.StatusForbidden, templates.HiddenPaste(reason, note), "hidden paste")
 	return true
 }

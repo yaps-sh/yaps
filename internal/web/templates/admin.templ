@@ -90,7 +90,7 @@ templ reasonField(selected string) {
 	<label class="field">
 		Reason
 		<select name="reason">
-			@options(reasonOptions(), selected)
+			@options(reasonOptions(), cmp.Or(selected, moderation.Other))
 		</select>
 	</label>
 }
@@ -318,7 +318,7 @@ templ AdminPastes(pastes []moderation.Item, f moderation.Filter, page int, more 
 				<div class="row tight" role="group" aria-label="Selected pastes">
 					<span id="selected" class="selected" aria-live="polite">None selected</span>
 					<button type="button" class="btn line" data-dialog="hide" data-bulk>Hide</button>
-					<button class="btn line" name="action" value="show" data-bulk>Show again</button>
+					<button class="btn line" name="action" value="show" formnovalidate data-bulk>Show again</button>
 					<button type="button" class="btn line danger" data-dialog="delete" data-bulk>Delete</button>
 				</div>
 				@table("Pastes") {
@@ -344,8 +344,8 @@ templ AdminPastes(pastes []moderation.Item, f moderation.Filter, page int, more 
 						}
 					</tbody>
 				}
-				@hideDialog("the selected pastes", "other")
-				@deleteDialog("the selected pastes", "other")
+				@hideDialog("the selected pastes", "")
+				@deleteDialog("the selected pastes", "")
 			</form>
 			@dialogScript()
 			<script>
@@ -368,7 +368,8 @@ templ AdminPastes(pastes []moderation.Item, f moderation.Filter, page int, more 
 }
 
 // The dialogs have no form of their own, because they belong to the form with
-// the paste IDs.
+// the paste IDs. The other buttons in it skip validation, because the fields for
+// hiding are required.
 templ hideDialog(what, reason string) {
 	<dialog id="hide" aria-labelledby="hide-title">
 		<div class="stack">
@@ -376,9 +377,14 @@ templ hideDialog(what, reason string) {
 			<p>Everyone else is told it doesn't exist. The author can see the reason, except for child safety.</p>
 			<label class="field">
 				Reason
-				<select name="hide_reason">
+				<select name="hide_reason" id="hide-reason" required>
+					<option value="">Choose a reason</option>
 					@options(reasonOptions(), reason)
 				</select>
+			</label>
+			<label class="field" id="hide-note" hidden>
+				What the author will see
+				<textarea name="note" rows="3" maxlength="300" disabled required></textarea>
 			</label>
 			<div class="row tight end">
 				<button type="button" class="btn line" data-close>Cancel</button>
@@ -386,6 +392,20 @@ templ hideDialog(what, reason string) {
 			</div>
 		</div>
 	</dialog>
+	<script>
+		(function () {
+			const reason = document.getElementById('hide-reason');
+			const field = document.getElementById('hide-note');
+			function update() {
+				const other = reason.value === 'other';
+				field.hidden = !other;
+				field.querySelector('textarea').disabled = !other;
+			}
+			reason.addEventListener('change', update);
+			window.addEventListener('pageshow', update);
+			update();
+		})();
+	</script>
 }
 
 templ deleteDialog(what, reason string) {
@@ -397,7 +417,7 @@ templ deleteDialog(what, reason string) {
 			@reasonField(reason)
 			<div class="row tight end">
 				<button type="button" class="btn line" data-close>Cancel</button>
-				<button class="btn danger" name="action" value="delete">Delete</button>
+				<button class="btn danger" name="action" value="delete" formnovalidate>Delete</button>
 			</div>
 		</div>
 	</dialog>
@@ -420,7 +440,7 @@ func reportedReason(p *moderation.Paste) string {
 	if open := openReports(p); len(open) > 0 {
 		return open[0].Reason
 	}
-	return "other"
+	return ""
 }
 
 func reporter(r moderation.Report) string {
@@ -489,7 +509,7 @@ templ AdminPaste(p *moderation.Paste, highlighted string) {
 			<div class="facts">
 				<p>{ statusOf(p) }</p>
 				if p.Hidden != "" {
-					<p>Reason: { moderation.ReasonLabel(p.Hidden) }</p>
+					<p class="written">Reason: { cmp.Or(p.Note, moderation.ReasonLabel(p.Hidden)) }</p>
 				}
 				if p.Locked() {
 					<p>Kept until { formatDate(p.Evidence) }</p>

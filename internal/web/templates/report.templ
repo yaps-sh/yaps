@@ -1,6 +1,7 @@
 package templates
 
 import (
+	"cmp"
 	"github.com/yaps-sh/yaps/internal/moderation"
 	"github.com/yaps-sh/yaps/internal/paste"
 )
@@ -44,12 +45,14 @@ templ Report(entry *paste.Entry, message string) {
 	}
 }
 
-templ HiddenPaste(reason string) {
+templ HiddenPaste(reason, note string) {
 	@layout(siteName(ctx)+" - hidden paste", nil) {
 		<main class="page">
 			<div class="prose stack">
 				<h1>An admin hid this paste</h1>
-				<p>Reason: { moderation.ReasonLabel(reason) }. Only you can see this message. Everyone else is told that the paste doesn't exist.</p>
+				<h2>Reason</h2>
+				<p class="written">{ cmp.Or(note, moderation.ReasonLabel(reason)) }</p>
+				<p class="small">Only you can see this. Everyone else is told the paste doesn't exist.</p>
 				<div class="row">
 					<a href="/pastes" class="btn line">Your pastes</a>
 					@contactLink()

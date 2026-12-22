@@ -1,6 +1,10 @@
 package moderation
 
-const ChildSafety = "child_safety"
+const (
+	ChildSafety = "child_safety"
+	// Other needs an explanation when an admin hides a paste.
+	Other = "other"
+)
 
 type Reason struct {
 	Value string
@@ -40,7 +44,7 @@ var Reasons = []Reason{
 		Hint:  "Ads, or the same thing posted over and over",
 	},
 	{
-		Value: "other",
+		Value: Other,
 		Label: "Something else",
 		Hint:  "Tell us what's wrong below",
 	},

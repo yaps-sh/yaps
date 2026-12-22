@@ -786,7 +786,8 @@ body:has(.view) .site-header {
   margin: 0;
 }
 
-.stack > h1 + p {
+.stack > h1 + p,
+.prose.stack > h2 + p {
   margin-top: -8px;
 }
 

@@ -48,7 +48,8 @@ LIMIT @page_size OFFSET @skip;
 
 -- name: HidePaste :execrows
 UPDATE paste
-SET hidden_reason = @reason
+SET hidden_reason = @reason,
+    hidden_note   = @note
 WHERE id = @id
   AND evidence_until IS NULL;
 
@@ -62,6 +63,7 @@ WHERE id = @id
 -- name: ShowPaste :execrows
 UPDATE paste
 SET hidden_reason = NULL,
+    hidden_note   = '',
     reviewed      = 1
 WHERE id = @id
   AND evidence_until IS NULL;

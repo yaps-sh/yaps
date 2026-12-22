@@ -22,6 +22,7 @@ const (
 	adminConfirmedFor = 12 * time.Hour
 
 	maxReply = 1000
+	maxNote  = 300
 )
 
 func (h *Handler) adminRoutes(r chi.Router) {
@@ -181,7 +182,13 @@ func (h *Handler) ChangePastes(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch r.PostForm.Get("action") {
 	case "hide":
-		err = h.moderationSvc.Hide(r.Context(), actor(r), ids, r.PostForm.Get("hide_reason"))
+		note, ok := shortText(r.PostForm.Get("note"), maxNote)
+		if !ok {
+			err = moderation.ErrInvalidReason
+			break
+		}
+
+		err = h.moderationSvc.Hide(r.Context(), actor(r), ids, r.PostForm.Get("hide_reason"), note)
 	case "show":
 		err = h.moderationSvc.Show(r.Context(), actor(r), ids)
 	case "delete":
