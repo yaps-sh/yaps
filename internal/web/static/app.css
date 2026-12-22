@@ -984,8 +984,8 @@ select.input,
 
 .table th,
 .table td {
+  position: relative;
   padding: 12px;
-  border-bottom: 1px solid var(--line);
   font-weight: 400;
   text-align: left;
   vertical-align: top;
@@ -995,6 +995,30 @@ select.input,
 .table thead th {
   padding-block: 8px;
   font-size: 13px;
+}
+
+/* Dividers are as wide as the text, not the row. */
+.table tr > ::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: var(--line);
+}
+
+.table tr > :first-child::after {
+  left: var(--inset);
+}
+
+.table tr > :last-child::after {
+  right: var(--inset);
+}
+
+/* The hovered row has a background instead, so the ones around it go. */
+.table tbody tr:hover > ::after,
+.table tbody tr:has(+ tr:hover) > ::after,
+.table table:has(tbody tr:first-child:hover) thead th::after {
+  background: none;
 }
 
 .table tbody tr:hover > * {
