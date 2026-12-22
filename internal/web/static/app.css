@@ -342,7 +342,7 @@ main {
 .paste-input {
   flex: 1;
   width: 100%;
-  padding: 16px var(--gutter) 104px;
+  padding: 16px var(--gutter) 88px;
   border: 0;
   outline: 0;
   resize: none;
@@ -375,21 +375,40 @@ main {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   max-width: 100%;
-  padding: 6px;
-  border-radius: 14px;
+  padding: 4px;
+  border-radius: 12px;
   background: var(--raised);
   box-shadow: var(--shadow);
+}
+
+/* Small with a mouse, and big enough to tap with a finger (see the end). */
+.dock-field,
+.dock .btn {
+  height: 32px;
+  font-size: 13px;
+}
+
+.lang-panel {
+  font-size: 13px;
+}
+
+.dock .btn {
+  gap: 8px;
+  padding: 0 var(--inset);
+}
+
+.dock .btn kbd {
+  font-size: 12px;
 }
 
 .dock-field {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 var(--inset);
+  gap: 6px;
+  padding: 0 10px;
   border: 0;
   border-radius: 8px;
   background: none;
@@ -403,18 +422,15 @@ main {
 }
 
 .dock-field .icon {
+  width: 16px;
+  height: 16px;
   color: var(--muted);
   pointer-events: none;
 }
 
-.dock-field .icon:last-child {
-  width: 12px;
-  height: 12px;
-}
-
 .dock-field input[type='checkbox'] {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   /* Icons have some space of their own around them, and a checkbox doesn't. */
   margin: 0 2px;
   accent-color: var(--fg);
@@ -428,18 +444,13 @@ main {
 
 .dock-select .icon {
   position: absolute;
-  left: var(--inset);
-}
-
-.dock-select .icon:last-child {
-  right: var(--inset);
-  left: auto;
+  left: 10px;
 }
 
 .dock-select select {
   height: 100%;
-  /* Room for the icons, 8px from the text. */
-  padding: 0 calc(var(--inset) + 20px) 0 calc(var(--inset) + 26px);
+  /* Room for the icon, 6px from the text. */
+  padding: 0 10px 0 32px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -512,7 +523,7 @@ main {
 .lang-empty {
   padding: 8px var(--inset) 4px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .lang-option {
@@ -1202,6 +1213,18 @@ dialog h2 {
 @media (hover: none) {
   kbd {
     display: none;
+  }
+}
+
+@media (max-width: 720px), (pointer: coarse) {
+  .dock-field,
+  .dock .btn {
+    height: 44px;
+    font-size: 15px;
+  }
+
+  .lang-panel {
+    font-size: 15px;
   }
 }
 

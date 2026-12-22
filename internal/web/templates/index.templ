@@ -10,8 +10,7 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
 			<div class="dock">
 				<button type="button" class="dock-field" id="langTrigger" aria-label="Choose language" aria-expanded="false" aria-controls="langPanel">
 					@icon("code")
-					<span class="lang-name" id="langName">Choose language</span>
-					@icon("caret-down")
+					<span class="lang-name" id="langName">Language</span>
 				</button>
 				<div class="lang-panel" id="langPanel" hidden>
 					<input type="text" class="lang-search" id="langSearch" aria-label="Search languages" placeholder="Search languages" autocomplete="off" spellcheck="false"/>
@@ -25,7 +24,6 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
 								<option value={ fmt.Sprint(opt.Seconds) } selected?={ i == len(expiryOptions)-1 }>{ opt.Label }</option>
 							}
 						</select>
-						@icon("caret-down")
 					</div>
 				}
 				if Username(ctx) != "" {
@@ -36,7 +34,6 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
 								<option value={ opt.Value }>{ opt.Label }</option>
 							}
 						</select>
-						@icon("caret-down")
 					</div>
 				}
 				<label class="dock-field" title="Delete the paste after the first person reads it">
@@ -135,7 +132,7 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
                     btnEl.textContent = name || 'None';
                     btnEl.addEventListener('click', () => {
                         selectedLanguage = name;
-                        langName.textContent = name || 'Choose language';
+                        langName.textContent = name || 'Language';
                         trigger.setAttribute('aria-label', name ? 'Language: ' + name : 'Choose language');
                         closePanel();
                         trigger.focus();
