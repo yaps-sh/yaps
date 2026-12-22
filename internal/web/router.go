@@ -50,6 +50,7 @@ func (h *Handler) Router(changelog string, ping func(context.Context) error) htt
 
 	r.Get("/static/code.css", h.HighlightCSS)
 	r.Get("/static/app.css", StaticFile("app.css", "text/css; charset=utf-8"))
+	r.Get("/static/simplewebauthn.min.js", StaticFile("simplewebauthn.min.js", "text/javascript; charset=utf-8"))
 	r.Get("/static/passkey.js", StaticFile("passkey.js", "text/javascript; charset=utf-8"))
 	r.Handle("/static/fonts/*", StaticFonts())
 	r.Get("/robots.txt", h.RobotsTXT)
@@ -136,13 +137,20 @@ func (h *Handler) accountRoutes(r chi.Router) {
 
 	r.Group(
 		func(r chi.Router) {
-			r.Use(signedIn, confirmed)
+			r.Use(signedIn, mayAddPasskey)
 
 			r.Get("/recover/passkey", h.RecoverPasskeyPage)
 			r.Post("/recover/passkey", h.RecoverPasskey)
 			r.Get("/settings/passkeys/new", h.NewPasskeyPage)
 			r.Post("/settings/passkeys/options", h.NewPasskeyOptions)
 			r.Post("/settings/passkeys", h.NewPasskey)
+		},
+	)
+
+	r.Group(
+		func(r chi.Router) {
+			r.Use(signedIn, confirmed)
+
 			r.Get("/settings/passkeys/{passkey}/remove", h.RemovePasskeyPage)
 			r.Post("/settings/passkeys/{passkey}/remove", h.RemovePasskey)
 			r.Get("/settings/recovery-codes", h.RecoveryCodesPage)

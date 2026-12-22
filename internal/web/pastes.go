@@ -3,6 +3,7 @@ package web
 import (
 	"database/sql"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -80,7 +81,11 @@ func (h *Handler) EditPaste(w http.ResponseWriter, r *http.Request) {
 		language = paste.LookupLanguage(language).Config().Name
 	}
 	id := chi.URLParam(r, "id")
-	h.changed(w, r, "/"+id, h.pasteSvc.Edit(r.Context(), id, viewerID(r), filename, language))
+	err := h.pasteSvc.Edit(r.Context(), id, viewerID(r), filename, language)
+	if err == nil {
+		h.dropImages(r, id)
+	}
+	h.changed(w, r, "/"+id, err)
 }
 
 func (h *Handler) SetVisibility(w http.ResponseWriter, r *http.Request) {
@@ -98,7 +103,19 @@ func (h *Handler) SetVisibility(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid visibility", http.StatusBadRequest)
 		return
 	}
-	h.changed(w, r, next, h.pasteSvc.SetVisibility(r.Context(), chi.URLParam(r, "id"), viewerID(r), visibility))
+	id := chi.URLParam(r, "id")
+	err := h.pasteSvc.SetVisibility(r.Context(), id, viewerID(r), visibility)
+	if err == nil && visibility == paste.Private {
+		h.dropImages(r, id)
+	}
+	h.changed(w, r, next, err)
+}
+
+// dropImages deletes preview images that no longer match the paste.
+func (h *Handler) dropImages(r *http.Request, id string) {
+	if err := h.ogCache.Delete(id); err != nil {
+		slog.WarnContext(r.Context(), "failed to delete preview images", "id", id, "err", err)
+	}
 }
 
 func (h *Handler) SharePaste(w http.ResponseWriter, r *http.Request) {

@@ -24,7 +24,8 @@ WHERE id = @id;
 -- name: RestoreAccount :exec
 UPDATE account
 SET deletion_due_at = NULL
-WHERE id = @id;
+WHERE id = @id
+  AND deletion_due_at > @now;
 
 -- name: DeletePastesOfDueAccounts :many
 DELETE
@@ -88,8 +89,8 @@ FROM recovery_code
 WHERE account_id = @account_id;
 
 -- name: CreateSession :one
-INSERT INTO session (token_hash, account_id, device, created_at, last_used_at, confirmed_at)
-VALUES (@token_hash, @account_id, @device, @now, @now, @now)
+INSERT INTO session (token_hash, account_id, device, created_at, last_used_at, confirmed_at, recovering_until)
+VALUES (@token_hash, @account_id, @device, @now, @now, @now, @recovering_until)
 RETURNING *;
 
 -- name: GetSession :one
@@ -107,6 +108,11 @@ WHERE id = @id;
 -- name: ConfirmSession :exec
 UPDATE session
 SET confirmed_at = @now
+WHERE id = @id;
+
+-- name: FinishRecovery :exec
+UPDATE session
+SET recovering_until = NULL
 WHERE id = @id;
 
 -- name: ListSessions :many

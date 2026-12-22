@@ -150,7 +150,7 @@ func TestDeletion(t *testing.T) {
 		}
 	}
 	var deleted []string
-	s.SetPasteDeleteHook(func(id string) { deleted = append(deleted, id) })
+	onDelete := func(id string) { deleted = append(deleted, id) }
 
 	due, err := s.ScheduleDeletion(t.Context(), a.ID)
 	if err != nil {
@@ -162,7 +162,7 @@ func TestDeletion(t *testing.T) {
 		t.Errorf("profile of a deleted account: %v", err)
 	}
 
-	if err := s.Sweep(t.Context(), due.Add(-time.Minute)); err != nil {
+	if err := sweep(t.Context(), s.db, due.Add(-time.Minute), onDelete); err != nil {
 		t.Fatal(err)
 	}
 	again, err := signIn(t, s, device)
@@ -172,7 +172,7 @@ func TestDeletion(t *testing.T) {
 	if err := s.Restore(t.Context(), a.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Sweep(t.Context(), due.Add(time.Minute)); err != nil {
+	if err := sweep(t.Context(), s.db, due.Add(time.Minute), onDelete); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.ByUsername(t.Context(), a.Username); err != nil {
@@ -180,7 +180,7 @@ func TestDeletion(t *testing.T) {
 	}
 
 	due, _ = s.ScheduleDeletion(t.Context(), a.ID)
-	if err := s.Sweep(t.Context(), due); err != nil {
+	if err := sweep(t.Context(), s.db, due, onDelete); err != nil {
 		t.Fatal(err)
 	}
 	_, err = signIn(t, s, device)

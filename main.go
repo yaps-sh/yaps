@@ -163,10 +163,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("set up accounts: %w", err)
 	}
-	if accounts != nil {
-		accounts.SetPasteDeleteHook(deleteImages)
-		go accounts.RunSweeper(ctx)
-	}
+	go account.RunSweeper(ctx, db, deleteImages)
 
 	var policies *policy.Service
 	if cfg.Policies.Enabled {

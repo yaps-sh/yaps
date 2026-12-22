@@ -13,6 +13,8 @@ import (
 const (
 	// confirmedFor is how long sensitive changes work after using a passkey.
 	confirmedFor = 10 * time.Minute
+	// recoveryTime is how long a recovery code lets someone add a new passkey.
+	recoveryTime = time.Hour
 	// touchAfter keeps a visit from writing to the database on every request.
 	touchAfter = time.Hour
 )
@@ -26,12 +28,21 @@ type Session struct {
 	Device      string
 	LastUsedAt  time.Time
 	ConfirmedAt time.Time
+	// recoveringUntil is set on a session that started with a recovery code,
+	// until it adds a passkey.
+	recoveringUntil time.Time
 }
 
 // Confirmed reports whether the person proved who they are recently enough to
 // make sensitive changes.
 func (s *Session) Confirmed() bool {
 	return time.Since(s.ConfirmedAt) < confirmedFor
+}
+
+// MayAddPasskey is like Confirmed, but gives someone who used a recovery code
+// more time. They can't confirm with a passkey, because they lost it.
+func (s *Session) MayAddPasskey() bool {
+	return s.Confirmed() || time.Now().Before(s.recoveringUntil)
 }
 
 // Session returns the session a cookie belongs to, or ErrRejected. renewed is
@@ -50,6 +61,9 @@ func (s *Service) Session(ctx context.Context, token string) (session *Session, 
 	a, err := fromRow(row.Account)
 	if err != nil {
 		return nil, false, err
+	}
+	if a.overdue() {
+		return nil, false, ErrRejected
 	}
 	if session, err = sessionFromRow(row.Session, *a); err != nil {
 		return nil, false, err
@@ -93,14 +107,21 @@ func (s *Service) EndOtherSessions(ctx context.Context, session *Session) error 
 	)
 }
 
-func createSession(ctx context.Context, q *sqlc.Queries, a Account, userAgent string) (*Session, error) {
+func createSession(ctx context.Context, q *sqlc.Queries, a Account, userAgent string, recovering bool) (*Session, error) {
 	token := randomToken()
+	now := time.Now()
+	var recoveringUntil *string
+	if recovering {
+		recoveringUntil = new(formatTime(now.Add(recoveryTime)))
+	}
 	row, err := q.CreateSession(
 		ctx, sqlc.CreateSessionParams{
 			TokenHash: hash(token),
 			AccountID: a.ID,
 			Device:    deviceName(userAgent),
-			Now:       formatTime(time.Now()),
+			Now:       formatTime(now),
+
+			RecoveringUntil: recoveringUntil,
 		},
 	)
 	if err != nil {
@@ -123,7 +144,13 @@ func sessionFromRow(row sqlc.Session, a Account) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Session{ID: row.ID, Account: a, Device: row.Device, LastUsedAt: used, ConfirmedAt: confirmed}, nil
+	s := &Session{ID: row.ID, Account: a, Device: row.Device, LastUsedAt: used, ConfirmedAt: confirmed}
+	if row.RecoveringUntil != nil {
+		if s.recoveringUntil, err = time.Parse(time.RFC3339, *row.RecoveringUntil); err != nil {
+			return nil, err
+		}
+	}
+	return s, nil
 }
 
 func sessionCutoff(now time.Time) string {

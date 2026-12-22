@@ -12,7 +12,7 @@ import (
 // Fonts are served from the binary instead of Google Fonts, so visitors' IPs
 // never leave the instance and YAPS works with no outbound access.
 //
-//go:embed static/app.css static/passkey.js static/fonts/*.woff2 static/fonts/LICENSE-*.txt
+//go:embed static/app.css static/passkey.js static/simplewebauthn.min.js static/LICENSE-*.txt static/fonts/*.woff2 static/fonts/LICENSE-*.txt
 var staticFS embed.FS
 
 // StaticFonts serves the embedded font files under /static/fonts/.

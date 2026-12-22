@@ -50,6 +50,9 @@ func (s *Service) loadUser(ctx context.Context, accountID string) (*user, error)
 	if err != nil {
 		return nil, err
 	}
+	if a.overdue() {
+		return nil, sql.ErrNoRows
+	}
 	rows, err := s.db.ReadQueries.ListPasskeys(ctx, accountID)
 	if err != nil {
 		return nil, err
@@ -129,7 +132,7 @@ func (s *Service) FinishSignup(
 					return err
 				}
 			}
-			session, err = createSession(ctx, q, c.account, device)
+			session, err = createSession(ctx, q, c.account, device, false)
 			return err
 		},
 	)
@@ -186,7 +189,7 @@ func (s *Service) FinishSignin(ctx context.Context, ceremonyID string, answer []
 				return err
 			}
 			var err error
-			session, err = createSession(ctx, q, found.Account, device)
+			session, err = createSession(ctx, q, found.Account, device, false)
 			return err
 		},
 	)
@@ -263,6 +266,9 @@ func (s *Service) FinishAddPasskey(
 	return s.inTx(
 		ctx, func(q *sqlc.Queries) error {
 			if err := storePasskey(ctx, q, u.ID, credential); err != nil {
+				return err
+			}
+			if err := q.FinishRecovery(ctx, session.ID); err != nil {
 				return err
 			}
 			if !removeOthers {

@@ -40,7 +40,6 @@ type Service struct {
 	db         *database.Database
 	webauthn   *webauthn.WebAuthn
 	ceremonies *ceremonies
-	onDelete   func(pasteID string)
 }
 
 type Account struct {
@@ -49,6 +48,12 @@ type Account struct {
 	CreatedAt time.Time
 	// DeletionDueAt is set while the account waits to be deleted.
 	DeletionDueAt *time.Time
+}
+
+// overdue reports whether the time to restore the account is over. Until the
+// next sweep deletes it, it is treated as if it were gone.
+func (a *Account) overdue() bool {
+	return a.DeletionDueAt != nil && !time.Now().Before(*a.DeletionDueAt)
 }
 
 // New needs a baseURL that passkeys work on, see config.PasskeySupport.
@@ -77,11 +82,6 @@ func New(db *database.Database, baseURL, siteName string) (*Service, error) {
 		return nil, fmt.Errorf("failed to set up passkeys: %w", err)
 	}
 	return &Service{db: db, webauthn: wa, ceremonies: newCeremonies()}, nil
-}
-
-// SetPasteDeleteHook sets what runs for every paste deleted with its account.
-func (s *Service) SetPasteDeleteHook(fn func(pasteID string)) {
-	s.onDelete = fn
 }
 
 // Exist reports whether the instance has any accounts.
@@ -124,9 +124,9 @@ func (s *Service) ScheduleDeletion(ctx context.Context, accountID string) (time.
 	return due, err
 }
 
-// Restore cancels a scheduled deletion.
+// Restore cancels a scheduled deletion, unless its time is up.
 func (s *Service) Restore(ctx context.Context, accountID string) error {
-	return s.db.WriteQueries.RestoreAccount(ctx, accountID)
+	return s.db.WriteQueries.RestoreAccount(ctx, sqlc.RestoreAccountParams{ID: accountID, Now: new(formatTime(time.Now()))})
 }
 
 // AcceptTerms records that the account agreed to a version of the terms.
@@ -141,12 +141,14 @@ func (s *Service) HasAcceptedTerms(ctx context.Context, accountID, version strin
 }
 
 // RunSweeper deletes accounts whose time is up and expired sessions, until ctx
-// is cancelled.
-func (s *Service) RunSweeper(ctx context.Context) {
+// is cancelled. It doesn't need a Service, because what people deleted has to go
+// even when nobody can sign in anymore. onDelete runs for every paste deleted
+// with its account.
+func RunSweeper(ctx context.Context, db *database.Database, onDelete func(pasteID string)) {
 	ticker := time.NewTicker(sweepInterval)
 	defer ticker.Stop()
 	for {
-		if err := s.Sweep(ctx, time.Now()); err != nil {
+		if err := sweep(ctx, db, time.Now(), onDelete); err != nil {
 			slog.WarnContext(ctx, "failed to sweep accounts", "err", err)
 		}
 		select {
@@ -157,12 +159,12 @@ func (s *Service) RunSweeper(ctx context.Context) {
 	}
 }
 
-func (s *Service) Sweep(ctx context.Context, now time.Time) error {
+func sweep(ctx context.Context, db *database.Database, now time.Time, onDelete func(pasteID string)) error {
 	formatted := formatTime(now)
 	var pastes []string
 	var accounts int64
-	err := s.inTx(
-		ctx, func(q *sqlc.Queries) error {
+	err := inTx(
+		ctx, db, func(q *sqlc.Queries) error {
 			var err error
 			// Deleting the accounts would delete their pastes too, but wouldn't say
 			// which ones, and their preview images have to go as well.
@@ -178,10 +180,8 @@ func (s *Service) Sweep(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	if s.onDelete != nil {
-		for _, id := range pastes {
-			s.onDelete(id)
-		}
+	for _, id := range pastes {
+		onDelete(id)
 	}
 	if accounts > 0 {
 		slog.InfoContext(ctx, "deleted accounts", "accounts", accounts, "pastes", len(pastes))
@@ -190,12 +190,16 @@ func (s *Service) Sweep(ctx context.Context, now time.Time) error {
 }
 
 func (s *Service) inTx(ctx context.Context, fn func(q *sqlc.Queries) error) error {
-	tx, err := s.db.Writer().BeginTx(ctx, nil)
+	return inTx(ctx, s.db, fn)
+}
+
+func inTx(ctx context.Context, db *database.Database, fn func(q *sqlc.Queries) error) error {
+	tx, err := db.Writer().BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := fn(s.db.WriteQueries.WithTx(tx)); err != nil {
+	if err := fn(db.WriteQueries.WithTx(tx)); err != nil {
 		return err
 	}
 	return tx.Commit()

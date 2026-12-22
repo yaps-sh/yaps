@@ -18,6 +18,7 @@ templ passkeyForm(kind, action, options, label, busy string) {
 			</button>
 		</div>
 	</form>
+	<script src="/static/simplewebauthn.min.js" defer></script>
 	<script src="/static/passkey.js" defer></script>
 }
 
@@ -221,7 +222,10 @@ templ Confirm(next, message string) {
 				@passkeyForm("get", "/confirm", "/confirm/options", "Use passkey", "Waiting for your passkey…") {
 					<input type="hidden" name="next" value={ next }/>
 				}
-				<a href="/settings" class="quiet">Cancel</a>
+				<p class="small links">
+					<a href="/recover">Use a recovery code</a>
+					<a href="/settings">Cancel</a>
+				</p>
 			</div>
 		</main>
 	}

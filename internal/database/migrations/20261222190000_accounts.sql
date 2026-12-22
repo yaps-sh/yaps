@@ -42,7 +42,9 @@ CREATE TABLE session
     created_at   text NOT NULL,
     last_used_at text NOT NULL,
     -- When the person last proved who they are.
-    confirmed_at text NOT NULL
+    confirmed_at text NOT NULL,
+    -- How long someone who used a recovery code has to add a new passkey.
+    recovering_until text
 );
 
 CREATE INDEX session_account_id_idx ON session (account_id);

@@ -138,6 +138,19 @@ func confirmed(next http.Handler) http.Handler {
 	)
 }
 
+// mayAddPasskey is confirmed for adding a passkey.
+func mayAddPasskey(next http.Handler) http.Handler {
+	return http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			if !sessionOf(r).MayAddPasskey() {
+				redirectToAsk(w, r, "/confirm")
+				return
+			}
+			next.ServeHTTP(w, r)
+		},
+	)
+}
+
 // redirectToAsk sends the person to page and back here afterwards.
 func redirectToAsk(w http.ResponseWriter, r *http.Request, page string) {
 	if strings.HasSuffix(r.URL.Path, "/options") {

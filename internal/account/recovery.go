@@ -35,6 +35,10 @@ func (s *Service) Recover(ctx context.Context, username, code, device string) (*
 		return nil, err
 	}
 
+	if a.overdue() {
+		return nil, ErrRejected
+	}
+
 	var session *Session
 	err = s.inTx(
 		ctx, func(q *sqlc.Queries) error {
@@ -47,7 +51,7 @@ func (s *Service) Recover(ctx context.Context, username, code, device string) (*
 			if n == 0 {
 				return ErrRejected
 			}
-			session, err = createSession(ctx, q, *a, device)
+			session, err = createSession(ctx, q, *a, device, true)
 			return err
 		},
 	)
