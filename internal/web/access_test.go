@@ -131,7 +131,7 @@ func (b *browser) passkey(answer func(*testing.T, any) []byte, options, action s
 	wantStatus(b.t, options, w, http.StatusOK)
 	var req struct {
 		Challenge string          `json:"challenge"`
-		Options  json.RawMessage `json:"options"`
+		Options   json.RawMessage `json:"options"`
 	}
 
 	if err := json.Unmarshal(w.Body.Bytes(), &req); err != nil {
