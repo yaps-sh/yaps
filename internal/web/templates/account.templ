@@ -119,23 +119,15 @@ templ RecoveryCodes(title string, codes []string, next string) {
 	}
 }
 
-templ AddPasskey(suggested bool, message string) {
+templ AddPasskey(message string) {
 	@layout(siteName(ctx)+" - add a passkey", nil) {
 		<main class="page">
 			<div class="prose stack">
-				if suggested {
-					<h1>Add a second passkey?</h1>
-				} else {
-					<h1>Add a passkey</h1>
-				}
-				<p>A backup on another device keeps you from getting locked out.</p>
+				<h1>Add a passkey</h1>
+				<p>Add one on each device you use, so losing one doesn't lock you out.</p>
 				@formError(message)
 				@passkeyForm("create", "/settings/passkeys", "/settings/passkeys/options", "Add passkey", "Waiting for your passkey…")
-				if suggested {
-					<a href="/" class="quiet">Not now</a>
-				} else {
-					<a href="/settings" class="quiet">Cancel</a>
-				}
+				<a href="/" class="quiet">Not now</a>
 			</div>
 		</main>
 	}
@@ -186,21 +178,6 @@ templ Recover(username, message string) {
 						{ "No codes left? " }
 						@contactLink()
 					</p>
-				}
-			</div>
-		</main>
-	}
-}
-
-templ RecoverPasskey(codesLeft int64, message string) {
-	@layout(siteName(ctx)+" - create a new passkey", nil) {
-		<main class="page">
-			<div class="prose stack">
-				<h1>Welcome back, { Username(ctx) }</h1>
-				<p>Create a new passkey to finish. You have { plural(codesLeft, "recovery code") } left.</p>
-				@formError(message)
-				@passkeyForm("create", "/recover/passkey", "/settings/passkeys/options", "Create passkey", "Waiting for your passkey…") {
-					<label class="check"><input type="checkbox" name="remove_old" value="1" checked/>Remove my old passkeys and sign out other devices</label>
 				}
 			</div>
 		</main>

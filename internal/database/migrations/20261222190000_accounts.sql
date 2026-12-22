@@ -5,7 +5,10 @@ CREATE TABLE account
     id              text PRIMARY KEY NOT NULL,
     username        text             NOT NULL UNIQUE,
     created_at      text             NOT NULL,
-    deletion_due_at text
+    deletion_due_at text,
+    -- The effective date of the terms the person accepted last.
+    terms_version     text,
+    terms_accepted_at text
 );
 
 CREATE INDEX account_deletion_due_at_idx ON account (deletion_due_at) WHERE deletion_due_at IS NOT NULL;
@@ -40,7 +43,8 @@ CREATE TABLE session
     created_at   text NOT NULL,
     last_used_at text NOT NULL,
     confirmed_at text NOT NULL,
-    recovering_until text
+    -- Set after using a recovery code, until a passkey is added.
+    recovering   integer NOT NULL
 );
 
 CREATE INDEX session_account_id_idx ON session (account_id);
@@ -63,24 +67,7 @@ CREATE TABLE paste_share
 
 CREATE INDEX paste_share_account_id_idx ON paste_share (account_id);
 
-CREATE TABLE policy_version
-(
-    version text PRIMARY KEY NOT NULL,
-    terms   text             NOT NULL,
-    privacy text             NOT NULL
-);
-
-CREATE TABLE terms_acceptance
-(
-    account_id  text NOT NULL REFERENCES account (id) ON DELETE CASCADE,
-    version     text NOT NULL,
-    accepted_at text NOT NULL,
-    PRIMARY KEY (account_id, version)
-);
-
 -- +goose Down
-DROP TABLE terms_acceptance;
-DROP TABLE policy_version;
 DROP TABLE paste_share;
 DROP INDEX paste_account_id_idx;
 ALTER TABLE paste

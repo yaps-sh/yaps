@@ -41,6 +41,7 @@ func StaticFile(name, contentType string) http.HandlerFunc {
 	if err != nil {
 		panic("web: embedded file missing: " + err.Error())
 	}
+
 	return func(w http.ResponseWriter, r *http.Request) {
 		serveRevalidated(w, r, contentType, string(content))
 	}
@@ -55,12 +56,9 @@ func (h *Handler) SiteContext(next http.Handler) http.Handler {
 		Signups:    h.signupsOpen(),
 		Policies:   h.policies != nil,
 	}
+
 	return http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
-			site := site
-			if h.policies != nil {
-				site.TermsChange = h.policies.Upcoming()
-			}
 			next.ServeHTTP(w, r.WithContext(templates.WithSite(r.Context(), site)))
 		},
 	)

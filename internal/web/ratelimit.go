@@ -18,8 +18,11 @@ import (
 // a 429. Counts are kept in memory, so they reset when the process restarts.
 func RateLimit(maxRequests int, window time.Duration, message string) func(http.Handler) http.Handler {
 	if maxRequests <= 0 {
-		return func(next http.Handler) http.Handler { return next }
+		return func(next http.Handler) http.Handler {
+			return next
+		}
 	}
+
 	var warnProxy sync.Once
 	key := func(r *http.Request) (string, error) {
 		if r.Header.Get("X-Forwarded-For") != "" && !middleware.GetClientIPAddr(r.Context()).IsValid() {
@@ -40,6 +43,7 @@ func RateLimit(maxRequests int, window time.Duration, message string) func(http.
 					page(w, r, http.StatusTooManyRequests, templates.Message("Too many attempts", message), "rate limit")
 					return
 				}
+
 				writeJSON(
 					w, http.StatusTooManyRequests, ErrorResponse{
 						Error: message,

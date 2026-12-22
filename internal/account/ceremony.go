@@ -1,6 +1,7 @@
 package account
 
 import (
+	"crypto/rand"
 	"errors"
 	"sync"
 	"time"
@@ -12,8 +13,6 @@ const (
 	ceremonyTimeout = 5 * time.Minute
 	maxCeremonies   = 10_000
 )
-
-var ErrBusy = errors.New("account: too many passkey requests in progress")
 
 type ceremonyKind int
 
@@ -53,13 +52,14 @@ func (c *ceremonies) add(entry ceremony) (string, error) {
 				delete(c.pending, id)
 			}
 		}
+
 		if len(c.pending) >= maxCeremonies {
-			return "", ErrBusy
+			return "", errors.New("account: too many passkey requests in progress")
 		}
 	}
 
 	entry.expires = now.Add(ceremonyTimeout)
-	id := randomToken()
+	id := rand.Text()
 	c.pending[id] = entry
 	return id, nil
 }

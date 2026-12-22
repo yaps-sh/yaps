@@ -30,6 +30,7 @@ func writeTemplStatus(w http.ResponseWriter, r *http.Request, status int, comp t
 		// The header shows who is signed in.
 		w.Header().Set("Cache-Control", "private, no-cache")
 	}
+
 	w.WriteHeader(status)
 	_, _ = w.Write(buf.Bytes())
 }

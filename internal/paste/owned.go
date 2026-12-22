@@ -57,13 +57,21 @@ func (p *Paste) ListOwn(ctx context.Context, accountID string, filter Filter, pa
 			Skip:       skip(page),
 		},
 	)
+
 	return p.page(
 		len(rows), page, err, func(i int) (Summary, error) {
 			r := rows[i]
 			s := Summary{
-				ID: r.ID, Filename: deref(r.Filename), DetectedLanguage: r.DetectedLanguage, ViewCount: r.ViewCount,
-				BurnAfterRead: r.BurnAfterRead != 0, Visibility: r.Visibility, People: r.Shares,
+				ID:               r.ID,
+				Filename:         deref(r.Filename),
+				DetectedLanguage: r.DetectedLanguage,
+				ViewCount:        r.ViewCount,
+
+				BurnAfterRead: r.BurnAfterRead != 0,
+				Visibility:    r.Visibility,
+				People:        r.Shares,
 			}
+
 			return s, parseTimes(r.ExpiresAt, &s.ExpiresAt, r.CreatedAt, &s.CreatedAt)
 		},
 	)
@@ -71,15 +79,26 @@ func (p *Paste) ListOwn(ctx context.Context, accountID string, filter Filter, pa
 
 func (p *Paste) ListPublic(ctx context.Context, accountID string, page int) (*Page, error) {
 	rows, err := p.db.ReadQueries.ListPublicPastes(
-		ctx, sqlc.ListPublicPastesParams{AccountID: &accountID, Now: now(), PageSize: PageSize + 1, Skip: skip(page)},
+		ctx, sqlc.ListPublicPastesParams{
+			AccountID: &accountID,
+			Now:       now(),
+			PageSize:  PageSize + 1,
+			Skip:      skip(page),
+		},
 	)
+
 	return p.page(
 		len(rows), page, err, func(i int) (Summary, error) {
 			r := rows[i]
 			s := Summary{
-				ID: r.ID, Filename: deref(r.Filename), DetectedLanguage: r.DetectedLanguage, ViewCount: r.ViewCount,
+				ID:               r.ID,
+				Filename:         deref(r.Filename),
+				DetectedLanguage: r.DetectedLanguage,
+				ViewCount:        r.ViewCount,
+
 				Visibility: Public,
 			}
+
 			return s, parseTimes(r.ExpiresAt, &s.ExpiresAt, r.CreatedAt, &s.CreatedAt)
 		},
 	)
@@ -87,19 +106,31 @@ func (p *Paste) ListPublic(ctx context.Context, accountID string, page int) (*Pa
 
 func (p *Paste) ListShared(ctx context.Context, accountID string, page int) (*Page, error) {
 	rows, err := p.db.ReadQueries.ListSharedPastes(
-		ctx, sqlc.ListSharedPastesParams{AccountID: accountID, Now: now(), PageSize: PageSize + 1, Skip: skip(page)},
+		ctx, sqlc.ListSharedPastesParams{
+			AccountID: accountID,
+			Now:       now(),
+			PageSize:  PageSize + 1,
+			Skip:      skip(page),
+		},
 	)
+
 	return p.page(
 		len(rows), page, err, func(i int) (Summary, error) {
 			r := rows[i]
 			s := Summary{
-				ID: r.ID, Filename: deref(r.Filename), DetectedLanguage: r.DetectedLanguage,
-				BurnAfterRead: r.BurnAfterRead != 0, Author: r.Author,
+				ID:               r.ID,
+				Filename:         deref(r.Filename),
+				DetectedLanguage: r.DetectedLanguage,
+
+				BurnAfterRead: r.BurnAfterRead != 0,
+				Author:        r.Author,
+
 			}
 			if s.BurnAfterRead {
 				// Don't reveal anything about a paste before it is burned.
 				s.Filename, s.DetectedLanguage = "", ""
 			}
+
 			return s, parseTimes(r.ExpiresAt, &s.ExpiresAt, r.SharedAt, &s.SharedAt)
 		},
 	)
@@ -109,15 +140,18 @@ func (p *Paste) page(rows, number int, err error, row func(int) (Summary, error)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list pastes: %w", err)
 	}
+
 	out := &Page{Number: max(number, 1), More: rows > PageSize}
 	for i := range min(rows, PageSize) {
 		s, err := row(i)
 		if err != nil {
 			return nil, err
 		}
+
 		s.ViewCount += p.views.get(s.ID)
 		out.Pastes = append(out.Pastes, s)
 	}
+
 	return out, nil
 }
 
@@ -131,7 +165,10 @@ func (p *Paste) Edit(ctx context.Context, id, author string, filename *string, l
 	return one(
 		p.db.WriteQueries.EditPaste(
 			ctx, sqlc.EditPasteParams{
-				ID: id, AccountID: &author, Filename: filename, DetectedLanguage: cmp.Or(language, plaintext),
+				ID:               id,
+				AccountID:        &author,
+				Filename:         filename,
+				DetectedLanguage: cmp.Or(language, plaintext),
 			},
 		),
 	)
@@ -140,7 +177,11 @@ func (p *Paste) Edit(ctx context.Context, id, author string, filename *string, l
 func (p *Paste) SetVisibility(ctx context.Context, id, author, visibility string) error {
 	return one(
 		p.db.WriteQueries.SetPasteVisibility(
-			ctx, sqlc.SetPasteVisibilityParams{ID: id, AccountID: &author, Visibility: visibility},
+			ctx, sqlc.SetPasteVisibilityParams{
+				ID:         id,
+				AccountID:  &author,
+				Visibility: visibility,
+			},
 		),
 	)
 }
@@ -150,24 +191,36 @@ func (p *Paste) Delete(ctx context.Context, id, author string) error {
 	if err == nil && p.onDelete != nil {
 		p.onDelete(id)
 	}
+
 	return err
 }
 
 func (p *Paste) Share(ctx context.Context, id, author, username string) error {
 	err := one(
 		p.db.WriteQueries.SharePaste(
-			ctx, sqlc.SharePasteParams{PasteID: id, Author: &author, Username: username, Now: now(), MaxPeople: MaxPeople},
+			ctx, sqlc.SharePasteParams{
+				PasteID:   id,
+				Author:    &author,
+				Username:  username,
+				Now:       now(),
+				MaxPeople: MaxPeople,
+			},
 		),
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotShared
 	}
+
 	return err
 }
 
 func (p *Paste) Unshare(ctx context.Context, id, author, username string) error {
 	return p.db.WriteQueries.UnsharePaste(
-		ctx, sqlc.UnsharePasteParams{PasteID: id, Author: &author, Username: username},
+		ctx, sqlc.UnsharePasteParams{
+			PasteID:  id,
+			Author:   &author,
+			Username: username,
+		},
 	)
 }
 
@@ -179,6 +232,7 @@ func one(changed int64, err error) error {
 	if err == nil && changed == 0 {
 		return sql.ErrNoRows
 	}
+
 	return err
 }
 
@@ -194,6 +248,7 @@ func parseTimes(a string, at *time.Time, b string, bt *time.Time) (err error) {
 	if *at, err = time.Parse(time.RFC3339, a); err != nil {
 		return err
 	}
+
 	*bt, err = time.Parse(time.RFC3339, b)
 	return err
 }

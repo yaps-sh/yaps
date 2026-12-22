@@ -27,6 +27,7 @@ func form(w http.ResponseWriter, r *http.Request) bool {
 		http.Error(w, "invalid form", http.StatusBadRequest)
 		return false
 	}
+
 	return true
 }
 
@@ -42,15 +43,13 @@ func page(w http.ResponseWriter, r *http.Request, status int, comp templ.Compone
 
 func (h *Handler) writeRequest(w http.ResponseWriter, r *http.Request, req *account.Request, err error) {
 	w.Header().Set("Cache-Control", "no-store")
-	switch {
-	case errors.Is(err, account.ErrBusy):
-		writeJSON(w, http.StatusServiceUnavailable, ErrorResponse{Error: "Too many people are signing in right now. Try again in a minute."})
-	case err != nil:
+	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to start a passkey request", "err", err)
 		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "Something went wrong. Try again."})
-	default:
-		writeJSON(w, http.StatusOK, req)
+		return
 	}
+
+	writeJSON(w, http.StatusOK, req)
 }
 
 func (h *Handler) signupsOpen() bool {
@@ -62,6 +61,7 @@ func (h *Handler) SignUpPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
+
 	page(w, r, http.StatusOK, templates.SignUp(""), "sign up")
 }
 
@@ -70,6 +70,7 @@ func (h *Handler) SignUpOptions(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, ErrorResponse{Error: "Sign-ups are closed."})
 		return
 	}
+
 	req, err := h.accounts.BeginSignup(r.Context())
 	h.writeRequest(w, r, req, err)
 }
@@ -79,31 +80,31 @@ func (h *Handler) SignUp(w http.ResponseWriter, r *http.Request) {
 		page(w, r, http.StatusForbidden, templates.SignUp(""), "sign up")
 		return
 	}
+
 	if !form(w, r) {
 		return
 	}
+
 	session, codes, err := h.accounts.FinishSignup(
-		r.Context(), r.PostForm.Get("ceremony"), []byte(r.PostForm.Get("credential")), r.UserAgent(), h.termsInForce(),
+		r.Context(), r.PostForm.Get("ceremony"), []byte(r.PostForm.Get("credential")), r.UserAgent(), h.termsVersion(),
 	)
 	if errors.Is(err, account.ErrRejected) {
 		slog.InfoContext(r.Context(), "sign-up refused", "err", err)
 		page(w, r, http.StatusBadRequest, templates.SignUp(passkeyRejected), "sign up")
 		return
 	}
+
 	if err != nil {
 		h.fail(w, r, "create account", err)
 		return
 	}
+
 	h.setSessionCookie(w, session.Token)
 	r = r.WithContext(templates.WithPage(r.Context(), templates.Page{Path: r.URL.Path, Username: session.Account.Username}))
 	page(
 		w, r, http.StatusOK,
-		templates.RecoveryCodes("You're "+session.Account.Username, codes, "/signup/backup"), "recovery codes",
+		templates.RecoveryCodes("You're "+session.Account.Username, codes, "/settings/passkeys/new"), "recovery codes",
 	)
-}
-
-func (h *Handler) SecondPasskey(w http.ResponseWriter, r *http.Request) {
-	page(w, r, http.StatusOK, templates.AddPasskey(true, ""), "second passkey")
 }
 
 func (h *Handler) SignInPage(w http.ResponseWriter, r *http.Request) {
@@ -112,6 +113,7 @@ func (h *Handler) SignInPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, next, http.StatusSeeOther)
 		return
 	}
+
 	page(w, r, http.StatusOK, templates.SignIn(next, ""), "sign in")
 }
 
@@ -124,6 +126,7 @@ func (h *Handler) SignIn(w http.ResponseWriter, r *http.Request) {
 	if !form(w, r) {
 		return
 	}
+
 	next := localPath(r.PostForm.Get("next"), "/")
 	session, err := h.accounts.FinishSignin(
 		r.Context(), r.PostForm.Get("ceremony"), []byte(r.PostForm.Get("credential")), r.UserAgent(),
@@ -133,10 +136,12 @@ func (h *Handler) SignIn(w http.ResponseWriter, r *http.Request) {
 		page(w, r, http.StatusUnauthorized, templates.SignIn(next, passkeyRejected), "sign in")
 		return
 	}
+
 	if err != nil {
 		h.fail(w, r, "sign in", err)
 		return
 	}
+
 	h.welcome(w, r, session, next)
 }
 
@@ -147,6 +152,7 @@ func (h *Handler) welcome(w http.ResponseWriter, r *http.Request, session *accou
 	if session.Account.DeletionDueAt != nil {
 		next = "/restore"
 	}
+
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
@@ -155,20 +161,15 @@ func (h *Handler) endCurrentSession(r *http.Request) {
 	if old == nil {
 		return
 	}
+
 	if err := h.accounts.EndSession(r.Context(), old.Account.ID, old.ID); err != nil {
 		slog.WarnContext(r.Context(), "failed to end session", "err", err)
 	}
 }
 
 func (h *Handler) SignOut(w http.ResponseWriter, r *http.Request) {
-	pending := anySessionOf(r)
 	h.endCurrentSession(r)
 	h.setSessionCookie(w, "")
-	if pending != nil && pending.Account.DeletionDueAt != nil {
-		r = r.WithContext(templates.WithPage(r.Context(), templates.Page{Path: r.URL.Path}))
-		page(w, r, http.StatusOK, templates.Deleted(date(*pending.Account.DeletionDueAt)), "deleted")
-		return
-	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
@@ -180,6 +181,7 @@ func (h *Handler) Recover(w http.ResponseWriter, r *http.Request) {
 	if !form(w, r) {
 		return
 	}
+
 	username := r.PostForm.Get("username")
 	session, err := h.accounts.Recover(r.Context(), username, r.PostForm.Get("code"), r.UserAgent())
 	if errors.Is(err, account.ErrRejected) {
@@ -187,47 +189,16 @@ func (h *Handler) Recover(w http.ResponseWriter, r *http.Request) {
 			w, r, http.StatusUnauthorized,
 			templates.Recover(username, "That username and code don't match, or the code was already used."), "recover",
 		)
+
 		return
 	}
+
 	if err != nil {
 		h.fail(w, r, "recover account", err)
 		return
 	}
-	h.welcome(w, r, session, "/recover/passkey")
-}
 
-func (h *Handler) RecoverPasskeyPage(w http.ResponseWriter, r *http.Request) {
-	h.recoverPasskeyPage(w, r, http.StatusOK, "")
-}
-
-func (h *Handler) recoverPasskeyPage(w http.ResponseWriter, r *http.Request, status int, message string) {
-	left, err := h.accounts.RecoveryCodesLeft(r.Context(), viewerID(r))
-	if err != nil {
-		h.fail(w, r, "count recovery codes", err)
-		return
-	}
-	page(w, r, status, templates.RecoverPasskey(left, message), "recover passkey")
-}
-
-func (h *Handler) RecoverPasskey(w http.ResponseWriter, r *http.Request) {
-	if !form(w, r) {
-		return
-	}
-	err := h.addPasskey(r, r.PostForm.Get("remove_old") != "")
-	switch {
-	case errors.Is(err, account.ErrRejected):
-		h.recoverPasskeyPage(w, r, http.StatusBadRequest, passkeyRejected)
-	case err != nil:
-		h.fail(w, r, "add passkey", err)
-	default:
-		http.Redirect(w, r, "/", http.StatusSeeOther)
-	}
-}
-
-func (h *Handler) addPasskey(r *http.Request, removeOthers bool) error {
-	return h.accounts.FinishAddPasskey(
-		r.Context(), sessionOf(r), r.PostForm.Get("ceremony"), []byte(r.PostForm.Get("credential")), removeOthers,
-	)
+	h.welcome(w, r, session, "/settings/passkeys/new")
 }
 
 func (h *Handler) ConfirmPage(w http.ResponseWriter, r *http.Request) {
@@ -243,10 +214,12 @@ func (h *Handler) Confirm(w http.ResponseWriter, r *http.Request) {
 	if !form(w, r) {
 		return
 	}
+
 	next := localPath(r.PostForm.Get("next"), "/settings")
 	err := h.accounts.FinishConfirm(
 		r.Context(), sessionOf(r), r.PostForm.Get("ceremony"), []byte(r.PostForm.Get("credential")),
 	)
+
 	switch {
 	case errors.Is(err, account.ErrRejected):
 		slog.InfoContext(r.Context(), "confirmation refused", "err", err)
@@ -264,6 +237,7 @@ func (h *Handler) RestorePage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
+
 	page(w, r, http.StatusOK, templates.Restore(s.Account.Username, date(*s.Account.DeletionDueAt)), "restore")
 }
 
@@ -273,10 +247,12 @@ func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
+
 	if err := h.accounts.Restore(r.Context(), s.Account.ID); err != nil {
 		h.fail(w, r, "restore account", err)
 		return
 	}
+
 	http.Redirect(w, r, "/pastes", http.StatusSeeOther)
 }
 
@@ -296,6 +272,7 @@ func (h *Handler) notFound(w http.ResponseWriter, r *http.Request, paste bool) {
 		http.NotFound(w, r)
 		return
 	}
+
 	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 	writeTemplStatus(w, r, http.StatusNotFound, templates.NotFound(paste, url.QueryEscape(path)), "not found")
 }

@@ -6,21 +6,11 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
-	"time"
 
 	"github.com/yaps-sh/yaps/internal/database/sqlc"
 )
 
-var never = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
-
-const (
-	RecoveryCodeCount = 8
-
-	recoveryCodeLength = 20
-	recoveryCodeGroup  = 5
-	// 32 characters, so there is no modulo bias. No 0, 1, I or O.
-	recoveryAlphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
-)
+const RecoveryCodeCount = 8
 
 // Recover also works for an account waiting to be deleted, so check
 // DeletionDueAt.
@@ -29,9 +19,11 @@ func (s *Service) Recover(ctx context.Context, username, code, device string) (*
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrRejected
 	}
+
 	if err != nil {
 		return nil, err
 	}
+
 	a, err := fromRow(row)
 	if err != nil {
 		return nil, err
@@ -50,22 +42,16 @@ func (s *Service) Recover(ctx context.Context, username, code, device string) (*
 			if err != nil {
 				return err
 			}
+
 			if n == 0 {
 				return ErrRejected
 			}
-			left, err := q.CountRecoveryCodes(ctx, a.ID)
-			if err != nil {
-				return err
-			}
-			until := time.Now().Add(recoveryTime)
-			if left == 0 {
-				// With no codes left, a deadline could lock them out.
-				until = never
-			}
-			session, err = createSession(ctx, q, *a, device, &until)
+
+			session, err = createSession(ctx, q, *a, device, true)
 			return err
 		},
 	)
+
 	return session, err
 }
 
@@ -78,6 +64,7 @@ func (s *Service) NewRecoveryCodes(ctx context.Context, accountID string) ([]str
 			return err
 		},
 	)
+
 	return codes, err
 }
 
@@ -89,6 +76,7 @@ func replaceRecoveryCodes(ctx context.Context, q *sqlc.Queries, accountID string
 	if err := q.DeleteRecoveryCodes(ctx, accountID); err != nil {
 		return nil, err
 	}
+
 	codes := make([]string, RecoveryCodeCount)
 	for i := range codes {
 		codes[i] = newRecoveryCode()
@@ -99,33 +87,17 @@ func replaceRecoveryCodes(ctx context.Context, q *sqlc.Queries, accountID string
 			return nil, err
 		}
 	}
+
 	return codes, nil
 }
 
 func newRecoveryCode() string {
-	random := make([]byte, recoveryCodeLength)
-	if _, err := rand.Read(random); err != nil {
-		panic("account: no randomness: " + err.Error())
-	}
-	var b strings.Builder
-	for i, c := range random {
-		if i > 0 && i%recoveryCodeGroup == 0 {
-			b.WriteByte('-')
-		}
-		b.WriteByte(recoveryAlphabet[int(c)%len(recoveryAlphabet)])
-	}
-	return b.String()
+	t := rand.Text()
+	return t[:5] + "-" + t[5:10] + "-" + t[10:15] + "-" + t[15:20]
 }
 
 func normalizeCode(code string) string {
-	return strings.Map(
-		func(r rune) rune {
-			if strings.ContainsRune(recoveryAlphabet, r) {
-				return r
-			}
-			return -1
-		}, strings.ToUpper(code),
-	)
+	return strings.ToUpper(strings.NewReplacer("-", "", " ", "").Replace(strings.TrimSpace(code)))
 }
 
 func normalizeUsername(name string) string {

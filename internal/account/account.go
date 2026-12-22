@@ -3,7 +3,6 @@ package account
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -26,10 +25,7 @@ const (
 	sweepInterval = 15 * time.Minute
 )
 
-var (
-	ErrRejected    = errors.New("account: not accepted")
-	ErrLastPasskey = errors.New("account: can't remove the last passkey")
-)
+var ErrRejected = errors.New("account: not accepted")
 
 type Service struct {
 	db         *database.Database
@@ -42,6 +38,7 @@ type Account struct {
 	Username      string
 	CreatedAt     time.Time
 	DeletionDueAt *time.Time
+	TermsVersion  string
 }
 
 // overdue accounts count as gone, even before the next sweep deletes them.
@@ -54,7 +51,13 @@ func New(db *database.Database, baseURL, siteName string) (*Service, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse base URL: %w", err)
 	}
-	timeout := webauthn.TimeoutConfig{Enforce: true, Timeout: ceremonyTimeout, TimeoutUVD: ceremonyTimeout}
+
+	timeout := webauthn.TimeoutConfig{
+		Enforce:    true,
+		Timeout:    ceremonyTimeout,
+		TimeoutUVD: ceremonyTimeout,
+	}
+
 	wa, err := webauthn.New(
 		&webauthn.Config{
 			RPID:          u.Hostname(),
@@ -72,7 +75,12 @@ func New(db *database.Database, baseURL, siteName string) (*Service, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to set up passkeys: %w", err)
 	}
-	return &Service{db: db, webauthn: wa, ceremonies: newCeremonies()}, nil
+
+	return &Service{
+		db:         db,
+		webauthn:   wa,
+		ceremonies: newCeremonies(),
+	}, nil
 }
 
 func Exist(ctx context.Context, db *database.Database) (bool, error) {
@@ -85,13 +93,16 @@ func (s *Service) ByUsername(ctx context.Context, username string) (*Account, er
 	if err != nil {
 		return nil, err
 	}
+
 	a, err := fromRow(row)
 	if err != nil {
 		return nil, err
 	}
+
 	if a.DeletionDueAt != nil {
 		return nil, sql.ErrNoRows
 	}
+
 	return a, nil
 }
 
@@ -104,9 +115,11 @@ func (s *Service) ScheduleDeletion(ctx context.Context, accountID string) (time.
 			if err != nil {
 				return err
 			}
+
 			return q.DeleteOtherSessions(ctx, sqlc.DeleteOtherSessionsParams{AccountID: accountID, Keep: 0})
 		},
 	)
+
 	return due, err
 }
 
@@ -116,12 +129,12 @@ func (s *Service) Restore(ctx context.Context, accountID string) error {
 
 func (s *Service) AcceptTerms(ctx context.Context, accountID, version string) error {
 	return s.db.WriteQueries.AcceptTerms(
-		ctx, sqlc.AcceptTermsParams{AccountID: accountID, Version: version, AcceptedAt: formatTime(time.Now())},
+		ctx, sqlc.AcceptTermsParams{
+			ID:      accountID,
+			Version: &version,
+			Now:     new(formatTime(time.Now())),
+		},
 	)
-}
-
-func (s *Service) HasAcceptedTerms(ctx context.Context, accountID, version string) (bool, error) {
-	return s.db.ReadQueries.HasAcceptedTerms(ctx, sqlc.HasAcceptedTermsParams{AccountID: accountID, Version: version})
 }
 
 // RunSweeper doesn't need a Service, so deletions still happen when sign-in is off.
@@ -132,6 +145,7 @@ func RunSweeper(ctx context.Context, db *database.Database, onDelete func(pasteI
 		if err := sweep(ctx, db, time.Now(), onDelete); err != nil {
 			slog.WarnContext(ctx, "failed to sweep accounts", "err", err)
 		}
+
 		select {
 		case <-ctx.Done():
 			return
@@ -151,21 +165,26 @@ func sweep(ctx context.Context, db *database.Database, now time.Time, onDelete f
 			if pastes, err = q.DeletePastesOfDueAccounts(ctx, &formatted); err != nil {
 				return err
 			}
+
 			if accounts, err = q.DeleteDueAccounts(ctx, &formatted); err != nil {
 				return err
 			}
+
 			return q.DeleteExpiredSessions(ctx, sessionCutoff(now))
 		},
 	)
 	if err != nil {
 		return err
 	}
+
 	for _, id := range pastes {
 		onDelete(id)
 	}
+
 	if accounts > 0 {
 		slog.InfoContext(ctx, "deleted accounts", "accounts", accounts, "pastes", len(pastes))
 	}
+
 	return nil
 }
 
@@ -178,10 +197,12 @@ func inTx(ctx context.Context, db *database.Database, fn func(q *sqlc.Queries) e
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = tx.Rollback() }()
 	if err := fn(db.WriteQueries.WithTx(tx)); err != nil {
 		return err
 	}
+
 	return tx.Commit()
 }
 
@@ -190,27 +211,31 @@ func fromRow(row sqlc.Account) (*Account, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse created at: %w", err)
 	}
-	a := &Account{ID: row.ID, Username: row.Username, CreatedAt: created}
+
+	a := &Account{
+		ID:        row.ID,
+		Username:  row.Username,
+		CreatedAt: created,
+
+	}
 	if row.DeletionDueAt != nil {
 		due, err := time.Parse(time.RFC3339, *row.DeletionDueAt)
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse deletion due at: %w", err)
 		}
+
 		a.DeletionDueAt = &due
 	}
+
+	if row.TermsVersion != nil {
+		a.TermsVersion = *row.TermsVersion
+	}
+
 	return a, nil
 }
 
 func formatTime(t time.Time) string {
 	return t.UTC().Format(time.RFC3339)
-}
-
-func randomToken() string {
-	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
-		panic("account: no randomness: " + err.Error())
-	}
-	return hex.EncodeToString(b)
 }
 
 func hash(secret string) string {

@@ -3,12 +3,8 @@ package policy
 
 import (
 	"cmp"
-	"context"
-	"database/sql"
 	_ "embed"
-	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 	"strings"
 	"text/template"
@@ -16,8 +12,6 @@ import (
 
 	"github.com/dustin/go-humanize/english"
 	"github.com/yaps-sh/yaps/internal/config"
-	"github.com/yaps-sh/yaps/internal/database"
-	"github.com/yaps-sh/yaps/internal/database/sqlc"
 )
 
 //go:embed terms.md.tmpl
@@ -26,110 +20,11 @@ var termsTemplate string
 //go:embed privacy.md.tmpl
 var privacyTemplate string
 
-// Version is named after the date it takes effect, like 2027-01-31.
-type Version struct {
-	Name    string
+// Policies is what everyone has to accept. Changing Version asks them again.
+type Policies struct {
+	Version string
 	Terms   string
 	Privacy string
-}
-
-type Service struct {
-	db *database.Database
-	// latest may take effect in the future. Until then, previous is in force.
-	latest   Version
-	previous *Version
-	now      func() time.Time
-}
-
-// New stores the policies, so old versions stay readable.
-func New(ctx context.Context, db *database.Database, cfg *config.Config, accounts bool) (*Service, error) {
-	latest, err := render(cfg, accounts)
-	if err != nil {
-		return nil, err
-	}
-	s := &Service{db: db, latest: *latest, now: time.Now}
-
-	stored, err := db.ReadQueries.GetPolicyVersion(ctx, latest.Name)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return nil, fmt.Errorf("failed to read policy: %w", err)
-	}
-	if err == nil && latest.Name <= s.today() && (stored.Terms != latest.Terms || stored.Privacy != latest.Privacy) {
-		slog.WarnContext(
-			ctx, "the terms or privacy policy changed but policies.effective_date didn't, so nobody is asked to accept them again",
-			"policies.effective_date", latest.Name,
-		)
-	}
-	if err := db.WriteQueries.SavePolicyVersion(
-		ctx, sqlc.SavePolicyVersionParams{Version: latest.Name, Terms: latest.Terms, Privacy: latest.Privacy},
-	); err != nil {
-		return nil, fmt.Errorf("failed to store policy: %w", err)
-	}
-	if err := db.WriteQueries.DropPlannedPolicyVersions(
-		ctx, sqlc.DropPlannedPolicyVersionsParams{Today: s.today(), Latest: latest.Name},
-	); err != nil {
-		return nil, fmt.Errorf("failed to drop planned policies: %w", err)
-	}
-
-	if latest.Name > s.today() {
-		row, err := db.ReadQueries.GetPolicyInForce(ctx, s.today())
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return nil, fmt.Errorf("failed to read policy: %w", err)
-		}
-		if err == nil {
-			s.previous = &Version{Name: row.Version, Terms: row.Terms, Privacy: row.Privacy}
-		}
-	}
-	return s, nil
-}
-
-func (s *Service) today() string {
-	return s.now().UTC().Format(time.DateOnly)
-}
-
-// InForce returns the first version even before its date, because there is
-// nothing else to show.
-func (s *Service) InForce() Version {
-	if s.previous != nil && s.latest.Name > s.today() {
-		return *s.previous
-	}
-	return s.latest
-}
-
-func (s *Service) Upcoming() string {
-	if s.previous != nil && s.latest.Name > s.today() {
-		return s.latest.Name
-	}
-	return ""
-}
-
-// Get hides versions that never took effect.
-func (s *Service) Get(ctx context.Context, name string) (*Version, error) {
-	if name == s.latest.Name {
-		v := s.latest
-		return &v, nil
-	}
-	if name > s.today() {
-		return nil, sql.ErrNoRows
-	}
-	row, err := s.db.ReadQueries.GetPolicyVersion(ctx, name)
-	if err != nil {
-		return nil, err
-	}
-	return &Version{Name: row.Version, Terms: row.Terms, Privacy: row.Privacy}, nil
-}
-
-func (s *Service) Earlier(ctx context.Context, name string) ([]string, error) {
-	names, err := s.db.ReadQueries.ListPolicyVersions(ctx, s.today())
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	for _, n := range names {
-		if n < name {
-			out = append(out, n)
-		}
-	}
-	return out, nil
 }
 
 type fields struct {
@@ -144,11 +39,12 @@ type fields struct {
 	RateLimitMemory string
 }
 
-func render(cfg *config.Config, accounts bool) (*Version, error) {
+func New(cfg *config.Config, accounts bool) (*Policies, error) {
 	effective, err := time.Parse(time.DateOnly, cfg.Policies.EffectiveDate)
 	if err != nil {
 		return nil, fmt.Errorf("policies.effective_date: %w", err)
 	}
+
 	limits := cfg.HTTP.RateLimits
 	memory := time.Duration(max(limits.Create.Window, limits.Signup.Window, limits.Signin.Window))
 	f := fields{
@@ -163,16 +59,19 @@ func render(cfg *config.Config, accounts bool) (*Version, error) {
 		// The limiter also keeps the previous window.
 		RateLimitMemory: duration(2 * memory),
 	}
+
 	f.Operator = cmp.Or(f.Operator, "the operator of this instance")
 
-	v := &Version{Name: cfg.Policies.EffectiveDate}
-	if v.Terms, err = document(cfg.Policies.TermsFile, termsTemplate, f); err != nil {
+	p := &Policies{Version: cfg.Policies.EffectiveDate}
+	if p.Terms, err = document(cfg.Policies.TermsFile, termsTemplate, f); err != nil {
 		return nil, fmt.Errorf("terms of service: %w", err)
 	}
-	if v.Privacy, err = document(cfg.Policies.PrivacyFile, privacyTemplate, f); err != nil {
+
+	if p.Privacy, err = document(cfg.Policies.PrivacyFile, privacyTemplate, f); err != nil {
 		return nil, fmt.Errorf("privacy policy: %w", err)
 	}
-	return v, nil
+
+	return p, nil
 }
 
 func document(file, builtIn string, f fields) (string, error) {
@@ -182,12 +81,15 @@ func document(file, builtIn string, f fields) (string, error) {
 		if err != nil {
 			return "", err
 		}
+
 		name, text = file, string(content)
 	}
+
 	tmpl, err := template.New(name).Parse(text)
 	if err != nil {
 		return "", err
 	}
+
 	var b strings.Builder
 	err = tmpl.Execute(&b, f)
 	return b.String(), err

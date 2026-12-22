@@ -32,10 +32,12 @@ func (h *Handler) renderAbout() string {
 		Anonymous: h.anonymous.limits(),
 		Account:   h.authenticated.limits(),
 		Version:   h.buildInfo.Version,
+
 	}
 	if c := h.buildInfo.Commit; c != "none" {
 		f.Commit = c[:min(len(c), 7)]
 	}
+
 	if h.latestVersion != h.buildInfo.Version {
 		f.Latest = h.latestVersion
 	}
@@ -44,10 +46,12 @@ func (h *Handler) renderAbout() string {
 	if err := template.Must(template.New("about").Parse(aboutTemplate)).Execute(&b, f); err != nil {
 		panic("web: failed to fill in the about page: " + err.Error())
 	}
+
 	html, err := renderMarkdown(b.String())
 	if err != nil {
 		panic("web: failed to render the about page: " + err.Error())
 	}
+
 	return html
 }
 

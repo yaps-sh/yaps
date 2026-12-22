@@ -1,19 +1,11 @@
 package templates
 
-templ Policy(title, path, html string, earlier []string) {
+templ Policy(title, html string) {
 	@layout(siteName(ctx)+" - "+title, nil) {
 		<main class="page">
 			<div class="prose policy">
 				<h1>{ title }</h1>
 				@templ.Raw(html)
-				if len(earlier) > 0 {
-					<h2>Earlier versions</h2>
-					<ul>
-						for _, date := range earlier {
-							<li><a href={ templ.URL(path + "/" + date) }>{ formatDateString(date) }</a></li>
-						}
-					</ul>
-				}
 			</div>
 		</main>
 	}

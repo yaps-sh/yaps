@@ -29,7 +29,7 @@ type Handler struct {
 	// Nil when accounts are off.
 	accounts *account.Service
 	// Nil when policies are off.
-	policies      *policy.Service
+	policies      *policy.Policies
 	anonymous     tier
 	authenticated tier
 	cfg           *config.Config
@@ -62,6 +62,7 @@ func (h *Handler) tierOf(r *http.Request) tier {
 	if viewerID(r) != "" {
 		return h.authenticated
 	}
+
 	return h.anonymous
 }
 
@@ -93,7 +94,7 @@ type ErrorResponse struct {
 }
 
 func NewHandler(
-	pasteSvc *paste.Paste, accounts *account.Service, policies *policy.Service,
+	pasteSvc *paste.Paste, accounts *account.Service, policies *policy.Policies,
 	cfg *config.Config, bld build.Info, latestVersion string, ogCache *ogimage.Cache,
 ) *Handler {
 	h := &Handler{
@@ -117,6 +118,7 @@ func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
 		page(w, r, http.StatusOK, templates.TermsChanged(), "terms changed")
 		return
 	}
+
 	renderIndex(w, r, h.cfg.HTTP.BaseURL, h.tierOf(r).maxExpiry)
 }
 
@@ -205,15 +207,18 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 	if req.Visibility != nil && *req.Visibility != "" {
 		visibility = *req.Visibility
 	}
+
 	author := viewerID(r)
 	if author == "" && visibility != paste.Unlisted {
 		writeJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "sign in to create a private or public paste"})
 		return
 	}
+
 	if templates.ReadOnly(r.Context()) {
 		writeJSON(
 			w, http.StatusForbidden, ErrorResponse{Error: "Our policies have changed. Open the start page in a new tab to accept them, then try again."},
 		)
+
 		return
 	}
 
@@ -341,6 +346,7 @@ func (h *Handler) viewPaste(w http.ResponseWriter, r *http.Request, entry *paste
 			h.fail(w, r, "list who a paste is shared with", err)
 			return
 		}
+
 		owner = &templates.Owner{People: people}
 		if r.URL.Query().Has("notshared") {
 			owner.Message = fmt.Sprintf(
@@ -349,6 +355,7 @@ func (h *Handler) viewPaste(w http.ResponseWriter, r *http.Request, entry *paste
 			)
 		}
 	}
+
 	renderView(w, r, entry, chi.URLParam(r, "ext"), h.cfg.HTTP.BaseURL, notice, owner)
 }
 

@@ -155,16 +155,19 @@ func (c *Config) Validate() error {
 		if limit.MaxRequests < 0 {
 			return fmt.Errorf("http.ratelimits.%s.max_requests must be 0 (off) or more, got %d", name, limit.MaxRequests)
 		}
+
 		if limit.Window <= 0 {
 			return fmt.Errorf("http.ratelimits.%s.window must be greater than zero", name)
 		}
 	}
+
 	if err := validateContactURL(c.HTTP.ContactURL); err != nil {
 		return fmt.Errorf("http.contact_url: %w", err)
 	}
 	if err := c.validateAccounts(); err != nil {
 		return err
 	}
+
 	if err := c.validatePolicies(); err != nil {
 		return err
 	}
@@ -194,6 +197,7 @@ func validateContactURL(contact string) error {
 	if contact == "" {
 		return nil
 	}
+
 	u, err := url.Parse(contact)
 	switch {
 	case err != nil:
@@ -202,6 +206,7 @@ func validateContactURL(contact string) error {
 	case u.Scheme == "mailto" && u.Opaque != "":
 		return nil
 	}
+
 	return fmt.Errorf("must be a link like https://example.com/contact or mailto:you@example.com, got %q", contact)
 }
 
@@ -213,12 +218,15 @@ func (c *Config) validateAccounts() error {
 	default:
 		return fmt.Errorf("accounts.signups must be %q or %q, got %q", SignupsOpen, SignupsOff, c.Accounts.Signups)
 	}
+
 	if err := c.PasskeySupport(); err != nil {
 		return fmt.Errorf("accounts.signups is %q, but %w", c.Accounts.Signups, err)
 	}
+
 	if c.HTTP.ContactURL == "" {
 		return fmt.Errorf("accounts.signups is %q, so http.contact_url must be set for people to reach you", c.Accounts.Signups)
 	}
+
 	return nil
 }
 
@@ -229,16 +237,20 @@ func (c *Config) PasskeySupport() error {
 	if err != nil {
 		return err
 	}
+
 	host := u.Hostname()
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
 		return nil
 	}
+
 	if net.ParseIP(host) != nil {
 		return fmt.Errorf("passkeys need a domain name, and http.base_url (%s) is an IP address", c.HTTP.BaseURL)
 	}
+
 	if u.Scheme != "https" {
 		return fmt.Errorf("passkeys need HTTPS, and http.base_url (%s) doesn't use it", c.HTTP.BaseURL)
 	}
+
 	return nil
 }
 
@@ -246,12 +258,15 @@ func (c *Config) validatePolicies() error {
 	if !c.Policies.Enabled {
 		return nil
 	}
+
 	if _, err := time.Parse(time.DateOnly, c.Policies.EffectiveDate); err != nil {
 		return fmt.Errorf("policies.effective_date must be the date the terms take effect, like \"2027-01-31\", got %q", c.Policies.EffectiveDate)
 	}
+
 	if c.HTTP.ContactURL == "" {
 		return errors.New("policies are enabled, so http.contact_url must be set for people to reach you")
 	}
+
 	return nil
 }
 

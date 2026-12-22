@@ -23,11 +23,13 @@ func newService(t *testing.T) *Service {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { _ = db.Close(ctx) })
 	s, err := New(db, accounttest.BaseURL, "paste.example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return s
 }
 
@@ -37,10 +39,12 @@ func signUp(t *testing.T, s *Service, d *accounttest.Device) (*Session, []string
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	session, codes, err := s.FinishSignup(t.Context(), req.Ceremony, d.Create(t, req.Options), chrome, "2027-01-31")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return session, codes
 }
 
@@ -50,6 +54,7 @@ func signIn(t *testing.T, s *Service, d *accounttest.Device) (*Session, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return s.FinishSignin(t.Context(), req.Ceremony, d.Use(t, req.Options), chrome)
 }
 
@@ -72,6 +77,7 @@ func TestSignInRejects(t *testing.T) {
 	if _, err := s.FinishSignin(t.Context(), req.Ceremony, answer, chrome); err != nil {
 		t.Fatal(err)
 	}
+
 	_, err = s.FinishSignin(t.Context(), req.Ceremony, answer, chrome)
 	wantRejected(t, "same answer twice", err)
 
@@ -97,6 +103,7 @@ func TestRecoveryCodes(t *testing.T) {
 	if _, err := s.Recover(t.Context(), name, codes[0], chrome); err != nil {
 		t.Fatal(err)
 	}
+
 	_, err = s.Recover(t.Context(), name, codes[0], chrome)
 	wantRejected(t, "used code", err)
 
@@ -104,6 +111,7 @@ func TestRecoveryCodes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	_, err = s.Recover(t.Context(), name, codes[1], chrome)
 	wantRejected(t, "replaced code", err)
 	if _, err := s.Recover(t.Context(), name, fresh[7], chrome); err != nil {
@@ -125,13 +133,17 @@ func TestDeletion(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+
 	var deleted []string
-	onDelete := func(id string) { deleted = append(deleted, id) }
+	onDelete := func(id string) {
+		deleted = append(deleted, id)
+	}
 
 	due, err := s.ScheduleDeletion(t.Context(), a.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	_, _, err = s.Session(t.Context(), session.Token)
 	wantRejected(t, "session of a deleted account", err)
 	if _, err := s.ByUsername(t.Context(), a.Username); !errors.Is(err, sql.ErrNoRows) {
@@ -141,16 +153,20 @@ func TestDeletion(t *testing.T) {
 	if err := sweep(t.Context(), s.db, due.Add(-time.Minute), onDelete); err != nil {
 		t.Fatal(err)
 	}
+
 	again, err := signIn(t, s, device)
 	if err != nil || again.Account.DeletionDueAt == nil {
 		t.Fatalf("signing in before the time is up: %+v, %v", again, err)
 	}
+
 	if err := s.Restore(t.Context(), a.ID); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := sweep(t.Context(), s.db, due.Add(time.Minute), onDelete); err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err := s.ByUsername(t.Context(), a.Username); err != nil {
 		t.Errorf("restored account: %v", err)
 	}
@@ -159,12 +175,14 @@ func TestDeletion(t *testing.T) {
 	if err := sweep(t.Context(), s.db, due, onDelete); err != nil {
 		t.Fatal(err)
 	}
+
 	_, err = signIn(t, s, device)
 	wantRejected(t, "after the time is up", err)
 	if !slices.Equal(deleted, []string{"mine"}) {
 		t.Errorf("deleted pastes = %v", deleted)
 	}
-	for _, table := range []string{"passkey", "recovery_code", "session", "terms_acceptance", "paste"} {
+
+	for _, table := range []string{"passkey", "recovery_code", "session", "paste"} {
 		var n int
 		err := s.db.Writer().QueryRow("SELECT count(*) FROM "+table+" WHERE account_id = ?", a.ID).Scan(&n)
 		if err != nil || n != 0 {

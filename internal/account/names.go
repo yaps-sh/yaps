@@ -1,8 +1,7 @@
 package account
 
 import (
-	"crypto/rand"
-	"math/big"
+	"math/rand/v2"
 	"strings"
 )
 
@@ -38,21 +37,6 @@ var (
 	`)
 )
 
-// randomName uses more words as an instance runs out of short names.
-func randomName(words int) string {
-	parts := make([]string, 0, words)
-	for len(parts) < words-1 {
-		if w := pick(adjectives); len(parts) == 0 || parts[len(parts)-1] != w {
-			parts = append(parts, w)
-		}
-	}
-	return strings.Join(append(parts, pick(nouns)), "-")
-}
-
-func pick(words []string) string {
-	n, err := rand.Int(rand.Reader, big.NewInt(int64(len(words))))
-	if err != nil {
-		panic("account: no randomness: " + err.Error())
-	}
-	return words[n.Int64()]
+func randomName() string {
+	return adjectives[rand.IntN(len(adjectives))] + "-" + nouns[rand.IntN(len(nouns))]
 }

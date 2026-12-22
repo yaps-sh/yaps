@@ -72,6 +72,7 @@ func name(entry *paste.Entry) string {
 	if entry.Filename != nil {
 		h.Write([]byte(*entry.Filename))
 	}
+
 	h.Write([]byte{0})
 	h.Write([]byte(entry.DetectedLanguage))
 	return entry.ID + "." + hex.EncodeToString(h.Sum(nil)[:4])
@@ -112,6 +113,7 @@ func (c *Cache) Delete(id string) error {
 			err = rerr
 		}
 	}
+
 	s.mu.Unlock()
 	c.release(s, id)
 	if err != nil {

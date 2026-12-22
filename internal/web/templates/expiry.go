@@ -53,6 +53,7 @@ func formatExpiry(d time.Duration) string {
 	if years := d / (365 * day); years > 0 && d-years*365*day < 7*day {
 		return plural(int64(years), "year")
 	}
+
 	return formatExactDuration(d)
 }
 

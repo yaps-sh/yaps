@@ -13,8 +13,6 @@ type Site struct {
 	Accounts   bool
 	Signups    bool
 	Policies   bool
-	// TermsChange is the date new terms take effect, if that is still to come.
-	TermsChange string
 }
 
 type Page struct {

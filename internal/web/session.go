@@ -24,9 +24,10 @@ func (h *Handler) Session(next http.Handler) http.Handler {
 				ctx = context.WithValue(ctx, sessionKey{}, session)
 				if session.Account.DeletionDueAt == nil {
 					page.Username = session.Account.Username
-					page.ReadOnly = h.mustAcceptTerms(ctx, session.Account.ID)
+					page.ReadOnly = h.policies != nil && session.Account.TermsVersion != h.policies.Version
 				}
 			}
+
 			next.ServeHTTP(w, r.WithContext(templates.WithPage(ctx, page)))
 		},
 	)
@@ -36,10 +37,12 @@ func (h *Handler) loadSession(w http.ResponseWriter, r *http.Request) *account.S
 	if h.accounts == nil {
 		return nil
 	}
+
 	cookie, err := r.Cookie(h.cookieName())
 	if err != nil {
 		return nil
 	}
+
 	session, renewed, err := h.accounts.Session(r.Context(), cookie.Value)
 	switch {
 	case errors.Is(err, account.ErrRejected):
@@ -49,9 +52,11 @@ func (h *Handler) loadSession(w http.ResponseWriter, r *http.Request) *account.S
 		slog.ErrorContext(r.Context(), "failed to load session", "err", err)
 		return nil
 	}
+
 	if renewed {
 		h.setSessionCookie(w, cookie.Value)
 	}
+
 	return session
 }
 
@@ -64,6 +69,7 @@ func (h *Handler) cookieName() string {
 	if h.secure() {
 		return "__Host-" + sessionCookie
 	}
+
 	return sessionCookie
 }
 
@@ -73,6 +79,7 @@ func (h *Handler) setSessionCookie(w http.ResponseWriter, token string) {
 	if token == "" {
 		maxAge = -1
 	}
+
 	http.SetCookie(
 		w, &http.Cookie{
 			Name:     h.cookieName(),
@@ -92,6 +99,7 @@ func sessionOf(r *http.Request) *account.Session {
 	if s := anySessionOf(r); s != nil && s.Account.DeletionDueAt == nil {
 		return s
 	}
+
 	return nil
 }
 
@@ -104,6 +112,7 @@ func viewerID(r *http.Request) string {
 	if s := sessionOf(r); s != nil {
 		return s.Account.ID
 	}
+
 	return ""
 }
 
@@ -115,6 +124,7 @@ func signedIn(next http.Handler) http.Handler {
 				redirectToAsk(w, r, "/login")
 				return
 			}
+
 			next.ServeHTTP(w, r)
 		},
 	)
@@ -128,6 +138,7 @@ func confirmed(next http.Handler) http.Handler {
 				redirectToAsk(w, r, "/confirm")
 				return
 			}
+
 			next.ServeHTTP(w, r)
 		},
 	)
@@ -140,6 +151,7 @@ func mayAddPasskey(next http.Handler) http.Handler {
 				redirectToAsk(w, r, "/confirm")
 				return
 			}
+
 			next.ServeHTTP(w, r)
 		},
 	)
@@ -153,6 +165,7 @@ func acceptedTerms(next http.Handler) http.Handler {
 				http.Redirect(w, r, "/", http.StatusSeeOther)
 				return
 			}
+
 			next.ServeHTTP(w, r)
 		},
 	)
@@ -163,10 +176,12 @@ func redirectToAsk(w http.ResponseWriter, r *http.Request, page string) {
 		writeJSON(w, http.StatusForbidden, ErrorResponse{Error: "That took too long. Reload the page and try again."})
 		return
 	}
+
 	target := r.URL.RequestURI()
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		target = "/settings"
 	}
+
 	http.Redirect(w, r, page+"?next="+url.QueryEscape(target), http.StatusSeeOther)
 }
 
@@ -177,6 +192,7 @@ func localPath(next, fallback string) string {
 		strings.HasPrefix(next, "//") || strings.ContainsAny(next, "\\\r\n\t") {
 		return fallback
 	}
+
 	return next
 }
 
@@ -189,6 +205,7 @@ func (h *Handler) sameSite(next http.Handler) http.Handler {
 			slog.Warn("can't trust http.base_url for requests from this site", "err", err)
 		}
 	}
+
 	return http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
 			if err := protection.Check(r); err != nil {
@@ -198,6 +215,7 @@ func (h *Handler) sameSite(next http.Handler) http.Handler {
 					return
 				}
 			}
+
 			next.ServeHTTP(w, r)
 		},
 	)

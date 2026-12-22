@@ -33,6 +33,7 @@ func newInstance(t *testing.T) *instance {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	cfg.HTTP.BaseURL = accounttest.BaseURL
 	cfg.HTTP.ContactURL = "mailto:hi@example.com"
 	cfg.Accounts.Signups = config.SignupsOpen
@@ -40,15 +41,18 @@ func newInstance(t *testing.T) *instance {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { _ = db.Close(context.Background()) })
 	og, err := ogimage.NewCache(t.TempDir(), cfg.SiteName())
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	accounts, err := account.New(db, cfg.HTTP.BaseURL, cfg.SiteName())
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	handler := NewHandler(paste.New(db), accounts, nil, cfg, build.Current(), "", og).Router("", db.Ping)
 	return &instance{db: db, handler: handler}
 }
@@ -62,7 +66,12 @@ type browser struct {
 }
 
 func (in *instance) browser(t *testing.T) *browser {
-	return &browser{t: t, in: in, device: accounttest.NewDevice(), cookies: map[string]string{}}
+	return &browser{
+		t:       t,
+		in:      in,
+		device:  accounttest.NewDevice(),
+		cookies: map[string]string{},
+	}
 }
 
 func (b *browser) do(r *http.Request) *httptest.ResponseRecorder {
@@ -70,6 +79,7 @@ func (b *browser) do(r *http.Request) *httptest.ResponseRecorder {
 	for name, value := range b.cookies {
 		r.AddCookie(&http.Cookie{Name: name, Value: value})
 	}
+
 	w := httptest.NewRecorder()
 	b.in.handler.ServeHTTP(w, r)
 	for _, c := range w.Result().Cookies() {
@@ -79,6 +89,7 @@ func (b *browser) do(r *http.Request) *httptest.ResponseRecorder {
 			b.cookies[c.Name] = c.Value
 		}
 	}
+
 	return w
 }
 
@@ -101,6 +112,7 @@ func (b *browser) create(body fields) (*httptest.ResponseRecorder, CreatePasteRe
 	if err != nil {
 		b.t.Fatal(err)
 	}
+
 	w := b.do(httptest.NewRequest(http.MethodPost, "/api/v1/paste", strings.NewReader(string(encoded))))
 	var out CreatePasteResponse
 	_ = json.Unmarshal(w.Body.Bytes(), &out)
@@ -115,12 +127,15 @@ func (b *browser) passkey(answer func(*testing.T, any) []byte, options, action s
 		Ceremony string          `json:"ceremony"`
 		Options  json.RawMessage `json:"options"`
 	}
+
 	if err := json.Unmarshal(w.Body.Bytes(), &req); err != nil {
 		b.t.Fatal(err)
 	}
+
 	if form == nil {
 		form = url.Values{}
 	}
+
 	form.Set("ceremony", req.Ceremony)
 	form.Set("credential", string(answer(b.t, req.Options)))
 	return b.post(action, form)
@@ -134,6 +149,7 @@ func (b *browser) signUp() {
 	if name == nil {
 		b.t.Fatalf("no username on the page:\n%s", w.Body)
 	}
+
 	b.username = name[1]
 }
 
@@ -174,9 +190,11 @@ func TestSensitiveChangesAskForThePasskey(t *testing.T) {
 	if _, err := in.db.Writer().Exec("UPDATE session SET confirmed_at = '2026-01-01T00:00:00Z'"); err != nil {
 		t.Fatal(err)
 	}
+
 	for _, path := range []string{"/settings/delete", "/settings/recovery-codes", "/settings/passkeys/new"} {
 		wantRedirect(t, path, b.get(path), "/confirm?next="+url.QueryEscape(path))
 	}
+
 	wantRedirect(t, "delete", b.post("/settings/delete", url.Values{"username": {b.username}}), "/confirm?next=%2Fsettings")
 	wantStatus(t, "passkey options", b.post("/settings/passkeys/options", nil), http.StatusForbidden)
 
@@ -193,7 +211,12 @@ func TestWhoCanOpenAPaste(t *testing.T) {
 	stranger.signUp()
 
 	_, private := author.create(fields{"content": secret, "visibility": "private"})
-	_, burn := author.create(fields{"content": secret, "visibility": "private", "burn_after_read": true})
+	_, burn := author.create(fields{
+		"content":         secret,
+		"visibility":      "private",
+		"burn_after_read": true,
+	})
+
 	for _, id := range []string{private.ID, burn.ID} {
 		wantRedirect(t, "share", author.post("/"+id+"/people", url.Values{"username": {" " + friend.username + " "}}), "/"+id+"#sharing")
 	}
@@ -207,6 +230,7 @@ func TestWhoCanOpenAPaste(t *testing.T) {
 				}
 			}
 		}
+
 		wantStatus(t, "burn as a stranger", stranger.post("/"+id, nil), http.StatusNotFound)
 	}
 
@@ -214,22 +238,27 @@ func TestWhoCanOpenAPaste(t *testing.T) {
 		if !contains(b.get("/"+private.ID), secret) {
 			t.Errorf("the %s can't open the paste", name)
 		}
+
 		raw := b.get("/" + private.ID + "?view=raw")
 		if raw.Body.String() != secret || raw.Header().Get("Cache-Control") != "private, no-store" || raw.Header().Get("ETag") != "" {
 			t.Errorf("raw for the %s: %q %v", name, raw.Body, raw.Header())
 		}
+
 		wantStatus(t, "preview image", b.get("/"+private.ID+"/og.png"), http.StatusNotFound)
 	}
 
 	if !contains(author.get("/"+burn.ID), secret) {
 		t.Error("the author should see their burn paste without burning it")
 	}
+
 	if contains(friend.get("/"+burn.ID), secret) {
 		t.Error("a GET gave away a burn paste")
 	}
+
 	if !contains(friend.post("/"+burn.ID, nil), secret) {
 		t.Error("the friend can't read the burn paste")
 	}
+
 	wantStatus(t, "burned", author.get("/"+burn.ID), http.StatusNotFound)
 
 	wantRedirect(t, "unshare", author.post("/"+private.ID+"/people/remove", url.Values{"username": {friend.username}}), "/"+private.ID+"#sharing")
@@ -250,11 +279,13 @@ func TestOnlyTheAuthorCanChangeAPaste(t *testing.T) {
 		"visibility": {"visibility": {"public"}},
 		"delete":     nil,
 	}
+
 	for action, form := range changes {
 		wantStatus(t, action+" as a friend", friend.post("/"+entry.ID+"/"+action, form), http.StatusNotFound)
 		wantStatus(t, action+" on an anonymous paste", friend.post("/"+anonymous.ID+"/"+action, form), http.StatusNotFound)
 		wantStatus(t, action+" while signed out", in.browser(t).post("/"+entry.ID+"/"+action, form), http.StatusSeeOther)
 	}
+
 	wantRedirect(t, "share as a friend", friend.post("/"+entry.ID+"/people", url.Values{"username": {friend.username}}), "/"+entry.ID+"?notshared#sharing")
 
 	wantRedirect(t, "details", author.post("/"+entry.ID+"/details", changes["details"]), "/"+entry.ID)

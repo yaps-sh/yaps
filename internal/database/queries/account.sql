@@ -54,19 +54,13 @@ SET credential   = @credential,
     last_used_at = @now
 WHERE id = @id;
 
--- name: DeletePasskey :execrows
+-- name: DeletePasskey :exec
 -- Never deletes the last passkey, which would lock the person out.
 DELETE
 FROM passkey
 WHERE passkey.id = @id
   AND passkey.account_id = @account_id
   AND (SELECT count(*) FROM passkey AS other WHERE other.account_id = @account_id) > 1;
-
--- name: DeleteOtherPasskeys :exec
-DELETE
-FROM passkey
-WHERE account_id = @account_id
-  AND id != @keep;
 
 -- name: CreateRecoveryCode :exec
 INSERT INTO recovery_code (account_id, code_hash)
@@ -89,8 +83,8 @@ FROM recovery_code
 WHERE account_id = @account_id;
 
 -- name: CreateSession :one
-INSERT INTO session (token_hash, account_id, device, created_at, last_used_at, confirmed_at, recovering_until)
-VALUES (@token_hash, @account_id, @device, @now, @now, @now, @recovering_until)
+INSERT INTO session (token_hash, account_id, device, created_at, last_used_at, confirmed_at, recovering)
+VALUES (@token_hash, @account_id, @device, @now, @now, @now, @recovering)
 RETURNING *;
 
 -- name: GetSession :one
@@ -112,7 +106,7 @@ WHERE id = @id;
 
 -- name: FinishRecovery :exec
 UPDATE session
-SET recovering_until = NULL
+SET recovering = 0
 WHERE id = @id;
 
 -- name: ListSessions :many
@@ -140,9 +134,7 @@ FROM session
 WHERE last_used_at <= @cutoff;
 
 -- name: AcceptTerms :exec
-INSERT INTO terms_acceptance (account_id, version, accepted_at)
-VALUES (@account_id, @version, @accepted_at)
-ON CONFLICT DO NOTHING;
-
--- name: HasAcceptedTerms :one
-SELECT EXISTS (SELECT 1 FROM terms_acceptance WHERE account_id = @account_id AND version = @version);
+UPDATE account
+SET terms_version     = @version,
+    terms_accepted_at = @now
+WHERE id = @id;

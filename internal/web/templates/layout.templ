@@ -46,9 +46,6 @@ templ layout(title string, head templ.Component) {
 					}
 				</nav>
 			</header>
-			if date := siteFrom(ctx).TermsChange; date != "" {
-				<p class="site-notice">Our policies change on { formatDateString(date) }. Read the new <a href={ templ.URL("/terms/" + date) }>terms of service</a> and <a href={ templ.URL("/privacy/" + date) }>privacy policy</a>.</p>
-			}
 			if ReadOnly(ctx) && pageFrom(ctx).Path != "/" {
 				<p class="site-notice">Your account is read-only until you <a href="/">accept our new policies</a>.</p>
 			}

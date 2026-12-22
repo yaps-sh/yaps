@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"errors"
 	"time"
@@ -12,7 +13,6 @@ import (
 
 const (
 	confirmedFor = 10 * time.Minute
-	recoveryTime = time.Hour
 	// touchAfter avoids a database write on every request.
 	touchAfter = time.Hour
 )
@@ -25,8 +25,7 @@ type Session struct {
 	Device      string
 	LastUsedAt  time.Time
 	ConfirmedAt time.Time
-	// recoveringUntil is set after using a recovery code, until a passkey is added.
-	recoveringUntil time.Time
+	recovering  bool
 }
 
 func (s *Session) Confirmed() bool {
@@ -36,7 +35,7 @@ func (s *Session) Confirmed() bool {
 // MayAddPasskey also allows someone who used a recovery code, because they
 // can't confirm with the passkey they lost.
 func (s *Session) MayAddPasskey() bool {
-	return s.Confirmed() || time.Now().Before(s.recoveringUntil)
+	return s.Confirmed() || s.recovering
 }
 
 // Session reports renewed when the cookie needs a new expiry too.
@@ -48,26 +47,33 @@ func (s *Service) Session(ctx context.Context, token string) (session *Session, 
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, ErrRejected
 	}
+
 	if err != nil {
 		return nil, false, err
 	}
+
 	a, err := fromRow(row.Account)
 	if err != nil {
 		return nil, false, err
 	}
+
 	if a.overdue() {
 		return nil, false, ErrRejected
 	}
+
 	if session, err = sessionFromRow(row.Session, *a); err != nil {
 		return nil, false, err
 	}
+
 	if now.Sub(session.LastUsedAt) >= touchAfter {
 		if err := s.db.WriteQueries.TouchSession(ctx, sqlc.TouchSessionParams{ID: session.ID, Now: formatTime(now)}); err != nil {
 			return nil, false, err
 		}
+
 		session.LastUsedAt = now
 		renewed = true
 	}
+
 	return session, renewed, nil
 }
 
@@ -78,14 +84,17 @@ func (s *Service) Sessions(ctx context.Context, a Account) ([]Session, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	out := make([]Session, 0, len(rows))
 	for _, row := range rows {
 		session, err := sessionFromRow(row, a)
 		if err != nil {
 			return nil, err
 		}
+
 		out = append(out, *session)
 	}
+
 	return out, nil
 }
 
@@ -99,29 +108,31 @@ func (s *Service) EndOtherSessions(ctx context.Context, session *Session) error 
 	)
 }
 
-func createSession(ctx context.Context, q *sqlc.Queries, a Account, userAgent string, recoverUntil *time.Time) (*Session, error) {
-	token := randomToken()
-	var recoveringUntil *string
-	if recoverUntil != nil {
-		recoveringUntil = new(formatTime(*recoverUntil))
+func createSession(ctx context.Context, q *sqlc.Queries, a Account, userAgent string, recovering bool) (*Session, error) {
+	token := rand.Text()
+	var flag int64
+	if recovering {
+		flag = 1
 	}
+
 	row, err := q.CreateSession(
 		ctx, sqlc.CreateSessionParams{
-			TokenHash: hash(token),
-			AccountID: a.ID,
-			Device:    deviceName(userAgent),
-			Now:       formatTime(time.Now()),
-
-			RecoveringUntil: recoveringUntil,
+			TokenHash:  hash(token),
+			AccountID:  a.ID,
+			Device:     deviceName(userAgent),
+			Now:        formatTime(time.Now()),
+			Recovering: flag,
 		},
 	)
 	if err != nil {
 		return nil, err
 	}
+
 	session, err := sessionFromRow(row, a)
 	if err != nil {
 		return nil, err
 	}
+
 	session.Token = token
 	return session, nil
 }
@@ -131,17 +142,20 @@ func sessionFromRow(row sqlc.Session, a Account) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	confirmed, err := time.Parse(time.RFC3339, row.ConfirmedAt)
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{ID: row.ID, Account: a, Device: row.Device, LastUsedAt: used, ConfirmedAt: confirmed}
-	if row.RecoveringUntil != nil {
-		if s.recoveringUntil, err = time.Parse(time.RFC3339, *row.RecoveringUntil); err != nil {
-			return nil, err
-		}
-	}
-	return s, nil
+
+	return &Session{
+		ID:          row.ID,
+		Account:     a,
+		Device:      row.Device,
+		LastUsedAt:  used,
+		ConfirmedAt: confirmed,
+		recovering:  row.Recovering != 0,
+	}, nil
 }
 
 func sessionCutoff(now time.Time) string {
@@ -166,5 +180,6 @@ func truncate(s string) string {
 	if r := []rune(s); len(r) > 40 {
 		return string(r[:40])
 	}
+
 	return s
 }

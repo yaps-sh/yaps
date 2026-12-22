@@ -37,11 +37,13 @@ func (h *Handler) Router(changelog string, ping func(context.Context) error) htt
 	compressor := middleware.NewCompressor(
 		5, "text/html", "text/plain", "text/css", "text/javascript", "application/json",
 	)
+
 	compressor.SetEncoder(
 		"br", func(w io.Writer, level int) io.Writer {
 			return brotli.NewWriterLevel(w, level)
 		},
 	)
+
 	r.Use(compressor.Handler)
 	r.Use(h.SiteContext)
 
@@ -60,6 +62,7 @@ func (h *Handler) Router(changelog string, ping func(context.Context) error) htt
 			if h.accounts != nil {
 				h.accountRoutes(r)
 			}
+
 			if h.policies != nil {
 				h.policyRoutes(r)
 			}
@@ -123,7 +126,6 @@ func (h *Handler) accountRoutes(r chi.Router) {
 			r.Get("/settings", h.Settings)
 			r.Post("/settings/sessions/{session:[0-9]+}/end", h.EndSession)
 			r.Post("/settings/sessions/end-others", h.EndOtherSessions)
-			r.Get("/signup/backup", h.SecondPasskey)
 		},
 	)
 
@@ -142,8 +144,6 @@ func (h *Handler) accountRoutes(r chi.Router) {
 		func(r chi.Router) {
 			r.Use(signedIn, mayAddPasskey)
 
-			r.Get("/recover/passkey", h.RecoverPasskeyPage)
-			r.Post("/recover/passkey", h.RecoverPasskey)
 			r.Get("/settings/passkeys/new", h.NewPasskeyPage)
 			r.Post("/settings/passkeys/options", h.NewPasskeyOptions)
 			r.Post("/settings/passkeys", h.NewPasskey)
@@ -166,9 +166,7 @@ func (h *Handler) accountRoutes(r chi.Router) {
 
 func (h *Handler) policyRoutes(r chi.Router) {
 	r.Get("/terms", h.Terms)
-	r.Get("/terms/{version}", h.Terms)
 	r.Get("/privacy", h.Privacy)
-	r.Get("/privacy/{version}", h.Privacy)
 	if h.accounts != nil {
 		r.With(signedIn).Post("/terms/accept", h.AcceptTerms)
 	}

@@ -2,17 +2,18 @@ package account
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
+	"github.com/google/uuid"
+	"github.com/sumup/aaguids-go"
 	"github.com/yaps-sh/yaps/internal/database/sqlc"
 )
 
@@ -34,35 +35,52 @@ type user struct {
 	credentials []webauthn.Credential
 }
 
-func (u *user) WebAuthnID() []byte                         { return []byte(u.ID) }
-func (u *user) WebAuthnName() string                       { return u.Username }
-func (u *user) WebAuthnDisplayName() string                { return u.Username }
-func (u *user) WebAuthnCredentials() []webauthn.Credential { return u.credentials }
+func (u *user) WebAuthnID() []byte {
+	return []byte(u.ID)
+}
+
+func (u *user) WebAuthnName() string {
+	return u.Username
+}
+
+func (u *user) WebAuthnDisplayName() string {
+	return u.Username
+}
+
+func (u *user) WebAuthnCredentials() []webauthn.Credential {
+	return u.credentials
+}
 
 func (s *Service) loadUser(ctx context.Context, accountID string) (*user, error) {
 	row, err := s.db.ReadQueries.GetAccount(ctx, accountID)
 	if err != nil {
 		return nil, err
 	}
+
 	a, err := fromRow(row)
 	if err != nil {
 		return nil, err
 	}
+
 	if a.overdue() {
 		return nil, sql.ErrNoRows
 	}
+
 	rows, err := s.db.ReadQueries.ListPasskeys(ctx, accountID)
 	if err != nil {
 		return nil, err
 	}
+
 	u := &user{Account: *a}
 	for _, r := range rows {
 		var c webauthn.Credential
 		if err := json.Unmarshal([]byte(r.Credential), &c); err != nil {
 			return nil, fmt.Errorf("failed to read passkey: %w", err)
 		}
+
 		u.credentials = append(u.credentials, c)
 	}
+
 	return u, nil
 }
 
@@ -72,25 +90,24 @@ func (s *Service) BeginSignup(ctx context.Context) (*Request, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := Account{ID: randomToken()[:32], Username: name}
+
+	a := Account{ID: rand.Text(), Username: name}
 	return s.beginRegistration(kindSignup, &user{Account: a})
 }
 
 func (s *Service) freeName(ctx context.Context) (string, error) {
-	for attempt := range 20 {
-		words := 2
-		if attempt >= 5 {
-			words = 3
-		}
-		name := randomName(words)
+	for range 20 {
+		name := randomName()
 		_, err := s.db.ReadQueries.GetAccountByUsername(ctx, name)
 		if errors.Is(err, sql.ErrNoRows) {
 			return name, nil
 		}
+
 		if err != nil {
 			return "", err
 		}
 	}
+
 	return "", errors.New("account: no free username found")
 }
 
@@ -102,6 +119,7 @@ func (s *Service) FinishSignup(
 	if !ok {
 		return nil, nil, ErrRejected
 	}
+
 	credential, err := s.finishRegistration(&user{Account: c.account}, c, answer)
 	if err != nil {
 		return nil, nil, err
@@ -112,29 +130,42 @@ func (s *Service) FinishSignup(
 	err = s.inTx(
 		ctx, func(q *sqlc.Queries) error {
 			now := formatTime(time.Now())
-			err := q.CreateAccount(ctx, sqlc.CreateAccountParams{ID: c.account.ID, Username: c.account.Username, CreatedAt: now})
+			err := q.CreateAccount(ctx, sqlc.CreateAccountParams{
+				ID:        c.account.ID,
+				Username:  c.account.Username,
+				CreatedAt: now,
+			})
 			if err != nil {
 				return err
 			}
-			if err := storePasskey(ctx, q, c.account.ID, credential); err != nil {
+
+			if err := storePasskey(ctx, q, c.account.ID, credential, device); err != nil {
 				return err
 			}
+
 			if codes, err = replaceRecoveryCodes(ctx, q, c.account.ID); err != nil {
 				return err
 			}
+
 			if termsVersion != "" {
-				err := q.AcceptTerms(ctx, sqlc.AcceptTermsParams{AccountID: c.account.ID, Version: termsVersion, AcceptedAt: now})
+				err := q.AcceptTerms(ctx, sqlc.AcceptTermsParams{
+					ID:      c.account.ID,
+					Version: &termsVersion,
+					Now:     &now,
+				})
 				if err != nil {
 					return err
 				}
 			}
-			session, err = createSession(ctx, q, c.account, device, nil)
+
+			session, err = createSession(ctx, q, c.account, device, false)
 			return err
 		},
 	)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to create account: %w", err)
 	}
+
 	return session, codes, nil
 }
 
@@ -143,6 +174,7 @@ func (s *Service) BeginSignin() (*Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return s.request(ceremony{kind: kindSignin, data: *data}, options.Response)
 }
 
@@ -153,6 +185,7 @@ func (s *Service) FinishSignin(ctx context.Context, ceremonyID string, answer []
 	if !ok {
 		return nil, ErrRejected
 	}
+
 	parsed, err := protocol.ParseCredentialRequestResponseBytes(answer)
 	if err != nil {
 		return nil, rejected(err)
@@ -166,12 +199,14 @@ func (s *Service) FinishSignin(ctx context.Context, ceremonyID string, answer []
 			if lookupErr != nil {
 				return nil, lookupErr
 			}
+
 			return found, nil
 		}, c.data, parsed,
 	)
 	if lookupErr != nil && !errors.Is(lookupErr, sql.ErrNoRows) {
 		return nil, lookupErr
 	}
+
 	if err != nil {
 		return nil, rejected(err)
 	}
@@ -182,11 +217,13 @@ func (s *Service) FinishSignin(ctx context.Context, ceremonyID string, answer []
 			if err := usePasskey(ctx, q, credential); err != nil {
 				return err
 			}
+
 			var err error
-			session, err = createSession(ctx, q, found.Account, device, nil)
+			session, err = createSession(ctx, q, found.Account, device, false)
 			return err
 		},
 	)
+
 	return session, err
 }
 
@@ -195,11 +232,17 @@ func (s *Service) BeginConfirm(ctx context.Context, a Account) (*Request, error)
 	if err != nil {
 		return nil, err
 	}
+
 	options, data, err := s.webauthn.BeginLogin(u)
 	if err != nil {
 		return nil, err
 	}
-	return s.request(ceremony{kind: kindConfirm, account: a, data: *data}, options.Response)
+
+	return s.request(ceremony{
+		kind:    kindConfirm,
+		account: a,
+		data:    *data,
+	}, options.Response)
 }
 
 func (s *Service) FinishConfirm(ctx context.Context, session *Session, ceremonyID string, answer []byte) error {
@@ -207,23 +250,28 @@ func (s *Service) FinishConfirm(ctx context.Context, session *Session, ceremonyI
 	if !ok || c.account.ID != session.Account.ID {
 		return ErrRejected
 	}
+
 	u, err := s.loadUser(ctx, session.Account.ID)
 	if err != nil {
 		return err
 	}
+
 	parsed, err := protocol.ParseCredentialRequestResponseBytes(answer)
 	if err != nil {
 		return rejected(err)
 	}
+
 	credential, err := s.webauthn.ValidateLogin(u, c.data, parsed)
 	if err != nil {
 		return rejected(err)
 	}
+
 	return s.inTx(
 		ctx, func(q *sqlc.Queries) error {
 			if err := usePasskey(ctx, q, credential); err != nil {
 				return err
 			}
+
 			return q.ConfirmSession(ctx, sqlc.ConfirmSessionParams{ID: session.ID, Now: formatTime(time.Now())})
 		},
 	)
@@ -234,42 +282,33 @@ func (s *Service) BeginAddPasskey(ctx context.Context, a Account) (*Request, err
 	if err != nil {
 		return nil, err
 	}
+
 	return s.beginRegistration(kindAddPasskey, u)
 }
 
-// FinishAddPasskey with removeOthers also signs out every other device, for
-// someone who lost their passkey.
-func (s *Service) FinishAddPasskey(
-	ctx context.Context, session *Session, ceremonyID string, answer []byte, removeOthers bool,
-) error {
+func (s *Service) FinishAddPasskey(ctx context.Context, session *Session, ceremonyID string, answer []byte, device string) error {
 	c, ok := s.ceremonies.take(ceremonyID, kindAddPasskey)
 	if !ok || c.account.ID != session.Account.ID {
 		return ErrRejected
 	}
+
 	u, err := s.loadUser(ctx, session.Account.ID)
 	if err != nil {
 		return err
 	}
+
 	credential, err := s.finishRegistration(u, c, answer)
 	if err != nil {
 		return err
 	}
+
 	return s.inTx(
 		ctx, func(q *sqlc.Queries) error {
-			if err := storePasskey(ctx, q, u.ID, credential); err != nil {
+			if err := storePasskey(ctx, q, u.ID, credential, device); err != nil {
 				return err
 			}
-			if err := q.FinishRecovery(ctx, session.ID); err != nil {
-				return err
-			}
-			if !removeOthers {
-				return nil
-			}
-			err := q.DeleteOtherPasskeys(ctx, sqlc.DeleteOtherPasskeysParams{AccountID: u.ID, Keep: passkeyID(credential)})
-			if err != nil {
-				return err
-			}
-			return q.DeleteOtherSessions(ctx, sqlc.DeleteOtherSessionsParams{AccountID: u.ID, Keep: session.ID})
+
+			return q.FinishRecovery(ctx, session.ID)
 		},
 	)
 }
@@ -279,37 +318,31 @@ func (s *Service) Passkeys(ctx context.Context, accountID string) ([]Passkey, er
 	if err != nil {
 		return nil, err
 	}
+
 	out := make([]Passkey, 0, len(rows))
 	for _, r := range rows {
 		p := Passkey{ID: r.ID, Name: r.Name}
 		if p.CreatedAt, err = time.Parse(time.RFC3339, r.CreatedAt); err != nil {
 			return nil, err
 		}
+
 		if r.LastUsedAt != nil {
 			used, err := time.Parse(time.RFC3339, *r.LastUsedAt)
 			if err != nil {
 				return nil, err
 			}
+
 			p.LastUsedAt = &used
 		}
+
 		out = append(out, p)
 	}
+
 	return out, nil
 }
 
 func (s *Service) RemovePasskey(ctx context.Context, accountID, id string) error {
-	n, err := s.db.WriteQueries.DeletePasskey(ctx, sqlc.DeletePasskeyParams{ID: id, AccountID: accountID})
-	if err != nil || n > 0 {
-		return err
-	}
-	keys, err := s.Passkeys(ctx, accountID)
-	if err != nil {
-		return err
-	}
-	if slices.ContainsFunc(keys, func(p Passkey) bool { return p.ID == id }) {
-		return ErrLastPasskey
-	}
-	return nil // Already gone.
+	return s.db.WriteQueries.DeletePasskey(ctx, sqlc.DeletePasskeyParams{ID: id, AccountID: accountID})
 }
 
 func (s *Service) beginRegistration(kind ceremonyKind, u *user) (*Request, error) {
@@ -317,11 +350,17 @@ func (s *Service) beginRegistration(kind ceremonyKind, u *user) (*Request, error
 	for _, c := range u.credentials {
 		exclude = append(exclude, c.Descriptor())
 	}
+
 	options, data, err := s.webauthn.BeginRegistration(u, webauthn.WithExclusions(exclude))
 	if err != nil {
 		return nil, err
 	}
-	return s.request(ceremony{kind: kind, account: u.Account, data: *data}, options.Response)
+
+	return s.request(ceremony{
+		kind:    kind,
+		account: u.Account,
+		data:    *data,
+	}, options.Response)
 }
 
 func (s *Service) finishRegistration(u *user, c ceremony, answer []byte) (*webauthn.Credential, error) {
@@ -329,10 +368,12 @@ func (s *Service) finishRegistration(u *user, c ceremony, answer []byte) (*webau
 	if err != nil {
 		return nil, rejected(err)
 	}
+
 	credential, err := s.webauthn.CreateCredential(u, c.data, parsed)
 	if err != nil {
 		return nil, rejected(err)
 	}
+
 	return credential, nil
 }
 
@@ -341,6 +382,7 @@ func (s *Service) request(c ceremony, options any) (*Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return &Request{Ceremony: id, Options: options}, nil
 }
 
@@ -348,16 +390,17 @@ func passkeyID(c *webauthn.Credential) string {
 	return base64.RawURLEncoding.EncodeToString(c.ID)
 }
 
-func storePasskey(ctx context.Context, q *sqlc.Queries, accountID string, c *webauthn.Credential) error {
+func storePasskey(ctx context.Context, q *sqlc.Queries, accountID string, c *webauthn.Credential, userAgent string) error {
 	record, err := json.Marshal(c)
 	if err != nil {
 		return err
 	}
+
 	return q.CreatePasskey(
 		ctx, sqlc.CreatePasskeyParams{
 			ID:         passkeyID(c),
 			AccountID:  accountID,
-			Name:       passkeyName(c),
+			Name:       passkeyName(c, userAgent),
 			Credential: string(record),
 			CreatedAt:  formatTime(time.Now()),
 		},
@@ -369,8 +412,13 @@ func usePasskey(ctx context.Context, q *sqlc.Queries, c *webauthn.Credential) er
 	if err != nil {
 		return err
 	}
+
 	now := formatTime(time.Now())
-	return q.UsePasskey(ctx, sqlc.UsePasskeyParams{ID: passkeyID(c), Credential: string(record), Now: &now})
+	return q.UsePasskey(ctx, sqlc.UsePasskeyParams{
+		ID:         passkeyID(c),
+		Credential: string(record),
+		Now:        &now,
+	})
 }
 
 func rejected(err error) error {
@@ -378,39 +426,22 @@ func rejected(err error) error {
 	if errors.As(err, &detail) && detail.DevInfo != "" {
 		return fmt.Errorf("%w: %s: %s", ErrRejected, detail.Details, detail.DevInfo)
 	}
+
 	return fmt.Errorf("%w: %v", ErrRejected, err)
 }
 
-// From https://github.com/passkeydeveloper/passkey-authenticator-aaguids.
-var passkeyProviders = map[string]string{
-	"fbfc3007154e4ecc8c0b6e020557d7bd": "Apple Passwords",
-	"dd4ec289e01d41c9bb8970fa845d4bf2": "iCloud Keychain",
-	"ea9b8d664d011d213ce4b6b48cb575d4": "Google Password Manager",
-	"adce000235bcc60a648b0b25f1f05503": "Chrome on Mac",
-	"771b48fdd3d44f749232fc157ab0507a": "Edge on Mac",
-	"08987058cadc4b81b6e130de50dcbe96": "Windows Hello",
-	"9ddd1817af5a4672a2b93e3dd95000a9": "Windows Hello",
-	"6028b017b1d44c02b4b3afcdafc96bb2": "Windows Hello",
-	"d345266801fd4c12926c83a4204853aa": "Microsoft Password Manager",
-	"53414d53554e47000000000000000000": "Samsung Pass",
-	"bada5566a7aa401fbd9645619a55120d": "1Password",
-	"d548826e79b4db40a3d811116f7e8349": "Bitwarden",
-	"531126d6e717415c93203d9aa6981239": "Dashlane",
-	"b84e404815dc4dd08640f4f60813c8af": "NordPass",
-	"0ea242b443c44a1b8b17dd6d0b6baec6": "Keeper",
-	"f38095407f1449c1a8b38f813b225541": "Enpass",
-	"b78a0a556ef8d246a042ba0f6d55050c": "LastPass",
-	"50726f746f6e5061737350726f746f6e": "Proton Pass",
-	"fdb141b25d84443e8a354698c205a502": "KeePassXC",
-	"eaecdef21c3156348639f1cbd9c00a08": "KeePassDX",
-}
+// passkeyName returns where the passkey is kept, like "1Password", or the
+// browser that made it if that isn't known.
+func passkeyName(c *webauthn.Credential, userAgent string) string {
+	id, err := uuid.FromBytes(c.Authenticator.AAGUID)
+	if err != nil {
+		return deviceName(userAgent)
+	}
 
-func passkeyName(c *webauthn.Credential) string {
-	if name, ok := passkeyProviders[hex.EncodeToString(c.Authenticator.AAGUID)]; ok {
-		return name
+	provider, err := aaguids.GetMetadata(id.String())
+	if err != nil {
+		return deviceName(userAgent)
 	}
-	if slices.Contains(c.Transport, protocol.USB) || slices.Contains(c.Transport, protocol.NFC) {
-		return "Security key"
-	}
-	return "Passkey"
+
+	return provider.Name
 }

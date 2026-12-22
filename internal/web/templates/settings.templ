@@ -19,14 +19,7 @@ func passkeyDates(p account.Passkey, now time.Time) string {
 	if p.LastUsedAt == nil {
 		return s + "Not used yet"
 	}
-	return s + "Last used " + lowerFirst(timeAgo(*p.LastUsedAt, now))
-}
-
-func lowerFirst(s string) string {
-	if s == "Just now" {
-		return "just now"
-	}
-	return s
+	return s + "Last used " + timeAgo(*p.LastUsedAt, now)
 }
 
 templ Settings(d SettingsData) {
@@ -64,7 +57,7 @@ templ Settings(d SettingsData) {
 								if s.ID == d.Session.ID {
 									<span>{ s.Device }<span class="small">This device</span></span>
 								} else {
-									<span>{ s.Device }<span class="small">Last used { lowerFirst(timeAgo(s.LastUsedAt, time.Now())) }</span></span>
+									<span>{ s.Device }<span class="small">Last used { timeAgo(s.LastUsedAt, time.Now()) }</span></span>
 									<form method="post" action={ templ.URL(fmt.Sprintf("/settings/sessions/%d/end", s.ID)) }>
 										<button class="quiet underline" aria-label={ "Sign out " + s.Device }>Sign out</button>
 									</form>
@@ -86,14 +79,13 @@ templ Settings(d SettingsData) {
 	}
 }
 
-templ RemovePasskey(p account.Passkey, message string) {
+templ RemovePasskey(p account.Passkey) {
 	@layout(siteName(ctx)+" - remove passkey", nil) {
 		<main class="page">
 			<div class="prose stack">
 				<h1>Remove this passkey?</h1>
 				<p>{ p.Name }. { passkeyDates(p, time.Now()) }.</p>
 				<p>It can't sign you in anymore. You can also delete it from the device or password manager it's saved in.</p>
-				@formError(message)
 				<div class="row">
 					<form method="post"><button class="btn danger">Remove passkey</button></form>
 					<a href="/settings" class="quiet">Cancel</a>

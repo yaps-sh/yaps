@@ -141,6 +141,7 @@ func run() error {
 			slog.Warn("ogimage: cache delete failed", "id", id, "err", err)
 		}
 	}
+
 	pasteSvc.SetDeleteHook(deleteImages)
 	go pasteSvc.StartReaper(ctx, 0)
 
@@ -165,9 +166,9 @@ func run() error {
 	}
 	go account.RunSweeper(ctx, db, deleteImages)
 
-	var policies *policy.Service
+	var policies *policy.Policies
 	if cfg.Policies.Enabled {
-		if policies, err = policy.New(ctx, db, cfg, accounts != nil); err != nil {
+		if policies, err = policy.New(cfg, accounts != nil); err != nil {
 			return fmt.Errorf("set up policies: %w", err)
 		}
 	}
@@ -220,11 +221,13 @@ func newAccounts(ctx context.Context, db *database.Database, cfg *config.Config)
 		if err != nil || !exist {
 			return nil, err
 		}
+
 		if err := cfg.PasskeySupport(); err != nil {
 			slog.Warn("nobody can sign in, because passkeys don't work on this http.base_url", "err", err)
 			return nil, nil
 		}
 	}
+
 	return account.New(db, cfg.HTTP.BaseURL, cfg.SiteName())
 }
 

@@ -32,6 +32,7 @@ func (d *Device) Create(t *testing.T, options any) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	d.userHandle = []byte(parsed.UserID)
 	d.rp.Origin = d.Origin
 	return []byte(virtualwebauthn.CreateAttestationResponse(d.rp, d.authenticator(), d.credential, *parsed))
@@ -43,6 +44,7 @@ func (d *Device) Use(t *testing.T, options any) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	d.rp.Origin = d.Origin
 	d.credential.Counter++
 	return []byte(virtualwebauthn.CreateAssertionResponse(d.rp, d.authenticator(), d.credential, *parsed))
@@ -60,5 +62,6 @@ func toJSON(t *testing.T, v any) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return string(b)
 }

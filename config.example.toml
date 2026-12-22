@@ -53,8 +53,8 @@ signups = "off"
 [policies]
 enabled = false
 
-# The date the terms take effect. Change it when you change the terms in a way that matters. Until that date the site links
-# to the new terms, and from then on accounts are read-only until the person accepts them.
+# The date the terms take effect, shown on both pages. Change it when you change them in a way that matters: accounts are
+# then read-only until the person accepts the new version.
 #effective_date = "2027-01-31"
 
 # Who runs this instance. Defaults to "the operator of this instance".

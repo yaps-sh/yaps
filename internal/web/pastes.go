@@ -14,13 +14,8 @@ import (
 )
 
 func pageNumber(r *http.Request) int {
-	// Keeps the offset from overflowing.
-	const last = 1_000_000
-	n, err := strconv.Atoi(r.URL.Query().Get("page"))
-	if err != nil {
-		return 1
-	}
-	return min(max(n, 1), last)
+	n, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	return max(n, 1)
 }
 
 func (h *Handler) OwnPastes(w http.ResponseWriter, r *http.Request) {
@@ -30,6 +25,7 @@ func (h *Handler) OwnPastes(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, "list pastes", err)
 		return
 	}
+
 	page(w, r, http.StatusOK, templates.OwnPastes(list, filter), "own pastes")
 }
 
@@ -39,6 +35,7 @@ func (h *Handler) SharedPastes(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, "list shared pastes", err)
 		return
 	}
+
 	page(w, r, http.StatusOK, templates.SharedPastes(list), "shared pastes")
 }
 
@@ -48,15 +45,18 @@ func (h *Handler) Profile(w http.ResponseWriter, r *http.Request) {
 		h.NotFound(w, r)
 		return
 	}
+
 	if err != nil {
 		h.fail(w, r, "load profile", err)
 		return
 	}
+
 	list, err := h.pasteSvc.ListPublic(r.Context(), a.ID, pageNumber(r))
 	if err != nil {
 		h.fail(w, r, "list public pastes", err)
 		return
 	}
+
 	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 	writeTempl(w, r, templates.Profile(a.Username, a.CreatedAt, list), "profile")
 }
@@ -65,24 +65,29 @@ func (h *Handler) EditPaste(w http.ResponseWriter, r *http.Request) {
 	if !form(w, r) {
 		return
 	}
+
 	var filename *string
 	if name := strings.TrimSpace(r.PostForm.Get("filename")); name != "" {
 		filename = &name
 	}
+
 	language := r.PostForm.Get("language")
 	check := h.authenticated.validator
 	if check.Var(filename, "omitempty,max=255,no_control") != nil || check.Var(language, "omitempty,language") != nil {
 		http.Error(w, "invalid filename or language", http.StatusBadRequest)
 		return
 	}
+
 	if language != "" {
 		language = paste.LookupLanguage(language).Config().Name
 	}
+
 	id := chi.URLParam(r, "id")
 	err := h.pasteSvc.Edit(r.Context(), id, viewerID(r), filename, language)
 	if err == nil {
 		h.dropImages(r, id)
 	}
+
 	h.changed(w, r, "/"+id, err)
 }
 
@@ -90,6 +95,7 @@ func (h *Handler) SetVisibility(w http.ResponseWriter, r *http.Request) {
 	if !form(w, r) {
 		return
 	}
+
 	visibility := r.PostForm.Get("visibility")
 	next := "/" + chi.URLParam(r, "id")
 	switch visibility {
@@ -100,11 +106,13 @@ func (h *Handler) SetVisibility(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid visibility", http.StatusBadRequest)
 		return
 	}
+
 	id := chi.URLParam(r, "id")
 	err := h.pasteSvc.SetVisibility(r.Context(), id, viewerID(r), visibility)
 	if err == nil && visibility == paste.Private {
 		h.dropImages(r, id)
 	}
+
 	h.changed(w, r, next, err)
 }
 
@@ -118,6 +126,7 @@ func (h *Handler) SharePaste(w http.ResponseWriter, r *http.Request) {
 	if !form(w, r) {
 		return
 	}
+
 	id := chi.URLParam(r, "id")
 	username := strings.ToLower(strings.TrimSpace(r.PostForm.Get("username")))
 	err := h.pasteSvc.Share(r.Context(), id, viewerID(r), username)
@@ -125,6 +134,7 @@ func (h *Handler) SharePaste(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/"+id+"?notshared#sharing", http.StatusSeeOther)
 		return
 	}
+
 	h.changed(w, r, "/"+id+"#sharing", err)
 }
 
@@ -132,6 +142,7 @@ func (h *Handler) UnsharePaste(w http.ResponseWriter, r *http.Request) {
 	if !form(w, r) {
 		return
 	}
+
 	id := chi.URLParam(r, "id")
 	h.changed(w, r, "/"+id+"#sharing", h.pasteSvc.Unshare(r.Context(), id, viewerID(r), r.PostForm.Get("username")))
 }
