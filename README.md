@@ -23,7 +23,7 @@ because of its simplicity and ease of use. I also wanted some more features on t
 2. Copy the [`config.toml`](./config.example.toml)
 3. Run: `./yaps`
 
-By default, YAPS listens on `:3000` and stores its database at `data/yaps.db`. See [config](./config.example.toml) for
+By default, YAPS listens on `:3000` (`http.listen_addr`) and stores its database at `data/yaps.db`. See [config](./config.example.toml) for
 more configuration options.
 
 ## Contributing

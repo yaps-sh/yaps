@@ -1,11 +1,18 @@
+# Every setting YAPS has, set to its default. Copy this to config.toml and change what you need. Anything you leave out
+# keeps its default.
+
 [database]
 path = "data/yaps.db"
 
 [http]
-base_url = "https://yaps.sh"
+# The address and port to listen on. ":3000" listens on every interface, "127.0.0.1:3000" only on this machine.
+listen_addr = ":3000"
+
+# The public address of your instance. Paste links are built from it, so change this before sharing any.
+base_url = "http://localhost:3000"
 
 # Name shown in page titles, link previews, the top bar and OG images. Defaults to the host of base_url.
-#site_name = "yaps.sh"
+#site_name = "paste.example.com"
 
 # The header your reverse proxy puts the visitor's IP in. Leave it unset if nothing is in front of YAPS. If there is a
 # proxy and this isn't set, every visitor shares one rate limit. Only use a header that the proxy always overwrites,
@@ -28,8 +35,9 @@ id_length = 10
 
 [paste.defaults.anonymous]
 expiry_length = "720h" # 30 days in hours
-max_size = "50KB"
+max_size = "512KB"
 
+# Not used yet. These will apply to signed-in users once accounts exist.
 [paste.defaults.authenticated]
 expiry_length = "8765h" # Roughly 1 year in hours
-max_size = "150KB"
+max_size = "2MB"
