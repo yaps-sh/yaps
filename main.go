@@ -22,7 +22,6 @@ import (
 	"github.com/yaps-sh/yaps/internal/database"
 	"github.com/yaps-sh/yaps/internal/ogimage"
 	"github.com/yaps-sh/yaps/internal/paste"
-	"github.com/yaps-sh/yaps/internal/ratelimit"
 	"github.com/yaps-sh/yaps/internal/web"
 )
 
@@ -181,7 +180,7 @@ func run() error {
 
 	createLimit := func(next http.Handler) http.Handler { return next }
 	if limit := cfg.HTTP.RateLimits.Create; limit.MaxRequests > 0 {
-		createLimit = web.RateLimit(ratelimit.New(limit.MaxRequests, time.Duration(limit.Window)))
+		createLimit = web.RateLimit(limit.MaxRequests, time.Duration(limit.Window))
 	}
 
 	r.Route(

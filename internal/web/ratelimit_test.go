@@ -8,14 +8,13 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5/middleware"
-	"github.com/yaps-sh/yaps/internal/ratelimit"
 )
 
 func TestRateLimit(t *testing.T) {
 	const header = "X-Real-IP"
 	calls := 0
 	h := middleware.ClientIPFromHeader(header)(
-		RateLimit(ratelimit.New(1, time.Hour))(
+		RateLimit(1, time.Hour)(
 			http.HandlerFunc(func(http.ResponseWriter, *http.Request) { calls++ }),
 		),
 	)
@@ -63,17 +62,29 @@ func TestRateLimit(t *testing.T) {
 	}
 }
 
-func TestFormatWait(t *testing.T) {
-	for d, want := range map[time.Duration]string{
-		500 * time.Millisecond: "1 second",
-		45 * time.Second:       "45 seconds",
-		time.Minute:            "60 seconds",
-		61 * time.Second:       "2 minutes",
-		time.Hour:              "60 minutes",
-		25 * time.Hour:         "25 hours",
-	} {
-		if got := formatWait(d); got != want {
-			t.Errorf("formatWait(%v) = %q, want %q", d, got, want)
+func TestRateLimitGroupsAddresses(t *testing.T) {
+	tests := []struct {
+		name, first, second string
+		shared              bool
+	}{
+		{"same IPv6 /64", "[2001:db8::1]:1", "[2001:db8::ffff:2]:1", true},
+		{"different IPv6 /64", "[2001:db8::1]:1", "[2001:db8:0:1::1]:1", false},
+		{"IPv4 mapped to IPv6", "192.0.2.1:1", "[::ffff:192.0.2.1]:1", true},
+		{"IPv6 zone", "[fe80::1%eth0]:1", "[fe80::1%eth1]:1", true},
+		{"same IPv4, other port", "192.0.2.1:1", "192.0.2.1:2", true},
+		{"neighbouring IPv4", "192.0.2.1:1", "192.0.2.2:1", false},
+	}
+	for _, tt := range tests {
+		h := RateLimit(1, time.Hour)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+		var w *httptest.ResponseRecorder
+		for _, addr := range []string{tt.first, tt.second} {
+			r := httptest.NewRequest(http.MethodPost, "/api/v1/paste", nil)
+			r.RemoteAddr = addr
+			w = httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+		}
+		if limited := w.Code == http.StatusTooManyRequests; limited != tt.shared {
+			t.Errorf("%s: shared limit = %v, want %v", tt.name, limited, tt.shared)
 		}
 	}
 }
