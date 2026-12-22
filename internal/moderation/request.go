@@ -7,7 +7,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/yaps-sh/yaps/internal/database/sqlc"
@@ -272,8 +271,13 @@ func (s *Service) PrepareFile(ctx context.Context, actor string, r *DataRequest)
 				return nil, err
 			}
 
+			stillAllowed := make(map[string]bool, len(allowed))
+			for _, id := range allowed {
+				stillAllowed[id] = true
+			}
+
 			for _, id := range pastes {
-				if !slices.Contains(allowed, id) {
+				if !stillAllowed[id] {
 					return nil, ErrPastesChanged
 				}
 			}
