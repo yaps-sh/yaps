@@ -8,7 +8,7 @@ import (
 )
 
 func TestTruncateToWidth(t *testing.T) {
-	face, err := newFace(regularFont, 22)
+	face, err := newFace(monoRegular, 22)
 	if err != nil {
 		t.Fatal(err)
 	}

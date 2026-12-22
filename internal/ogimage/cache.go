@@ -37,7 +37,7 @@ type Cache struct {
 // designVersion is part of every cached file name. Bump it whenever Generate's
 // output changes, so images rendered by an older design are regenerated
 // instead of being served until their paste expires.
-const designVersion = "v2"
+const designVersion = "v3"
 
 func NewCache(dir, siteName string) (*Cache, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {

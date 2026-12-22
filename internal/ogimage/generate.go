@@ -14,8 +14,8 @@ import (
 
 	"github.com/alecthomas/chroma/v3"
 	"github.com/alecthomas/chroma/v3/lexers"
-	"github.com/alecthomas/chroma/v3/styles"
 	"github.com/dustin/go-humanize"
+	"github.com/yaps-sh/yaps/internal/codestyle"
 	"github.com/yaps-sh/yaps/internal/paste"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
@@ -23,18 +23,18 @@ import (
 )
 
 // The "window card" design: the paste sits in an editor-style card with its
-// filename, a language pill, line numbers and syntax colors, above a footer
-// with the site name and stats. Link previews (Discord, Slack) shrink the
+// filename, language, line numbers and syntax colors, above a footer with the
+// site name and stats. Link previews (Discord, Slack) shrink the
 // 1200x630 image to roughly a third of its size, so every size here is chosen
 // to stay legible at that scale.
 
 var (
-	//go:embed assets/IBMPlexMono-Regular.ttf
-	plexRegularTTF []byte
-	//go:embed assets/IBMPlexMono-Medium.ttf
-	plexMediumTTF []byte
-	//go:embed assets/IBMPlexMono-SemiBold.ttf
-	plexSemiBoldTTF []byte
+	//go:embed assets/GeistMono-Regular.ttf
+	monoRegularTTF []byte
+	//go:embed assets/GeistMono-Medium.ttf
+	monoMediumTTF []byte
+	//go:embed assets/Geist-Medium.ttf
+	sansMediumTTF []byte
 )
 
 const (
@@ -57,34 +57,28 @@ const (
 	// at most ~400 characters, so this is plenty and keeps a huge one-line
 	// paste from being highlighted in full.
 	maxPreviewBytes = 4096
-	maxPillTextW    = 320
+	maxLangW        = 320
 
 	footerBaseline = 565
 	siteNameGap    = 32
-
-	styleName = "nord"
 )
 
+// The dark theme of web/static/app.css.
 var (
-	colBg       = rgb(0x0d0f12)
-	colGlow     = rgb(0x2a2113)
-	colCard     = rgb(0x14171c)
-	colCardEdge = rgb(0x2a2f36)
-	colDivider  = rgb(0x22262b)
-	colDot      = rgb(0x2e333a)
-	colAccent   = rgb(0xf0a83c)
-	colFg       = rgb(0xe8e6e3)
-	colFgMuted  = rgb(0x8b8f96)
-	colFgFaint  = rgb(0x565a61)
-	colLineNum  = rgb(0x3b4048)
+	colBg      = rgb(0x121314)
+	colCard    = rgb(0x1e2022)
+	colLine    = rgb(0x2f3235)
+	colFg      = rgb(0xe6e6e6)
+	colFgMuted = rgb(0x94979c)
+	colLineNum = rgb(0x6c6f74)
 )
 
 var (
 	cardRect = image.Rect(pageMarginX, cardTop, imgWidth-pageMarginX, cardBottom)
 
-	regularFont  = mustParseFont("IBM Plex Mono Regular", plexRegularTTF)
-	mediumFont   = mustParseFont("IBM Plex Mono Medium", plexMediumTTF)
-	semiBoldFont = mustParseFont("IBM Plex Mono SemiBold", plexSemiBoldTTF)
+	monoRegular = mustParseFont("Geist Mono Regular", monoRegularTTF)
+	monoMedium  = mustParseFont("Geist Mono Medium", monoMediumTTF)
+	sansMedium  = mustParseFont("Geist Medium", sansMediumTTF)
 )
 
 func mustParseFont(name string, ttf []byte) *opentype.Font {
@@ -106,7 +100,7 @@ func newFace(f *opentype.Font, size float64) (font.Face, error) {
 }
 
 type faces struct {
-	code, title, pill, brand, stats font.Face
+	code, title, brand, facts font.Face
 }
 
 func loadFaces() (*faces, error) {
@@ -119,11 +113,10 @@ func loadFaces() (*faces, error) {
 		font *opentype.Font
 		size float64
 	}{
-		{&fs.code, regularFont, codeSize},
-		{&fs.title, mediumFont, 26},
-		{&fs.pill, semiBoldFont, 20},
-		{&fs.brand, semiBoldFont, 26},
-		{&fs.stats, mediumFont, 22},
+		{&fs.code, monoRegular, codeSize},
+		{&fs.title, monoMedium, 26},
+		{&fs.brand, monoMedium, 28},
+		{&fs.facts, sansMedium, 24},
 	} {
 		if *f.dst, err = newFace(f.font, f.size); err != nil {
 			return nil, fmt.Errorf("ogimage: new face: %w", err)
@@ -139,12 +132,12 @@ func Generate(entry *paste.Entry, siteName string) ([]byte, error) {
 	}
 
 	img := image.NewRGBA(image.Rect(0, 0, imgWidth, imgHeight))
-	drawBackground(img)
+	fillRect(img, img.Bounds(), colBg)
 
 	// Card with a 1px edge.
-	fillRoundedRect(img, cardRect, cardRadius, colCardEdge)
+	fillRoundedRect(img, cardRect, cardRadius, colLine)
 	fillRoundedRect(img, cardRect.Inset(1), cardRadius-1, colCard)
-	fillRect(img, image.Rect(cardRect.Min.X+1, cardRect.Min.Y+titleBarH, cardRect.Max.X-1, cardRect.Min.Y+titleBarH+1), colDivider)
+	fillRect(img, image.Rect(cardRect.Min.X+1, cardRect.Min.Y+titleBarH, cardRect.Max.X-1, cardRect.Min.Y+titleBarH+1), colLine)
 
 	drawTitleBar(img, fs, entry)
 	lines := drawCode(img, fs, entry)
@@ -158,32 +151,22 @@ func Generate(entry *paste.Entry, siteName string) ([]byte, error) {
 }
 
 func drawTitleBar(img *image.RGBA, fs *faces, entry *paste.Entry) {
-	centerY := cardRect.Min.Y + titleBarH/2
-
-	x := cardRect.Min.X + 26
-	for range 3 {
-		fillCircle(img, x+7, centerY, 7, colDot)
-		x += 24
-	}
-	x += 14
+	baseline := cardRect.Min.Y + titleBarH/2 + 9
 
 	lang := entry.DetectedLanguage
 	if lang == "" {
 		lang = "plaintext"
 	}
-	pillPadX := 14
-	lang = truncateToWidth(fs.pill, lang, maxPillTextW)
-	pillW := measureString(fs.pill, lang) + 2*pillPadX
-	pill := image.Rect(cardRect.Max.X-26-pillW, centerY-16, cardRect.Max.X-26, centerY+16)
-	fillRoundedRect(img, pill, 16, colAccent)
-	drawString(fs.pill, img, lang, pill.Min.X+pillPadX, centerY+7, colBg)
+	lang = truncateToWidth(fs.facts, lang, maxLangW)
+	langX := cardRect.Max.X - cardPadX - measureString(fs.facts, lang)
+	drawString(fs.facts, img, lang, langX, baseline, colFgMuted)
 
-	title, col := "untitled", colFgFaint
+	title, col := "untitled", colFgMuted
 	if entry.Filename != nil && *entry.Filename != "" {
 		title, col = *entry.Filename, colFg
 	}
-	maxW := pill.Min.X - 24 - x
-	drawString(fs.title, img, truncateToWidth(fs.title, title, maxW), x, centerY+9, col)
+	x := cardRect.Min.X + cardPadX
+	drawString(fs.title, img, truncateToWidth(fs.title, title, langX-24-x), x, baseline, col)
 }
 
 // drawCode renders the first lines of the paste with line numbers and syntax
@@ -198,7 +181,7 @@ func drawCode(img *image.RGBA, fs *faces, entry *paste.Entry) int {
 	maxRows := (cardRect.Max.Y-20-firstBaseline)/codeLineHeight + 1
 
 	if strings.TrimSpace(content) == "" {
-		drawString(fs.code, img, "(empty paste)", cardRect.Min.X+cardPadX, firstBaseline, colFgFaint)
+		drawString(fs.code, img, "(empty paste)", cardRect.Min.X+cardPadX, firstBaseline, colFgMuted)
 		return 0
 	}
 
@@ -208,7 +191,7 @@ func drawCode(img *image.RGBA, fs *faces, entry *paste.Entry) int {
 	gutterW := measureString(fs.code, fmt.Sprint(len(lines)))
 	numRight := cardRect.Min.X + cardPadX + gutterW
 	codeX := numRight + gutterGap
-	// IBM Plex Mono is monospaced, so wrapping can count runes.
+	// Geist Mono is monospaced, so wrapping can count runes.
 	charW := measureString(fs.code, "M")
 	cols := (cardRect.Max.X - cardPadX - codeX) / charW
 
@@ -313,9 +296,9 @@ func drawFooter(img *image.RGBA, fs *faces, entry *paste.Entry, siteName string,
 	if lines == 1 {
 		stats = fmt.Sprintf("1 line · %s", humanize.Bytes(uint64(entry.SizeBytes)))
 	}
-	statsW := measureString(fs.stats, stats)
+	statsW := measureString(fs.facts, stats)
 	statsX := imgWidth - pageMarginX - statsW
-	drawString(fs.stats, img, stats, statsX, footerBaseline, colFgMuted)
+	drawString(fs.facts, img, stats, statsX, footerBaseline, colFgMuted)
 
 	// Two-tone wordmark: "yaps" + ".sh", "paste" + ".example.com".
 	name := truncateToWidth(fs.brand, siteName, statsX-siteNameGap-pageMarginX)
@@ -324,7 +307,7 @@ func drawFooter(img *image.RGBA, fs *faces, entry *paste.Entry, siteName string,
 		head, tail = name[:i], name[i:]
 	}
 	drawString(fs.brand, img, head, pageMarginX, footerBaseline, colFg)
-	drawString(fs.brand, img, tail, pageMarginX+measureString(fs.brand, head), footerBaseline, colFgFaint)
+	drawString(fs.brand, img, tail, pageMarginX+measureString(fs.brand, head), footerBaseline, colFgMuted)
 }
 
 type segment struct {
@@ -357,7 +340,7 @@ func highlightLines(lang, content string, maxLines int) [][]segment {
 	if lexer == nil {
 		lexer = lexers.Fallback
 	}
-	style := styles.Get(styleName)
+	style := codestyle.Dark
 
 	lines := [][]segment{nil}
 	add := func(text string, col color.RGBA) {
@@ -416,25 +399,6 @@ func blend(fg, bg color.RGBA, a float64) color.RGBA {
 	return color.RGBA{R: mix(fg.R, bg.R), G: mix(fg.G, bg.G), B: mix(fg.B, bg.B), A: 0xff}
 }
 
-// drawBackground paints the page with a soft amber glow in the top-right.
-func drawBackground(img *image.RGBA) {
-	const (
-		glowX, glowY = 1020.0, -60.0
-		glowR        = 760.0
-	)
-	for y := 0; y < imgHeight; y++ {
-		for x := 0; x < imgWidth; x++ {
-			d := math.Hypot(float64(x)-glowX, float64(y)-glowY) / glowR
-			a := 0.0
-			if d < 1 {
-				a = 1 - d
-				a *= a
-			}
-			img.SetRGBA(x, y, blend(colGlow, colBg, a))
-		}
-	}
-}
-
 func fillRect(img *image.RGBA, r image.Rectangle, col color.RGBA) {
 	draw.Draw(img, r, image.NewUniform(col), image.Point{}, draw.Src)
 }
@@ -455,10 +419,6 @@ func fillRoundedRect(img *image.RGBA, r image.Rectangle, radius int, col color.R
 			img.SetRGBA(x, y, blend(col, img.RGBAAt(x, y), cover))
 		}
 	}
-}
-
-func fillCircle(img *image.RGBA, cx, cy, radius int, col color.RGBA) {
-	fillRoundedRect(img, image.Rect(cx-radius, cy-radius, cx+radius, cy+radius), radius, col)
 }
 
 func drawString(face font.Face, dst *image.RGBA, s string, x, y int, col color.Color) {
