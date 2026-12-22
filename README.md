@@ -79,7 +79,7 @@ and run YAPS.
 This project is pre-1.0 and under active development. What works today:
 
 - anonymous pastes, from the web or the API
-- syntax highlighting, with language detection
+- syntax highlighting
 - expiry, up to a limit you set
 - burn after read, self-destructing pastes
 - raw view and link previews
