@@ -25,7 +25,6 @@ type Config struct {
 	Paste    PasteConfig    `toml:"paste"`
 }
 
-// Values for AccountsConfig.Signups.
 const (
 	SignupsOff  = "off"
 	SignupsOpen = "open"
@@ -35,8 +34,6 @@ type AccountsConfig struct {
 	Signups string `toml:"signups"`
 }
 
-// PoliciesConfig fills in the terms of service and privacy policy. Only Enabled
-// and EffectiveDate are needed.
 type PoliciesConfig struct {
 	Enabled       bool   `toml:"enabled"`
 	EffectiveDate string `toml:"effective_date"`
@@ -225,9 +222,8 @@ func (c *Config) validateAccounts() error {
 	return nil
 }
 
-// PasskeySupport reports why browsers would refuse passkeys on http.base_url,
-// or nil if they work. Browsers only allow them on a domain served over HTTPS,
-// and on localhost.
+// PasskeySupport returns why passkeys can't work on http.base_url, or nil.
+// Browsers need HTTPS on a domain, or localhost.
 func (c *Config) PasskeySupport() error {
 	u, err := url.Parse(c.HTTP.BaseURL)
 	if err != nil {

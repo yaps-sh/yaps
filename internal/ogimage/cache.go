@@ -66,8 +66,7 @@ func removeStale(dir string) {
 	}
 }
 
-// name is unique to what the image shows. A paste's filename and language can
-// change, and an image of the old ones must never be served again.
+// name depends on what the image shows, so editing a paste never serves the old one.
 func name(entry *paste.Entry) string {
 	h := sha256.New()
 	if entry.Filename != nil {
@@ -103,7 +102,6 @@ func (c *Cache) release(s *entryState, id string) {
 	}
 }
 
-// Delete removes every image of a paste.
 func (c *Cache) Delete(id string) error {
 	s := c.acquire(id)
 	s.mu.Lock()
@@ -194,7 +192,6 @@ func writeAtomic(p string, b []byte) error {
 }
 
 func (c *Cache) Serve(w http.ResponseWriter, r *http.Request, entry *paste.Entry) {
-	// Link previews are public, so they never show these.
 	if entry.BurnAfterRead || entry.Visibility == paste.Private {
 		w.Header().Set("Cache-Control", "no-store")
 		http.NotFound(w, r)
@@ -213,8 +210,6 @@ func (c *Cache) Serve(w http.ResponseWriter, r *http.Request, entry *paste.Entry
 	}
 	etag := etagFor(b)
 	w.Header().Set("Content-Type", "image/png")
-	// Stored copies have to be checked before use, so a deleted or edited paste
-	// doesn't keep its old image.
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("ETag", etag)
 	if httpheaders.ETagMatches(r.Header.Values("If-None-Match"), etag) {

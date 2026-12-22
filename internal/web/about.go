@@ -19,12 +19,10 @@ type aboutFields struct {
 	Policies           bool
 	Anonymous, Account templates.Limits
 	Version            string
-	// Commit and Latest are empty when there is nothing to show.
-	Commit string
-	Latest string
+	Commit             string
+	Latest             string
 }
 
-// renderAbout fills in the About page. Nothing on it changes while YAPS runs.
 func (h *Handler) renderAbout() string {
 	f := aboutFields{
 		Site:      h.cfg.SiteName(),

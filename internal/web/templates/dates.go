@@ -6,7 +6,6 @@ func formatDate(t time.Time) string {
 	return t.UTC().Format("Jan 2, 2006")
 }
 
-// formatDateString turns 2027-01-31 into Jan 31, 2027.
 func formatDateString(date string) string {
 	t, err := time.Parse(time.DateOnly, date)
 	if err != nil {
@@ -15,7 +14,6 @@ func formatDateString(date string) string {
 	return formatDate(t)
 }
 
-// timeAgo describes how long ago t was, and falls back to the date after a month.
 func timeAgo(t, now time.Time) string {
 	ago := now.Sub(t)
 	switch {

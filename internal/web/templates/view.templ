@@ -7,11 +7,8 @@ import (
 	"github.com/yaps-sh/yaps/internal/paste"
 )
 
-// Owner is what the author of a paste gets to see and change on its page.
 type Owner struct {
-	// People are the usernames it is shared with.
 	People []string
-	// Message explains why the last change didn't work.
 	Message string
 }
 
@@ -320,8 +317,7 @@ templ ownerDialogs(entry *paste.Entry, owner *Owner) {
                     if (e.target === dialog || e.target.closest('[data-close]')) dialog.close();
                 });
             });
-            // Changing who can see a paste reloads the page, and this brings the
-            // dialog back.
+            // Reopen the dialog after the page reloads.
             if (location.hash === '#sharing') {
                 document.getElementById('sharing').showModal();
                 history.replaceState(null, '', location.pathname);

@@ -50,8 +50,6 @@ func (h *Handler) policyPage(
 	writeTempl(w, r, templates.Policy(title, path, body, earlier), "policy")
 }
 
-// termsInForce is the version of the terms people have to accept, or empty on
-// an instance without any.
 func (h *Handler) termsInForce() string {
 	if h.policies == nil {
 		return ""
@@ -59,8 +57,7 @@ func (h *Handler) termsInForce() string {
 	return h.policies.InForce().Name
 }
 
-// mustAcceptTerms reports whether an account still has to accept the terms in
-// force. When that can't be checked it says yes, so nobody gets around it.
+// mustAcceptTerms says yes when it can't check.
 func (h *Handler) mustAcceptTerms(ctx context.Context, accountID string) bool {
 	terms := h.termsInForce()
 	if terms == "" {

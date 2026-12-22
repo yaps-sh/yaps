@@ -16,7 +16,6 @@ const sessionCookie = "yaps_session"
 
 type sessionKey struct{}
 
-// Session finds out who is making the request, for sessionOf and viewerID.
 func (h *Handler) Session(next http.Handler) http.Handler {
 	return http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
@@ -60,8 +59,7 @@ func (h *Handler) secure() bool {
 	return strings.HasPrefix(strings.ToLower(h.cfg.HTTP.BaseURL), "https://")
 }
 
-// cookieName has a prefix over HTTPS that makes browsers refuse the cookie from
-// anywhere but this exact host, so a subdomain can't sign someone in.
+// cookieName uses __Host- over HTTPS, so a subdomain can't set the cookie.
 func (h *Handler) cookieName() string {
 	if h.secure() {
 		return "__Host-" + sessionCookie
@@ -88,8 +86,8 @@ func (h *Handler) setSessionCookie(w http.ResponseWriter, token string) {
 	)
 }
 
-// sessionOf returns the session of whoever is signed in, or nil. An account that
-// waits to be deleted doesn't count as signed in, it can only be restored.
+// sessionOf returns nil for an account waiting to be deleted, because it can
+// only be restored.
 func sessionOf(r *http.Request) *account.Session {
 	if s := anySessionOf(r); s != nil && s.Account.DeletionDueAt == nil {
 		return s
@@ -102,7 +100,6 @@ func anySessionOf(r *http.Request) *account.Session {
 	return s
 }
 
-// viewerID is the account ID of whoever is signed in, or empty.
 func viewerID(r *http.Request) string {
 	if s := sessionOf(r); s != nil {
 		return s.Account.ID
@@ -110,8 +107,6 @@ func viewerID(r *http.Request) string {
 	return ""
 }
 
-// signedIn only lets people with an account through, and sends the rest to sign
-// in. Pages behind it are about one person, so nothing may keep a copy.
 func signedIn(next http.Handler) http.Handler {
 	return http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
@@ -125,8 +120,7 @@ func signedIn(next http.Handler) http.Handler {
 	)
 }
 
-// confirmed asks for the passkey again before something that could lock the
-// person out, unless they used it a moment ago.
+// confirmed asks for the passkey again before sensitive changes.
 func confirmed(next http.Handler) http.Handler {
 	return http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
@@ -139,7 +133,6 @@ func confirmed(next http.Handler) http.Handler {
 	)
 }
 
-// mayAddPasskey is confirmed for adding a passkey.
 func mayAddPasskey(next http.Handler) http.Handler {
 	return http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
@@ -152,8 +145,7 @@ func mayAddPasskey(next http.Handler) http.Handler {
 	)
 }
 
-// acceptedTerms keeps an account read-only until the person accepts the terms
-// in force. The start page asks for that.
+// acceptedTerms keeps an account read-only until its owner accepts the terms.
 func acceptedTerms(next http.Handler) http.Handler {
 	return http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
@@ -166,7 +158,6 @@ func acceptedTerms(next http.Handler) http.Handler {
 	)
 }
 
-// redirectToAsk sends the person to page and back here afterwards.
 func redirectToAsk(w http.ResponseWriter, r *http.Request, page string) {
 	if strings.HasSuffix(r.URL.Path, "/options") {
 		writeJSON(w, http.StatusForbidden, ErrorResponse{Error: "That took too long. Reload the page and try again."})
@@ -174,14 +165,12 @@ func redirectToAsk(w http.ResponseWriter, r *http.Request, page string) {
 	}
 	target := r.URL.RequestURI()
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		// Can't be repeated from a link.
 		target = "/settings"
 	}
 	http.Redirect(w, r, page+"?next="+url.QueryEscape(target), http.StatusSeeOther)
 }
 
-// localPath returns next if it is a path on this site, and fallback otherwise,
-// so a link to YAPS can't be used to send someone elsewhere.
+// localPath prevents open redirects.
 func localPath(next, fallback string) string {
 	u, err := url.Parse(next)
 	if err != nil || u.Scheme != "" || u.Host != "" || !strings.HasPrefix(next, "/") ||
@@ -191,9 +180,8 @@ func localPath(next, fallback string) string {
 	return next
 }
 
-// sameSite refuses requests that another site's page makes with a visitor's
-// browser. Creating a paste without being signed in stays open to other sites,
-// because it uses nothing that belongs to the visitor.
+// sameSite blocks cross-site requests. Pasting without an account stays open to
+// other sites.
 func (h *Handler) sameSite(next http.Handler) http.Handler {
 	protection := http.NewCrossOriginProtection()
 	if u, err := url.Parse(h.cfg.HTTP.BaseURL); err == nil {

@@ -11,7 +11,6 @@ import (
 	"github.com/yaps-sh/yaps/internal/database/sqlc"
 )
 
-// never is a time that doesn't come.
 var never = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
 
 const (
@@ -19,13 +18,12 @@ const (
 
 	recoveryCodeLength = 20
 	recoveryCodeGroup  = 5
-	// 32 characters, so every random byte maps to one without bias. 0, 1, I and O
-	// are left out because they look alike.
+	// 32 characters, so there is no modulo bias. No 0, 1, I or O.
 	recoveryAlphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 )
 
-// Recover signs someone in with a recovery code, which is used up. Like
-// FinishSignin, the account may be waiting for deletion.
+// Recover also works for an account waiting to be deleted, so check
+// DeletionDueAt.
 func (s *Service) Recover(ctx context.Context, username, code, device string) (*Session, error) {
 	row, err := s.db.ReadQueries.GetAccountByUsername(ctx, normalizeUsername(username))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -61,8 +59,7 @@ func (s *Service) Recover(ctx context.Context, username, code, device string) (*
 			}
 			until := time.Now().Add(recoveryTime)
 			if left == 0 {
-				// There is no code left to try again with, so running out of time
-				// would lock them out.
+				// With no codes left, a deadline could lock them out.
 				until = never
 			}
 			session, err = createSession(ctx, q, *a, device, &until)
@@ -72,7 +69,6 @@ func (s *Service) Recover(ctx context.Context, username, code, device string) (*
 	return session, err
 }
 
-// NewRecoveryCodes replaces every code the account has.
 func (s *Service) NewRecoveryCodes(ctx context.Context, accountID string) ([]string, error) {
 	var codes []string
 	err := s.inTx(
@@ -121,7 +117,6 @@ func newRecoveryCode() string {
 	return b.String()
 }
 
-// normalizeCode accepts a code however it was typed or pasted.
 func normalizeCode(code string) string {
 	return strings.Map(
 		func(r rune) rune {

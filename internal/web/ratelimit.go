@@ -15,8 +15,7 @@ import (
 )
 
 // RateLimit allows each client maxRequests per window and refuses the rest with
-// a 429 and the message. Counts are kept in memory, so they reset when the
-// process restarts. A limit of 0 allows everything.
+// a 429. Counts are kept in memory, so they reset when the process restarts.
 func RateLimit(maxRequests int, window time.Duration, message string) func(http.Handler) http.Handler {
 	if maxRequests <= 0 {
 		return func(next http.Handler) http.Handler { return next }

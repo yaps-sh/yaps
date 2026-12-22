@@ -13,7 +13,6 @@ const (
 	maxCeremonies   = 10_000
 )
 
-// ErrBusy means too many people are using a passkey at the same moment.
 var ErrBusy = errors.New("account: too many passkey requests in progress")
 
 type ceremonyKind int
@@ -25,18 +24,15 @@ const (
 	kindAddPasskey
 )
 
-// ceremony is one use of a passkey, between YAPS asking the browser for it and
-// the browser answering.
+// ceremony is a passkey prompt the browser hasn't answered yet.
 type ceremony struct {
 	kind ceremonyKind
-	// account is who it is for. Nobody knows yet when signing in.
+	// account is empty when signing in.
 	account Account
 	data    webauthn.SessionData
 	expires time.Time
 }
 
-// ceremonies keeps them in memory: they last minutes, and after a restart the
-// person just clicks the button again.
 type ceremonies struct {
 	mu      sync.Mutex
 	pending map[string]ceremony
@@ -68,7 +64,7 @@ func (c *ceremonies) add(entry ceremony) (string, error) {
 	return id, nil
 }
 
-// take returns a ceremony and forgets it, so an answer can't be used twice.
+// take also forgets the ceremony, so an answer can't be used twice.
 func (c *ceremonies) take(id string, kind ceremonyKind) (ceremony, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

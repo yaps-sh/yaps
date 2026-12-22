@@ -8,32 +8,24 @@ import (
 // Site holds instance-level branding shown in page titles, link previews and
 // the top bar, so a self-hosted instance doesn't present itself as yaps.sh.
 type Site struct {
-	Name string
-	// ContactURL is where people reach whoever runs the instance. May be empty.
+	Name       string
 	ContactURL string
-	// Accounts is whether people can sign in, and Signups whether anyone can
-	// create an account.
-	Accounts bool
-	Signups  bool
-	// Policies is whether the instance has terms and a privacy policy.
-	Policies bool
+	Accounts   bool
+	Signups    bool
+	Policies   bool
 	// TermsChange is the date new terms take effect, if that is still to come.
 	TermsChange string
 }
 
-// Page holds what the layout needs to know about the request.
 type Page struct {
-	Path string
-	// Username is empty for someone who isn't signed in.
+	Path     string
 	Username string
-	// ReadOnly is whether the account can't be used to post or change pastes,
-	// because the person hasn't accepted the terms in force.
+	// ReadOnly is set until the person accepts the terms in force.
 	ReadOnly bool
 }
 
 type pageKey struct{}
 
-// WithPage attaches the request's details to its context.
 func WithPage(ctx context.Context, p Page) context.Context {
 	return context.WithValue(ctx, pageKey{}, p)
 }
@@ -43,12 +35,10 @@ func pageFrom(ctx context.Context) Page {
 	return p
 }
 
-// Username is who is signed in, or empty.
 func Username(ctx context.Context) string {
 	return pageFrom(ctx).Username
 }
 
-// ReadOnly is explained at Page.ReadOnly.
 func ReadOnly(ctx context.Context) bool {
 	return pageFrom(ctx).ReadOnly
 }

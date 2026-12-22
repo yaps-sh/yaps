@@ -9,7 +9,6 @@ import (
 	"github.com/yaps-sh/yaps/internal/paste"
 )
 
-// VisibilityOption is one choice for who can open a paste.
 type VisibilityOption struct {
 	Value string
 	Label string
@@ -32,7 +31,6 @@ func visibilityLabel(visibility string) string {
 	return visibility
 }
 
-// whoCanSee describes a paste in one line, like "Private, shared with 2".
 func whoCanSee(visibility string, people int64, burn bool) string {
 	s := visibilityLabel(visibility)
 	if visibility == paste.Private && people > 0 {

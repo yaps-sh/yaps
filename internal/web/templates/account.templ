@@ -2,9 +2,7 @@ package templates
 
 import "fmt"
 
-// passkeyForm is a button that asks for a passkey and then submits the form with
-// the browser's answer. kind is "create" or "get", and options is where
-// passkey.js asks what to pass to the browser.
+// passkeyForm is handled by passkey.js. kind is "create" or "get".
 templ passkeyForm(kind, action, options, label, busy string) {
 	<form method="post" action={ templ.URL(action) } class="stack" data-passkey={ kind } data-options={ options } data-busy={ busy }>
 		<input type="hidden" name="ceremony"/>
@@ -72,7 +70,6 @@ templ SignUp(message string) {
 	}
 }
 
-// RecoveryCodes shows new codes for the only time. next is where Continue goes.
 templ RecoveryCodes(title string, codes []string, next string) {
 	@layout(siteName(ctx)+" - recovery codes", nil) {
 		<main class="page">
@@ -122,8 +119,6 @@ templ RecoveryCodes(title string, codes []string, next string) {
 	}
 }
 
-// AddPasskey asks for another passkey. After signing up it is a suggestion the
-// person can skip.
 templ AddPasskey(suggested bool, message string) {
 	@layout(siteName(ctx)+" - add a passkey", nil) {
 		<main class="page">
@@ -258,8 +253,8 @@ templ Restore(username, due string) {
 	}
 }
 
-// NotFound is the same for a paste that never existed and one the visitor can't
-// open. next is where signing in leads back to.
+// NotFound looks the same for a paste that never existed and one the visitor
+// can't open.
 templ NotFound(paste bool, next string) {
 	@layout(siteName(ctx)+" - not found", nil) {
 		<meta name="robots" content="noindex, nofollow"/>

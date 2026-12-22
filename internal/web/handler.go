@@ -26,11 +26,10 @@ import (
 
 type Handler struct {
 	pasteSvc *paste.Paste
-	// accounts is nil when nobody can have an account.
+	// Nil when accounts are off.
 	accounts *account.Service
-	// policies is nil on an instance without terms and a privacy policy.
-	policies *policy.Service
-	// Without an account and with one, because the size limits differ.
+	// Nil when policies are off.
+	policies      *policy.Service
 	anonymous     tier
 	authenticated tier
 	cfg           *config.Config
@@ -41,7 +40,6 @@ type Handler struct {
 	about         string
 }
 
-// tier is what someone may post.
 type tier struct {
 	maxSize   int64
 	maxExpiry time.Duration
@@ -94,7 +92,6 @@ type ErrorResponse struct {
 	RetryAfter int64  `json:"retry_after,omitempty"`
 }
 
-// NewHandler takes nil for accounts or policies on an instance without them.
 func NewHandler(
 	pasteSvc *paste.Paste, accounts *account.Service, policies *policy.Service,
 	cfg *config.Config, bld build.Info, latestVersion string, ogCache *ogimage.Cache,
@@ -336,8 +333,6 @@ func (h *Handler) GetPaste(w http.ResponseWriter, r *http.Request) {
 	h.viewPaste(w, r, entry, templates.NoticeNone)
 }
 
-// viewPaste shows a paste, with everything its author can change if they are
-// the one looking.
 func (h *Handler) viewPaste(w http.ResponseWriter, r *http.Request, entry *paste.Entry, notice templates.ViewNotice) {
 	var owner *templates.Owner
 	if entry.OwnedBy(viewerID(r)) {
@@ -427,8 +422,7 @@ func writeRaw(w http.ResponseWriter, r *http.Request, entry *paste.Entry) {
 		return
 	}
 
-	// A stored copy may only be used after asking, so an edited, deleted or
-	// hidden paste changes everywhere at once. Asking costs a small 304.
+	// Browsers have to check first, so edits and deletions show at once.
 	w.Header().Set("Cache-Control", "no-cache")
 
 	etag := rawETag([]byte(entry.Content))

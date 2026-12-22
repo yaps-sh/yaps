@@ -8,7 +8,7 @@ import (
 	"github.com/yuin/goldmark/v2/renderer/html"
 )
 
-// renderMarkdown leaves out any HTML in the text.
+// renderMarkdown drops raw HTML.
 func renderMarkdown(text string) (string, error) {
 	source := []byte(text)
 	doc := parser.New(parser.WithExtensions(extension.NewTableParser())).Parse(source)

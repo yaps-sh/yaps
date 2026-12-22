@@ -212,8 +212,8 @@ func run() error {
 	return nil
 }
 
-// newAccounts returns nil when nobody can have an account. Closing sign-ups
-// doesn't lock out the people who already have one.
+// newAccounts returns nil when nobody can have an account. People who already
+// have one can still sign in when sign-ups are off.
 func newAccounts(ctx context.Context, db *database.Database, cfg *config.Config) (*account.Service, error) {
 	if cfg.Accounts.Signups != config.SignupsOpen {
 		exist, err := account.Exist(ctx, db)

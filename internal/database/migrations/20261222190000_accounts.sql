@@ -5,7 +5,6 @@ CREATE TABLE account
     id              text PRIMARY KEY NOT NULL,
     username        text             NOT NULL UNIQUE,
     created_at      text             NOT NULL,
-    -- Set while the account waits to be deleted.
     deletion_due_at text
 );
 
@@ -13,7 +12,6 @@ CREATE INDEX account_deletion_due_at_idx ON account (deletion_due_at) WHERE dele
 
 CREATE TABLE passkey
 (
-    -- The credential ID in base64url.
     id           text PRIMARY KEY NOT NULL,
     account_id   text             NOT NULL REFERENCES account (id) ON DELETE CASCADE,
     name         text             NOT NULL,
@@ -41,9 +39,7 @@ CREATE TABLE session
     device       text NOT NULL,
     created_at   text NOT NULL,
     last_used_at text NOT NULL,
-    -- When the person last proved who they are.
     confirmed_at text NOT NULL,
-    -- How long someone who used a recovery code has to add a new passkey.
     recovering_until text
 );
 
@@ -69,9 +65,7 @@ CREATE INDEX paste_share_account_id_idx ON paste_share (account_id);
 
 CREATE TABLE policy_version
 (
-    -- The date it takes effect, like 2027-01-31.
     version text PRIMARY KEY NOT NULL,
-    -- Markdown, kept so the version someone accepted stays readable.
     terms   text             NOT NULL,
     privacy text             NOT NULL
 );

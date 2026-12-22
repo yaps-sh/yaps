@@ -23,14 +23,10 @@ const (
 	defaultReaperInterval = 15 * time.Minute
 )
 
-// Who can open a paste.
 const (
-	// Private pastes open for their author and the people they were shared with.
-	Private = "private"
-	// Unlisted pastes open for anyone with the link.
+	Private  = "private"
 	Unlisted = "unlisted"
-	// Public pastes are also listed on their author's profile.
-	Public = "public"
+	Public   = "public"
 )
 
 type Paste struct {
@@ -50,13 +46,12 @@ type Entry struct {
 	CreatedAt        time.Time
 	BurnAfterRead    bool
 	Visibility       string
-	// AccountID and Author are empty for a paste made without an account.
+	// Empty for a paste made without an account.
 	AccountID string
 	Author    string
 }
 
-// OwnedBy reports whether the account made the paste. Nobody owns a paste made
-// without an account, so an empty accountID never matches.
+// OwnedBy is always false for a paste made without an account.
 func (e *Entry) OwnedBy(accountID string) bool {
 	return accountID != "" && e.AccountID == accountID
 }
@@ -68,9 +63,8 @@ type CreateParams struct {
 	ExpiresIn     time.Duration
 	IDLength      int
 	BurnAfterRead bool
-	// AccountID is the author's account, and empty without one.
-	AccountID string
-	// Visibility defaults to Unlisted.
+	AccountID     string
+	// Defaults to Unlisted.
 	Visibility string
 }
 
@@ -150,10 +144,10 @@ func (p *Paste) Create(ctx context.Context, params CreateParams) (*Entry, error)
 	}, nil
 }
 
-// Get returns a paste without changing it, or sql.ErrNoRows if there is none that
-// viewer can open. viewer is an account ID, empty for someone not signed in. It reads from the read pool and
-// never touches the writer. Burn-after-read pastes are returned as-is: callers
-// decide whether to show them, and use Consume to actually read one.
+// Get returns sql.ErrNoRows if viewer, an account ID or empty, can't open the
+// paste. It reads from the read pool and never touches the writer.
+// Burn-after-read pastes are returned as-is: callers decide whether to show
+// them, and use Consume to actually read one.
 func (p *Paste) Get(ctx context.Context, id, viewer string) (*Entry, error) {
 	// Read the buffered count before the stored one. If a flush commits in
 	// between, the displayed count can briefly include a batch twice, but it

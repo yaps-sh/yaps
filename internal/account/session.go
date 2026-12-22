@@ -11,42 +11,35 @@ import (
 )
 
 const (
-	// confirmedFor is how long sensitive changes work after using a passkey.
 	confirmedFor = 10 * time.Minute
-	// recoveryTime is how long a recovery code lets someone add a new passkey.
 	recoveryTime = time.Hour
-	// touchAfter keeps a visit from writing to the database on every request.
+	// touchAfter avoids a database write on every request.
 	touchAfter = time.Hour
 )
 
 type Session struct {
 	ID int64
-	// Token identifies the session in the browser's cookie. Only its hash is
-	// stored, so it is empty except on a session that was just created.
+	// Token is only set on a new session. The database holds its hash.
 	Token       string
 	Account     Account
 	Device      string
 	LastUsedAt  time.Time
 	ConfirmedAt time.Time
-	// recoveringUntil is set on a session that started with a recovery code,
-	// until it adds a passkey.
+	// recoveringUntil is set after using a recovery code, until a passkey is added.
 	recoveringUntil time.Time
 }
 
-// Confirmed reports whether the person proved who they are recently enough to
-// make sensitive changes.
 func (s *Session) Confirmed() bool {
 	return time.Since(s.ConfirmedAt) < confirmedFor
 }
 
-// MayAddPasskey is like Confirmed, but gives someone who used a recovery code
-// more time. They can't confirm with a passkey, because they lost it.
+// MayAddPasskey also allows someone who used a recovery code, because they
+// can't confirm with the passkey they lost.
 func (s *Session) MayAddPasskey() bool {
 	return s.Confirmed() || time.Now().Before(s.recoveringUntil)
 }
 
-// Session returns the session a cookie belongs to, or ErrRejected. renewed is
-// true when its lifetime just started over, so the cookie's should as well.
+// Session reports renewed when the cookie needs a new expiry too.
 func (s *Service) Session(ctx context.Context, token string) (session *Session, renewed bool, err error) {
 	now := time.Now()
 	row, err := s.db.ReadQueries.GetSession(
@@ -78,7 +71,6 @@ func (s *Service) Session(ctx context.Context, token string) (session *Session, 
 	return session, renewed, nil
 }
 
-// Sessions lists where the account is signed in, most recent first.
 func (s *Service) Sessions(ctx context.Context, a Account) ([]Session, error) {
 	rows, err := s.db.ReadQueries.ListSessions(
 		ctx, sqlc.ListSessionsParams{AccountID: a.ID, Cutoff: sessionCutoff(time.Now())},
@@ -107,8 +99,6 @@ func (s *Service) EndOtherSessions(ctx context.Context, session *Session) error 
 	)
 }
 
-// createSession signs someone in. After a recovery code, they can add a
-// passkey without using one until recoverUntil.
 func createSession(ctx context.Context, q *sqlc.Queries, a Account, userAgent string, recoverUntil *time.Time) (*Session, error) {
 	token := randomToken()
 	var recoveringUntil *string
@@ -158,7 +148,7 @@ func sessionCutoff(now time.Time) string {
 	return formatTime(now.Add(-SessionLifetime))
 }
 
-// deviceName turns a User-Agent header into something like "Firefox on Linux".
+// deviceName returns something like "Firefox on Linux".
 func deviceName(userAgent string) string {
 	ua := useragent.Parse(userAgent)
 	name, os := truncate(ua.Name), truncate(ua.OS)

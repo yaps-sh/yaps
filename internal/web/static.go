@@ -36,7 +36,6 @@ func StaticFonts() http.Handler {
 	)
 }
 
-// StaticFile serves one of the embedded files.
 func StaticFile(name, contentType string) http.HandlerFunc {
 	content, err := staticFS.ReadFile("static/" + name)
 	if err != nil {

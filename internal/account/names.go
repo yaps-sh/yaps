@@ -6,10 +6,8 @@ import (
 	"strings"
 )
 
-// Usernames are picked from these lists and shown in public, so every adjective
-// has to be harmless next to every noun. Leave out anything about bodies, skin,
-// smells, religion, nationality or age, and words that double as insults or
-// slang.
+// Every adjective has to be harmless next to every noun, because usernames are
+// public. Avoid bodies, skin, smells, religion, nationality, age and slang.
 var (
 	adjectives = strings.Fields(`
 		amber ample arctic autumn azure balmy bold brave breezy bright brisk bubbly calm candid careful cheerful
@@ -40,8 +38,7 @@ var (
 	`)
 )
 
-// randomName returns a username like crimson-falcon. More words make a repeat
-// far less likely, once an instance has used up many of the short ones.
+// randomName uses more words as an instance runs out of short names.
 func randomName(words int) string {
 	parts := make([]string, 0, words)
 	for len(parts) < words-1 {

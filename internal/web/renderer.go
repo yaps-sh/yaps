@@ -27,7 +27,7 @@ func writeTemplStatus(w http.ResponseWriter, r *http.Request, status int, comp t
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if w.Header().Get("Cache-Control") == "" {
-		// The header shows who is signed in, so shared caches must stay out of it.
+		// The header shows who is signed in.
 		w.Header().Set("Cache-Control", "private, no-cache")
 	}
 	w.WriteHeader(status)
@@ -49,8 +49,8 @@ func renderHighlightCSS(w http.ResponseWriter, r *http.Request) {
 	serveRevalidated(w, r, "text/css; charset=utf-8", css)
 }
 
-// serveRevalidated makes browsers check on every load, which is a cheap 304, so
-// an upgraded instance never mixes new pages with old cached files.
+// serveRevalidated keeps an upgraded instance from mixing new pages with old
+// cached files.
 func serveRevalidated(w http.ResponseWriter, r *http.Request, contentType, body string) {
 	etag := contentETag(body)
 	w.Header().Set("Content-Type", contentType)

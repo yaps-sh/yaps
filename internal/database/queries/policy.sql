@@ -23,8 +23,7 @@ WHERE version <= @today
 ORDER BY version DESC;
 
 -- name: DropPlannedPolicyVersions :exec
--- Forgets versions that were announced and then replaced before they took
--- effect, so a postponed version doesn't apply on its old date.
+-- Otherwise a postponed version would still apply on its old date.
 DELETE
 FROM policy_version
 WHERE policy_version.version > @today

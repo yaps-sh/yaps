@@ -13,9 +13,8 @@ import (
 	"github.com/yaps-sh/yaps/internal/web/templates"
 )
 
-// pageNumber reads ?page=, and falls back to the first page.
 func pageNumber(r *http.Request) int {
-	// Far past the end of any list, and small enough to multiply.
+	// Keeps the offset from overflowing.
 	const last = 1_000_000
 	n, err := strconv.Atoi(r.URL.Query().Get("page"))
 	if err != nil {
@@ -62,7 +61,6 @@ func (h *Handler) Profile(w http.ResponseWriter, r *http.Request) {
 	writeTempl(w, r, templates.Profile(a.Username, a.CreatedAt, list), "profile")
 }
 
-// EditPaste changes a paste's filename and language, never its content.
 func (h *Handler) EditPaste(w http.ResponseWriter, r *http.Request) {
 	if !form(w, r) {
 		return
@@ -96,7 +94,6 @@ func (h *Handler) SetVisibility(w http.ResponseWriter, r *http.Request) {
 	next := "/" + chi.URLParam(r, "id")
 	switch visibility {
 	case paste.Private:
-		// The next step is adding people.
 		next += "#sharing"
 	case paste.Unlisted, paste.Public:
 	default:
@@ -111,7 +108,6 @@ func (h *Handler) SetVisibility(w http.ResponseWriter, r *http.Request) {
 	h.changed(w, r, next, err)
 }
 
-// dropImages deletes preview images that no longer match the paste.
 func (h *Handler) dropImages(r *http.Request, id string) {
 	if err := h.ogCache.Delete(id); err != nil {
 		slog.WarnContext(r.Context(), "failed to delete preview images", "id", id, "err", err)
@@ -144,8 +140,6 @@ func (h *Handler) DeletePaste(w http.ResponseWriter, r *http.Request) {
 	h.changed(w, r, "/pastes", h.pasteSvc.Delete(r.Context(), chi.URLParam(r, "id"), viewerID(r)))
 }
 
-// changed answers a change to a paste. Someone else's paste looks the same as
-// one that doesn't exist.
 func (h *Handler) changed(w http.ResponseWriter, r *http.Request, next string, err error) {
 	switch {
 	case errors.Is(err, sql.ErrNoRows):

@@ -1,6 +1,4 @@
-// Package policy holds an instance's terms of service and privacy policy: the
-// templates they come from, the versions they went through, and which version is
-// in force.
+// Package policy handles the terms of service and privacy policy.
 package policy
 
 import (
@@ -28,8 +26,7 @@ var termsTemplate string
 //go:embed privacy.md.tmpl
 var privacyTemplate string
 
-// Version is the terms and privacy policy as Markdown. Its name is the date it
-// takes effect, like 2027-01-31.
+// Version is named after the date it takes effect, like 2027-01-31.
 type Version struct {
 	Name    string
 	Terms   string
@@ -38,15 +35,13 @@ type Version struct {
 
 type Service struct {
 	db *database.Database
-	// latest is the version in the config. It may take effect in the future, and
-	// then previous is in force until it does.
+	// latest may take effect in the future. Until then, previous is in force.
 	latest   Version
 	previous *Version
 	now      func() time.Time
 }
 
-// New reads the policies from the config and stores them, so this version stays
-// readable after the next one replaces it.
+// New stores the policies, so old versions stay readable.
 func New(ctx context.Context, db *database.Database, cfg *config.Config, accounts bool) (*Service, error) {
 	latest, err := render(cfg, accounts)
 	if err != nil {
@@ -91,8 +86,8 @@ func (s *Service) today() string {
 	return s.now().UTC().Format(time.DateOnly)
 }
 
-// InForce is the version that applies today. The first one ever applies before
-// its date too, because there is nothing else to show.
+// InForce returns the first version even before its date, because there is
+// nothing else to show.
 func (s *Service) InForce() Version {
 	if s.previous != nil && s.latest.Name > s.today() {
 		return *s.previous
@@ -100,7 +95,6 @@ func (s *Service) InForce() Version {
 	return s.latest
 }
 
-// Upcoming is the date the terms change, or empty when no change is coming.
 func (s *Service) Upcoming() string {
 	if s.previous != nil && s.latest.Name > s.today() {
 		return s.latest.Name
@@ -108,8 +102,7 @@ func (s *Service) Upcoming() string {
 	return ""
 }
 
-// Get returns a version by name, or sql.ErrNoRows. Versions that never became
-// public can't be read.
+// Get hides versions that never took effect.
 func (s *Service) Get(ctx context.Context, name string) (*Version, error) {
 	if name == s.latest.Name {
 		v := s.latest
@@ -125,7 +118,6 @@ func (s *Service) Get(ctx context.Context, name string) (*Version, error) {
 	return &Version{Name: row.Version, Terms: row.Terms, Privacy: row.Privacy}, nil
 }
 
-// Earlier lists the versions before the given one, newest first.
 func (s *Service) Earlier(ctx context.Context, name string) ([]string, error) {
 	names, err := s.db.ReadQueries.ListPolicyVersions(ctx, s.today())
 	if err != nil {
@@ -168,7 +160,7 @@ func render(cfg *config.Config, accounts bool) (*Version, error) {
 		HTTPS:           strings.HasPrefix(strings.ToLower(cfg.HTTP.BaseURL), "https://"),
 		AnonymousExpiry: duration(time.Duration(cfg.Paste.Defaults.Anonymous.ExpiryLength)),
 		AccountExpiry:   duration(time.Duration(cfg.Paste.Defaults.Authenticated.ExpiryLength)),
-		// The limiter counts in windows and needs the previous one as well.
+		// The limiter also keeps the previous window.
 		RateLimitMemory: duration(2 * memory),
 	}
 	f.Operator = cmp.Or(f.Operator, "the operator of this instance")
@@ -183,7 +175,6 @@ func render(cfg *config.Config, accounts bool) (*Version, error) {
 	return v, nil
 }
 
-// document fills in the operator's own file, or the built-in template without one.
 func document(file, builtIn string, f fields) (string, error) {
 	name, text := "built-in", builtIn
 	if file != "" {

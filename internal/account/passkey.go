@@ -16,9 +16,7 @@ import (
 	"github.com/yaps-sh/yaps/internal/database/sqlc"
 )
 
-// Request is what the browser needs to ask someone for their passkey.
 type Request struct {
-	// Ceremony comes back with the browser's answer.
 	Ceremony string `json:"ceremony"`
 	Options  any    `json:"options"`
 }
@@ -30,7 +28,7 @@ type Passkey struct {
 	LastUsedAt *time.Time
 }
 
-// user makes an account and its passkeys usable by the webauthn library.
+// user implements webauthn.User.
 type user struct {
 	Account
 	credentials []webauthn.Credential
@@ -68,8 +66,7 @@ func (s *Service) loadUser(ctx context.Context, accountID string) (*user, error)
 	return u, nil
 }
 
-// BeginSignup picks a username and asks the browser to create a passkey for it.
-// Nothing is stored until FinishSignup.
+// BeginSignup stores nothing until FinishSignup.
 func (s *Service) BeginSignup(ctx context.Context) (*Request, error) {
 	name, err := s.freeName(ctx)
 	if err != nil {
@@ -97,8 +94,7 @@ func (s *Service) freeName(ctx context.Context) (string, error) {
 	return "", errors.New("account: no free username found")
 }
 
-// FinishSignup creates the account and signs it in. The recovery codes are only
-// ever available here, because just their hashes are stored.
+// FinishSignup returns the recovery codes, which can't be read again later.
 func (s *Service) FinishSignup(
 	ctx context.Context, ceremonyID string, answer []byte, device, termsVersion string,
 ) (*Session, []string, error) {
@@ -142,8 +138,6 @@ func (s *Service) FinishSignup(
 	return session, codes, nil
 }
 
-// BeginSignin asks for any passkey of this site. The browser lets the person
-// pick, so there is no username to type.
 func (s *Service) BeginSignin() (*Request, error) {
 	options, data, err := s.webauthn.BeginDiscoverableLogin()
 	if err != nil {
@@ -152,8 +146,8 @@ func (s *Service) BeginSignin() (*Request, error) {
 	return s.request(ceremony{kind: kindSignin, data: *data}, options.Response)
 }
 
-// FinishSignin starts a session for whoever the passkey belongs to. The account
-// may be waiting for deletion, so check DeletionDueAt.
+// FinishSignin also works for an account waiting to be deleted, so check
+// DeletionDueAt.
 func (s *Service) FinishSignin(ctx context.Context, ceremonyID string, answer []byte, device string) (*Session, error) {
 	c, ok := s.ceremonies.take(ceremonyID, kindSignin)
 	if !ok {
@@ -196,7 +190,6 @@ func (s *Service) FinishSignin(ctx context.Context, ceremonyID string, answer []
 	return session, err
 }
 
-// BeginConfirm asks someone who is signed in for one of their own passkeys.
 func (s *Service) BeginConfirm(ctx context.Context, a Account) (*Request, error) {
 	u, err := s.loadUser(ctx, a.ID)
 	if err != nil {
@@ -209,7 +202,6 @@ func (s *Service) BeginConfirm(ctx context.Context, a Account) (*Request, error)
 	return s.request(ceremony{kind: kindConfirm, account: a, data: *data}, options.Response)
 }
 
-// FinishConfirm marks the session as recently confirmed.
 func (s *Service) FinishConfirm(ctx context.Context, session *Session, ceremonyID string, answer []byte) error {
 	c, ok := s.ceremonies.take(ceremonyID, kindConfirm)
 	if !ok || c.account.ID != session.Account.ID {
@@ -237,7 +229,6 @@ func (s *Service) FinishConfirm(ctx context.Context, session *Session, ceremonyI
 	)
 }
 
-// BeginAddPasskey asks the browser to create another passkey for the account.
 func (s *Service) BeginAddPasskey(ctx context.Context, a Account) (*Request, error) {
 	u, err := s.loadUser(ctx, a.ID)
 	if err != nil {
@@ -246,8 +237,8 @@ func (s *Service) BeginAddPasskey(ctx context.Context, a Account) (*Request, err
 	return s.beginRegistration(kindAddPasskey, u)
 }
 
-// FinishAddPasskey stores the new passkey. With removeOthers, it becomes the
-// only one and every other device is signed out, for someone who lost theirs.
+// FinishAddPasskey with removeOthers also signs out every other device, for
+// someone who lost their passkey.
 func (s *Service) FinishAddPasskey(
 	ctx context.Context, session *Session, ceremonyID string, answer []byte, removeOthers bool,
 ) error {
@@ -306,7 +297,6 @@ func (s *Service) Passkeys(ctx context.Context, accountID string) ([]Passkey, er
 	return out, nil
 }
 
-// RemovePasskey returns ErrLastPasskey instead of removing the only one.
 func (s *Service) RemovePasskey(ctx context.Context, accountID, id string) error {
 	n, err := s.db.WriteQueries.DeletePasskey(ctx, sqlc.DeletePasskeyParams{ID: id, AccountID: accountID})
 	if err != nil || n > 0 {
@@ -383,7 +373,6 @@ func usePasskey(ctx context.Context, q *sqlc.Queries, c *webauthn.Credential) er
 	return q.UsePasskey(ctx, sqlc.UsePasskeyParams{ID: passkeyID(c), Credential: string(record), Now: &now})
 }
 
-// rejected keeps the library's explanation for the log.
 func rejected(err error) error {
 	var detail *protocol.Error
 	if errors.As(err, &detail) && detail.DevInfo != "" {
@@ -392,8 +381,7 @@ func rejected(err error) error {
 	return fmt.Errorf("%w: %v", ErrRejected, err)
 }
 
-// passkeyProviders names the common places passkeys are kept, from
-// https://github.com/passkeydeveloper/passkey-authenticator-aaguids.
+// From https://github.com/passkeydeveloper/passkey-authenticator-aaguids.
 var passkeyProviders = map[string]string{
 	"fbfc3007154e4ecc8c0b6e020557d7bd": "Apple Passwords",
 	"dd4ec289e01d41c9bb8970fa845d4bf2": "iCloud Keychain",

@@ -15,13 +15,12 @@ import (
 )
 
 const (
-	// Bigger than any answer from a browser, which is a few KB.
 	maxFormSize = 64 * 1024
 
 	passkeyRejected = "That passkey wasn't accepted. Try again."
 )
 
-// form reads a form post, and answers the request itself when that fails.
+// form answers the request itself when it returns false.
 func form(w http.ResponseWriter, r *http.Request) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, maxFormSize)
 	if err := r.ParseForm(); err != nil {
@@ -36,14 +35,11 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, what string, err 
 	http.Error(w, "internal server error", http.StatusInternalServerError)
 }
 
-// page renders a page about one person or one moment, which nothing may keep a
-// copy of.
 func page(w http.ResponseWriter, r *http.Request, status int, comp templ.Component, label string) {
 	w.Header().Set("Cache-Control", "no-store")
 	writeTemplStatus(w, r, status, comp, label)
 }
 
-// writeRequest answers with what the browser needs to ask for a passkey.
 func (h *Handler) writeRequest(w http.ResponseWriter, r *http.Request, req *account.Request, err error) {
 	w.Header().Set("Cache-Control", "no-store")
 	switch {
@@ -106,7 +102,6 @@ func (h *Handler) SignUp(w http.ResponseWriter, r *http.Request) {
 	)
 }
 
-// SecondPasskey is the last step of signing up.
 func (h *Handler) SecondPasskey(w http.ResponseWriter, r *http.Request) {
 	page(w, r, http.StatusOK, templates.AddPasskey(true, ""), "second passkey")
 }
@@ -145,8 +140,7 @@ func (h *Handler) SignIn(w http.ResponseWriter, r *http.Request) {
 	h.welcome(w, r, session, next)
 }
 
-// welcome starts the session in the browser. Someone whose account waits to be
-// deleted is only asked whether to restore it.
+// welcome sends someone whose account waits to be deleted to restore it.
 func (h *Handler) welcome(w http.ResponseWriter, r *http.Request, session *account.Session, next string) {
 	h.endCurrentSession(r)
 	h.setSessionCookie(w, session.Token)
@@ -290,8 +284,6 @@ func date(t time.Time) string {
 	return t.UTC().Format("Jan 2, 2006")
 }
 
-// NotFound answers for everything that isn't there. Pages a browser shows get a
-// proper page, and everything else gets plain text.
 func (h *Handler) NotFound(w http.ResponseWriter, r *http.Request) {
 	h.notFound(w, r, false)
 }

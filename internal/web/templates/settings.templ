@@ -22,7 +22,6 @@ func passkeyDates(p account.Passkey, now time.Time) string {
 	return s + "Last used " + lowerFirst(timeAgo(*p.LastUsedAt, now))
 }
 
-// lowerFirst fits "Just now" into a sentence. Dates and numbers stay as they are.
 func lowerFirst(s string) string {
 	if s == "Just now" {
 		return "just now"

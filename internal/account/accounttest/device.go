@@ -1,4 +1,4 @@
-// Package accounttest stands in for a browser and its passkeys in tests.
+// Package accounttest fakes a browser with a passkey.
 package accounttest
 
 import (
@@ -10,9 +10,7 @@ import (
 
 const BaseURL = "https://paste.example.com"
 
-// Device holds at most one passkey, like a security key with room for one.
 type Device struct {
-	// Origin is the site the browser says it is on.
 	Origin     string
 	NoPIN      bool
 	rp         virtualwebauthn.RelyingParty
@@ -28,7 +26,6 @@ func NewDevice() *Device {
 	}
 }
 
-// Create answers a request to make a passkey.
 func (d *Device) Create(t *testing.T, options any) []byte {
 	t.Helper()
 	parsed, err := virtualwebauthn.ParseAttestationOptions(toJSON(t, options))
@@ -40,7 +37,6 @@ func (d *Device) Create(t *testing.T, options any) []byte {
 	return []byte(virtualwebauthn.CreateAttestationResponse(d.rp, d.authenticator(), d.credential, *parsed))
 }
 
-// Use answers a request to sign in or confirm with the passkey.
 func (d *Device) Use(t *testing.T, options any) []byte {
 	t.Helper()
 	parsed, err := virtualwebauthn.ParseAssertionOptions(toJSON(t, options))

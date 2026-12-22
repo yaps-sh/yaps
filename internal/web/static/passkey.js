@@ -1,5 +1,4 @@
-// Runs the browser's passkey prompt for forms marked with data-passkey, then
-// submits them with the answer.
+// Runs the browser's passkey prompt for forms marked with data-passkey.
 (function () {
     const { startRegistration, startAuthentication } = SimpleWebAuthnBrowser;
 

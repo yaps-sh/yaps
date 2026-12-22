@@ -12,17 +12,14 @@ import (
 )
 
 const (
-	// PageSize is how many pastes a list shows at once.
-	PageSize = 50
-	// MaxPeople is how many people one paste can be shared with.
+	PageSize  = 50
 	MaxPeople = 50
 )
 
-// ErrNotShared means a paste couldn't be shared: there is no such person, they
-// are the author, or the paste is already shared with MaxPeople.
+// ErrNotShared means there is no such person, they are the author, or the
+// paste has MaxPeople already.
 var ErrNotShared = errors.New("paste: not shared")
 
-// Summary is a paste in a list, without its content.
 type Summary struct {
 	ID               string
 	Filename         string
@@ -32,27 +29,23 @@ type Summary struct {
 	CreatedAt        time.Time
 	BurnAfterRead    bool
 	Visibility       string
-	// People is how many people it is shared with.
-	People int64
-	// Author and SharedAt are only set on pastes shared by someone else.
+	People           int64
+	// Only set on pastes shared by someone else.
 	Author   string
 	SharedAt time.Time
 }
 
-// Page is one page of a list, counted from 1.
 type Page struct {
 	Pastes []Summary
 	Number int
 	More   bool
 }
 
-// Filter narrows a list down. Empty fields match everything.
 type Filter struct {
 	Search     string
 	Visibility string
 }
 
-// ListOwn lists what an account made, newest first.
 func (p *Paste) ListOwn(ctx context.Context, accountID string, filter Filter, page int) (*Page, error) {
 	rows, err := p.db.ReadQueries.ListOwnPastes(
 		ctx, sqlc.ListOwnPastesParams{
@@ -76,7 +69,6 @@ func (p *Paste) ListOwn(ctx context.Context, accountID string, filter Filter, pa
 	)
 }
 
-// ListPublic lists what an account shows on its profile, newest first.
 func (p *Paste) ListPublic(ctx context.Context, accountID string, page int) (*Page, error) {
 	rows, err := p.db.ReadQueries.ListPublicPastes(
 		ctx, sqlc.ListPublicPastesParams{AccountID: &accountID, Now: now(), PageSize: PageSize + 1, Skip: skip(page)},
@@ -93,7 +85,6 @@ func (p *Paste) ListPublic(ctx context.Context, accountID string, page int) (*Pa
 	)
 }
 
-// ListShared lists what other people shared with an account, newest first.
 func (p *Paste) ListShared(ctx context.Context, accountID string, page int) (*Page, error) {
 	rows, err := p.db.ReadQueries.ListSharedPastes(
 		ctx, sqlc.ListSharedPastesParams{AccountID: accountID, Now: now(), PageSize: PageSize + 1, Skip: skip(page)},
@@ -106,7 +97,7 @@ func (p *Paste) ListShared(ctx context.Context, accountID string, page int) (*Pa
 				BurnAfterRead: r.BurnAfterRead != 0, Author: r.Author,
 			}
 			if s.BurnAfterRead {
-				// Like the page that asks before burning, this gives nothing away.
+				// Don't reveal anything about a paste before it is burned.
 				s.Filename, s.DetectedLanguage = "", ""
 			}
 			return s, parseTimes(r.ExpiresAt, &s.ExpiresAt, r.SharedAt, &s.SharedAt)
@@ -130,14 +121,12 @@ func (p *Paste) page(rows, number int, err error, row func(int) (Summary, error)
 	return out, nil
 }
 
-// CountOwn is how many pastes an account has right now.
 func (p *Paste) CountOwn(ctx context.Context, accountID string) (int64, error) {
 	return p.db.ReadQueries.CountLivePastes(ctx, sqlc.CountLivePastesParams{AccountID: &accountID, Now: now()})
 }
 
-// Edit changes the filename and language of the author's own paste. The content
-// can't be changed. Like everything below, it returns sql.ErrNoRows when the
-// account didn't make the paste.
+// Edit, like the functions below, returns sql.ErrNoRows when the account didn't
+// make the paste.
 func (p *Paste) Edit(ctx context.Context, id, author string, filename *string, language string) error {
 	return one(
 		p.db.WriteQueries.EditPaste(
@@ -164,8 +153,6 @@ func (p *Paste) Delete(ctx context.Context, id, author string) error {
 	return err
 }
 
-// Share lets a person open a private paste. It returns ErrNotShared when that
-// didn't change anything.
 func (p *Paste) Share(ctx context.Context, id, author, username string) error {
 	err := one(
 		p.db.WriteQueries.SharePaste(
@@ -184,7 +171,6 @@ func (p *Paste) Unshare(ctx context.Context, id, author, username string) error 
 	)
 }
 
-// People lists who a paste is shared with. Only show it to the author.
 func (p *Paste) People(ctx context.Context, id string) ([]string, error) {
 	return p.db.ReadQueries.ListShares(ctx, id)
 }

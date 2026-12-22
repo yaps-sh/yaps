@@ -51,7 +51,6 @@ WHERE id = @id
   AND account_id = @account_id;
 
 -- name: ListOwnPastes :many
--- An empty search or visibility matches everything.
 SELECT paste.id,
        paste.filename,
        paste.detected_language,
@@ -72,8 +71,7 @@ ORDER BY paste.created_at DESC, paste.id
 LIMIT @page_size OFFSET @skip;
 
 -- name: ListPublicPastes :many
--- Burn-after-read pastes are left out, because their filename stays secret until
--- they are read.
+-- Leaves out burn-after-read pastes, whose filename is secret until they are read.
 SELECT id, filename, detected_language, view_count, expires_at, created_at
 FROM paste
 WHERE account_id = @account_id
@@ -109,7 +107,6 @@ WHERE paste_share.paste_id = @paste_id
 ORDER BY account.username;
 
 -- name: SharePaste :execrows
--- Only for the author, never with the author, and with a limit on people.
 INSERT INTO paste_share (paste_id, account_id, created_at)
 SELECT paste.id, person.id, @now
 FROM paste

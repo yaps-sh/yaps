@@ -14,15 +14,12 @@ import (
 	"github.com/yaps-sh/yaps/internal/config"
 )
 
-// logSchema decides what the request log holds next to the method, path, status
-// and duration in its message. Fields that aren't listed are left out, and the
-// visitor's IP address is one of them on purpose.
+// logSchema leaves out visitors' IP addresses on purpose.
 var logSchema = &httplog.Schema{
 	ErrorMessage:    "error",
 	ErrorStackTrace: "stack",
 }
 
-// Router returns every route of the site.
 func (h *Handler) Router(changelog string, ping func(context.Context) error) http.Handler {
 	r := chi.NewRouter()
 	r.Use(SecurityHeaders)
@@ -95,8 +92,7 @@ func (h *Handler) pageRoutes(r chi.Router, changelog string) {
 func (h *Handler) accountRoutes(r chi.Router) {
 	limits := h.cfg.HTTP.RateLimits
 	signupLimit := rateLimit(limits.Signup, "Too many accounts were created from your network. Try again later.")
-	// One limit for everything that checks who someone is, so trying recovery
-	// codes and passkeys counts together.
+	// Shared, so switching between codes and passkeys gives no extra tries.
 	signinLimit := rateLimit(limits.Signin, "Too many attempts. Try again in a few minutes.")
 
 	r.Get("/signup", h.SignUpPage)

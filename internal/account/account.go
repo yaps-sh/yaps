@@ -1,5 +1,4 @@
-// Package account holds everything about signing up and signing in: accounts,
-// passkeys, recovery codes and sessions.
+// Package account handles accounts, passkeys, recovery codes and sessions.
 package account
 
 import (
@@ -21,18 +20,14 @@ import (
 )
 
 const (
-	// SessionLifetime is how long someone stays signed in after their last visit.
 	SessionLifetime = 30 * 24 * time.Hour
-	// DeletionDelay is how long a deleted account can still be restored.
-	DeletionDelay = 7 * 24 * time.Hour
+	DeletionDelay   = 7 * 24 * time.Hour
 
 	sweepInterval = 15 * time.Minute
 )
 
 var (
-	// ErrRejected means a passkey, recovery code or session wasn't accepted.
-	ErrRejected = errors.New("account: not accepted")
-	// ErrLastPasskey means removing a passkey would leave the account without any.
+	ErrRejected    = errors.New("account: not accepted")
 	ErrLastPasskey = errors.New("account: can't remove the last passkey")
 )
 
@@ -43,20 +38,17 @@ type Service struct {
 }
 
 type Account struct {
-	ID        string
-	Username  string
-	CreatedAt time.Time
-	// DeletionDueAt is set while the account waits to be deleted.
+	ID            string
+	Username      string
+	CreatedAt     time.Time
 	DeletionDueAt *time.Time
 }
 
-// overdue reports whether the time to restore the account is over. Until the
-// next sweep deletes it, it is treated as if it were gone.
+// overdue accounts count as gone, even before the next sweep deletes them.
 func (a *Account) overdue() bool {
 	return a.DeletionDueAt != nil && !time.Now().Before(*a.DeletionDueAt)
 }
 
-// New needs a baseURL that passkeys work on, see config.PasskeySupport.
 func New(db *database.Database, baseURL, siteName string) (*Service, error) {
 	u, err := url.Parse(baseURL)
 	if err != nil {
@@ -68,8 +60,7 @@ func New(db *database.Database, baseURL, siteName string) (*Service, error) {
 			RPID:          u.Hostname(),
 			RPDisplayName: siteName,
 			RPOrigins:     []string{u.Scheme + "://" + u.Host},
-			// The passkey is the only thing protecting an account, so it always has
-			// to be unlocked with a PIN, fingerprint or face.
+			// Always ask for a PIN, fingerprint or face: there is no password behind it.
 			AuthenticatorSelection: protocol.AuthenticatorSelection{
 				ResidentKey:      protocol.ResidentKeyRequirementRequired,
 				UserVerification: protocol.VerificationRequired,
@@ -84,14 +75,11 @@ func New(db *database.Database, baseURL, siteName string) (*Service, error) {
 	return &Service{db: db, webauthn: wa, ceremonies: newCeremonies()}, nil
 }
 
-// Exist reports whether the instance has any accounts.
 func Exist(ctx context.Context, db *database.Database) (bool, error) {
 	n, err := db.ReadQueries.CountAccounts(ctx)
 	return n > 0, err
 }
 
-// ByUsername returns sql.ErrNoRows for an account that doesn't exist or is
-// waiting to be deleted.
 func (s *Service) ByUsername(ctx context.Context, username string) (*Account, error) {
 	row, err := s.db.ReadQueries.GetAccountByUsername(ctx, normalizeUsername(username))
 	if err != nil {
@@ -107,8 +95,6 @@ func (s *Service) ByUsername(ctx context.Context, username string) (*Account, er
 	return a, nil
 }
 
-// ScheduleDeletion hides the account and everything it owns, and ends all of
-// its sessions. Sweep deletes it once the delay is over.
 func (s *Service) ScheduleDeletion(ctx context.Context, accountID string) (time.Time, error) {
 	due := time.Now().UTC().Add(DeletionDelay).Truncate(time.Second)
 	err := s.inTx(
@@ -124,12 +110,10 @@ func (s *Service) ScheduleDeletion(ctx context.Context, accountID string) (time.
 	return due, err
 }
 
-// Restore cancels a scheduled deletion, unless its time is up.
 func (s *Service) Restore(ctx context.Context, accountID string) error {
 	return s.db.WriteQueries.RestoreAccount(ctx, sqlc.RestoreAccountParams{ID: accountID, Now: new(formatTime(time.Now()))})
 }
 
-// AcceptTerms records that the account agreed to a version of the terms.
 func (s *Service) AcceptTerms(ctx context.Context, accountID, version string) error {
 	return s.db.WriteQueries.AcceptTerms(
 		ctx, sqlc.AcceptTermsParams{AccountID: accountID, Version: version, AcceptedAt: formatTime(time.Now())},
@@ -140,10 +124,7 @@ func (s *Service) HasAcceptedTerms(ctx context.Context, accountID, version strin
 	return s.db.ReadQueries.HasAcceptedTerms(ctx, sqlc.HasAcceptedTermsParams{AccountID: accountID, Version: version})
 }
 
-// RunSweeper deletes accounts whose time is up and expired sessions, until ctx
-// is cancelled. It doesn't need a Service, because what people deleted has to go
-// even when nobody can sign in anymore. onDelete runs for every paste deleted
-// with its account.
+// RunSweeper doesn't need a Service, so deletions still happen when sign-in is off.
 func RunSweeper(ctx context.Context, db *database.Database, onDelete func(pasteID string)) {
 	ticker := time.NewTicker(sweepInterval)
 	defer ticker.Stop()
@@ -166,8 +147,7 @@ func sweep(ctx context.Context, db *database.Database, now time.Time, onDelete f
 	err := inTx(
 		ctx, db, func(q *sqlc.Queries) error {
 			var err error
-			// Deleting the accounts would delete their pastes too, but wouldn't say
-			// which ones, and their preview images have to go as well.
+			// Pastes go first because onDelete needs their IDs.
 			if pastes, err = q.DeletePastesOfDueAccounts(ctx, &formatted); err != nil {
 				return err
 			}
@@ -225,7 +205,6 @@ func formatTime(t time.Time) string {
 	return t.UTC().Format(time.RFC3339)
 }
 
-// randomToken returns 256 random bits as hex.
 func randomToken() string {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {

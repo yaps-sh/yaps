@@ -383,7 +383,6 @@ main {
   box-shadow: var(--shadow);
 }
 
-/* Small with a mouse, and big enough to tap with a finger (see the end). */
 .dock-field,
 .dock .btn {
   height: 32px;
@@ -431,7 +430,6 @@ main {
 .dock-field input[type='checkbox'] {
   width: 14px;
   height: 14px;
-  /* Icons have some space of their own around them, and a checkbox doesn't. */
   margin: 0 2px;
   accent-color: var(--fg);
   cursor: pointer;
@@ -449,7 +447,6 @@ main {
 
 .dock-select select {
   height: 100%;
-  /* Room for the icon, 6px from the text. */
   padding: 0 10px 0 32px;
   border: 0;
   border-radius: 8px;
@@ -501,7 +498,6 @@ main {
 .lang-search {
   flex: none;
   height: 44px;
-  /* Lines up with the options, which sit in a padded list. */
   padding: 0 calc(var(--inset) + 6px);
   border: 0;
   border-bottom: 1px solid var(--line);
@@ -707,7 +703,7 @@ body:has(.view) .site-header {
 /* Text pages */
 
 .page {
-  /* Not a flexbox, which would squeeze long pages and lose the space below. */
+  /* A flexbox would lose the space below long pages. */
   display: block;
   overflow-y: auto;
 }
@@ -773,7 +769,7 @@ body:has(.view) .site-header {
   font: 0.93em var(--mono);
 }
 
-/* Forms on text pages: everything in a stack, one step apart. */
+/* Forms on text pages */
 
 .stack {
   display: flex;
@@ -790,7 +786,6 @@ body:has(.view) .site-header {
   margin: 0;
 }
 
-/* A page title sits as close to its text here as on other text pages. */
 .stack > h1 + p {
   margin-top: -8px;
 }
@@ -982,7 +977,6 @@ select.input,
   max-width: 420px;
 }
 
-/* Rows are wider than the text around them, so their text lines up with it. */
 .table {
   width: calc(100% + 2 * var(--inset));
   margin-inline: calc(-1 * var(--inset));
@@ -1010,7 +1004,6 @@ select.input,
   font-size: 13px;
 }
 
-/* Dividers are as wide as the text, not the row. */
 .table tr > ::after {
   content: '';
   position: absolute;
@@ -1027,7 +1020,6 @@ select.input,
   right: var(--inset);
 }
 
-/* The hovered row has a background instead, so the ones around it go. */
 .table tbody tr:hover > ::after,
 .table tbody tr:has(+ tr:hover) > ::after,
 .table table:has(tbody tr:first-child:hover) thead th::after {
@@ -1250,7 +1242,6 @@ dialog h2 {
     max-width: 440px;
   }
 
-  /* Choosing who can see the paste adds a third row. */
   .editor:has(#visibilitySelect) .paste-input {
     padding-bottom: 190px;
   }

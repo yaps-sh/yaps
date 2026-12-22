@@ -1,7 +1,5 @@
 package templates
 
-// Policy is the terms or the privacy policy. earlier lists the versions before
-// this one, as dates.
 templ Policy(title, path, html string, earlier []string) {
 	@layout(siteName(ctx)+" - "+title, nil) {
 		<main class="page">
@@ -21,8 +19,6 @@ templ Policy(title, path, html string, earlier []string) {
 	}
 }
 
-// TermsChanged asks someone to accept the terms and privacy policy, which change
-// together, before they can post.
 templ TermsChanged() {
 	@layout(siteName(ctx)+" - updated policies", nil) {
 		<main class="page">

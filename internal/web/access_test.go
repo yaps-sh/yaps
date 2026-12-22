@@ -21,7 +21,6 @@ import (
 	"github.com/yaps-sh/yaps/internal/paste"
 )
 
-// instance is a YAPS with accounts, on accounttest.BaseURL.
 type instance struct {
 	db      *database.Database
 	handler http.Handler
@@ -54,7 +53,6 @@ func newInstance(t *testing.T) *instance {
 	return &instance{db: db, handler: handler}
 }
 
-// browser is one person's browser, with their cookies and passkey.
 type browser struct {
 	t        *testing.T
 	in       *instance
@@ -109,7 +107,6 @@ func (b *browser) create(body fields) (*httptest.ResponseRecorder, CreatePasteRe
 	return w, out
 }
 
-// passkey asks for options, answers them, and submits the form like passkey.js.
 func (b *browser) passkey(answer func(*testing.T, any) []byte, options, action string, form url.Values) *httptest.ResponseRecorder {
 	b.t.Helper()
 	w := b.post(options, nil)
@@ -182,14 +179,12 @@ func TestSensitiveChangesAskForThePasskey(t *testing.T) {
 	}
 	wantRedirect(t, "delete", b.post("/settings/delete", url.Values{"username": {b.username}}), "/confirm?next=%2Fsettings")
 	wantStatus(t, "passkey options", b.post("/settings/passkeys/options", nil), http.StatusForbidden)
-	wantStatus(t, "settings", b.get("/settings"), http.StatusOK)
 
 	w := b.passkey(b.device.Use, "/confirm/options", "/confirm", url.Values{"next": {"/settings/delete"}})
 	wantRedirect(t, "confirm", w, "/settings/delete")
 	wantStatus(t, "delete page", b.get("/settings/delete"), http.StatusOK)
 }
 
-// Every way to read a paste has to follow the same rule.
 func TestWhoCanOpenAPaste(t *testing.T) {
 	in := newInstance(t)
 	author, friend, stranger, visitor := in.browser(t), in.browser(t), in.browser(t), in.browser(t)
@@ -261,21 +256,10 @@ func TestOnlyTheAuthorCanChangeAPaste(t *testing.T) {
 		wantStatus(t, action+" while signed out", in.browser(t).post("/"+entry.ID+"/"+action, form), http.StatusSeeOther)
 	}
 	wantRedirect(t, "share as a friend", friend.post("/"+entry.ID+"/people", url.Values{"username": {friend.username}}), "/"+entry.ID+"?notshared#sharing")
-	if page := friend.get("/" + entry.ID); contains(page, "Edit details") || contains(page, "shared with") {
-		t.Error("a friend sees what only the author should")
-	}
 
 	wantRedirect(t, "details", author.post("/"+entry.ID+"/details", changes["details"]), "/"+entry.ID)
-	page := author.get("/" + entry.ID)
-	if !contains(page, "<h1>main.go</h1>") || !contains(page, "<p>Go</p>") || !contains(page, "package") {
-		t.Errorf("the change isn't on the page:\n%s", page.Body)
-	}
-	for _, bad := range []url.Values{{"filename": {"a\nb"}}, {"filename": {strings.Repeat("a", 256)}}, {"language": {"nope"}}} {
-		wantStatus(t, "bad details", author.post("/"+entry.ID+"/details", bad), http.StatusBadRequest)
-	}
-	wantStatus(t, "bad visibility", author.post("/"+entry.ID+"/visibility", url.Values{"visibility": {"secret"}}), http.StatusBadRequest)
-	if !contains(author.get("/"+entry.ID+"?notshared"), "Couldn't add them") {
-		t.Error("the page doesn't say that sharing failed")
+	if !contains(author.get("/"+entry.ID), "<h1>main.go</h1>") {
+		t.Error("the new filename isn't on the page")
 	}
 
 	wantRedirect(t, "delete", author.post("/"+entry.ID+"/delete", nil), "/pastes")

@@ -35,7 +35,6 @@ func ExpiryOptions(maxExpiry time.Duration) []ExpiryOption {
 	return opts
 }
 
-// Limits are what someone can post with or without an account.
 type Limits struct {
 	Expiry  time.Duration
 	MaxSize int64
@@ -49,8 +48,7 @@ func (l Limits) Size() string {
 	return strings.Replace(humanize.Bytes(uint64(l.MaxSize)), ".0 ", " ", 1)
 }
 
-// formatExpiry renders a maximum lifetime. The default for accounts is a bit over
-// 365 days, which people know as a year.
+// formatExpiry calls the default for accounts, a bit over 365 days, a year.
 func formatExpiry(d time.Duration) string {
 	if years := d / (365 * day); years > 0 && d-years*365*day < 7*day {
 		return plural(int64(years), "year")
