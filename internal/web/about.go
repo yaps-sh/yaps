@@ -33,6 +33,7 @@ func (h *Handler) renderAbout() string {
 		Account:   h.authenticated.limits(),
 		Version:   h.buildInfo.Version,
 	}
+
 	if c := h.buildInfo.Commit; c != "none" {
 		f.Commit = c[:min(len(c), 7)]
 	}

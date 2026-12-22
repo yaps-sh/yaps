@@ -125,6 +125,7 @@ func (p *Paste) ListShared(ctx context.Context, accountID string, page int) (*Pa
 				BurnAfterRead: r.BurnAfterRead != 0,
 				Author:        r.Author,
 			}
+
 			if s.BurnAfterRead {
 				// Don't reveal anything about a paste before it is burned.
 				s.Filename, s.DetectedLanguage = "", ""
