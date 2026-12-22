@@ -1,0 +1,684 @@
+/* Self-hosted fonts (SIL OFL 1.1, see fonts/LICENSE-*.txt). Files from Fontsource. */
+
+@font-face {
+  font-family: 'Geist';
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/static/fonts/geist-latin-ext-wght-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Geist';
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/static/fonts/geist-latin-wght-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/static/fonts/geist-mono-latin-ext-wght-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/static/fonts/geist-mono-latin-wght-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+/* Theme: follows the system setting. Code colors live in highlight.go. */
+
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --raised: #ffffff;
+  --hover: #f1f2f3;
+  --fg: #17181a;
+  --muted: #686b70;
+  --line: #e1e3e5;
+  --error: #b3261e;
+  --shadow: 0 0 0 1px var(--line), 0 8px 24px rgb(20 25 35 / 0.1);
+  --sans: 'Geist', system-ui, sans-serif;
+  --mono: 'Geist Mono', ui-monospace, monospace;
+  --gutter: 28px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121314;
+    --raised: #1e2022;
+    --hover: #2a2c2f;
+    --fg: #e6e6e6;
+    --muted: #94979c;
+    --line: #2a2c2f;
+    --error: #ff9a91;
+    --shadow: 0 0 0 1px var(--line), 0 10px 28px rgb(0 0 0 / 0.35);
+  }
+}
+
+/* Base */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.5 var(--sans);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea,
+kbd {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+select {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+.icon {
+  flex: none;
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+main {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+/* Header */
+
+.site-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  height: 52px;
+  padding: 0 var(--gutter);
+}
+
+.site-header a {
+  padding: 12px 0;
+}
+
+.brand {
+  overflow: hidden;
+  font-family: var(--mono);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brand span,
+.site-nav a {
+  color: var(--muted);
+}
+
+.site-nav {
+  display: flex;
+  gap: 20px;
+}
+
+.site-nav a:hover,
+.site-nav a[aria-current] {
+  color: var(--fg);
+}
+
+/* Buttons */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  opacity: 0.88;
+}
+
+.btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.btn kbd {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* Editor */
+
+.paste-input {
+  flex: 1;
+  width: 100%;
+  padding: 16px var(--gutter) 104px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  font: 14px/24px var(--mono);
+  tab-size: 4;
+}
+
+.paste-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.dock-area {
+  position: absolute;
+  inset: auto 0 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  pointer-events: none;
+}
+
+.dock-area > * {
+  pointer-events: auto;
+}
+
+.dock {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+
+.dock-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.dock-field:hover {
+  background: var(--hover);
+}
+
+.dock-field .icon {
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.dock-field .icon:last-child {
+  width: 12px;
+  height: 12px;
+}
+
+.dock-field input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--fg);
+  cursor: pointer;
+}
+
+/* The select covers its whole field so any part of it opens the menu. */
+.dock-select {
+  padding: 0;
+}
+
+.dock-select .icon {
+  position: absolute;
+  left: 10px;
+}
+
+.dock-select .icon:last-child {
+  right: 10px;
+  left: auto;
+}
+
+.dock-select select {
+  height: 100%;
+  padding: 0 30px 0 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  appearance: none;
+  field-sizing: content;
+}
+
+.dock-select option {
+  background: var(--raised);
+  color: var(--fg);
+}
+
+.lang-name {
+  overflow: hidden;
+  max-width: 180px;
+  text-overflow: ellipsis;
+}
+
+.submit-error {
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  color: var(--error);
+  font-size: 14px;
+}
+
+.lang-panel {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  max-width: 100%;
+  max-height: min(360px, 60vh);
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.lang-search {
+  flex: none;
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  outline: 0;
+  background: none;
+}
+
+.lang-search::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.lang-list {
+  overflow-y: auto;
+  padding: 6px;
+  scrollbar-width: thin;
+}
+
+.lang-group,
+.lang-empty {
+  padding: 8px 10px 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.lang-option {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+}
+
+.lang-option:hover,
+.lang-option:focus-visible {
+  outline: 0;
+  background: var(--hover);
+}
+
+.lang-option[aria-pressed='true'] {
+  font-weight: 600;
+}
+
+/* Paste view */
+
+.paste {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.notice {
+  flex: none;
+  max-width: 80ch;
+  padding: 12px var(--gutter);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.notice strong {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.paste-code {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.paste-code .chroma {
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  padding: 16px var(--gutter) 28px 0;
+  background: none;
+  font: 14px/24px var(--mono);
+  tab-size: 4;
+}
+
+.paste-code .chroma code {
+  font: inherit;
+}
+
+/* Line numbers stay put while long lines scroll underneath. */
+.paste-code .chroma .ln {
+  position: sticky;
+  left: 0;
+  margin: 0;
+  padding: 0 24px 0 var(--gutter);
+  background: var(--bg);
+}
+
+.paste-code .chroma.wrap {
+  width: auto;
+}
+
+.paste-code .chroma.wrap .cl {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.margin {
+  flex: none;
+  width: 228px;
+  padding: 16px var(--gutter) 28px;
+  overflow-y: auto;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 24px;
+}
+
+.margin h1 {
+  color: var(--fg);
+  font: 500 14px/24px var(--sans);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  margin-top: 20px;
+}
+
+.action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+}
+
+.action .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.action kbd {
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.action:hover,
+.action.primary,
+.action[aria-pressed='true'] {
+  color: var(--fg);
+}
+
+/* Text pages */
+
+.page {
+  overflow-y: auto;
+}
+
+.prose {
+  width: 100%;
+  max-width: calc(620px + 2 * var(--gutter));
+  padding: 16px var(--gutter) 64px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.prose h1,
+.prose h2 {
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.prose h1 {
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.prose h2 {
+  margin-top: 32px;
+}
+
+.prose p {
+  margin-top: 8px;
+}
+
+.prose a:not(.btn) {
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 3px;
+}
+
+.prose a:not(.btn):hover {
+  text-decoration-color: var(--fg);
+}
+
+.prose code {
+  color: var(--fg);
+  font: 0.93em var(--mono);
+}
+
+.confirm {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-top: 24px;
+}
+
+/* Touch devices have no use for keyboard hints. */
+@media (hover: none) {
+  kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  :root {
+    --gutter: 20px;
+  }
+
+  .dock-area {
+    bottom: 12px;
+  }
+
+  .editor .paste-input {
+    padding-bottom: 140px;
+  }
+
+  .editor .dock {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 440px;
+  }
+
+  .lang-panel {
+    width: 100%;
+  }
+
+  /* Details move above the code and the actions become a dock. */
+  .view {
+    flex-direction: column;
+  }
+
+  .margin {
+    order: -1;
+    width: auto;
+    padding: 4px var(--gutter) 8px;
+    overflow: visible;
+    font-size: 13px;
+    line-height: 20px;
+  }
+
+  .margin h1 {
+    font-size: 16px;
+  }
+
+  .facts p {
+    display: inline;
+    margin-right: 10px;
+  }
+
+  .paste {
+    min-height: 0;
+  }
+
+  .paste-code .chroma {
+    padding-top: 8px;
+    padding-bottom: 96px;
+    font-size: 13px;
+    line-height: 22px;
+  }
+
+  .paste-code .chroma .ln {
+    padding-right: 16px;
+  }
+
+  .actions {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    z-index: 1;
+    flex-direction: row;
+    gap: 4px;
+    margin: 0;
+    padding: 6px;
+    border-radius: 14px;
+    background: var(--raised);
+    box-shadow: var(--shadow);
+    transform: translateX(-50%);
+  }
+
+  .action {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    color: var(--fg);
+    font-size: 15px;
+  }
+
+  .action .icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .action.primary {
+    width: auto;
+    padding: 0 16px;
+    background: var(--fg);
+    color: var(--bg);
+    font-weight: 500;
+  }
+
+  .action[aria-pressed='true'] {
+    background: var(--hover);
+  }
+
+  .action kbd {
+    display: none;
+  }
+
+  /* Hidden visually, still read by screen readers. */
+  .action:not(.primary) .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

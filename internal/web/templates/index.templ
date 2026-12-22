@@ -3,310 +3,40 @@ package templates
 import "fmt"
 
 templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []ExpiryOption) {
-	<style>
-    .editor-wrap {
-        flex: 1;
-        display: flex;
-        min-height: 0;
-    }
-
-    .paste-input {
-        flex: 1;
-        width: 100%;
-        background: var(--background);
-        color: var(--foreground);
-        border: none;
-        outline: none;
-        resize: none;
-        padding: 1.25rem;
-        font-family: var(--font-mono);
-        font-size: 0.9rem;
-        line-height: 1.6;
-        tab-size: 4;
-    }
-    
-    .paste-input::placeholder {
-        color: var(--foreground-faint);
-    }
-
-    .bottom-bar {
-        flex-shrink: 0;
-        border-top: 1px solid var(--border);
-        background: var(--background-raised);
-        padding: 0.65rem 1.25rem;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        flex-wrap: wrap;
-    }
-
-    .bottom-bar-left {
-        display: flex;
-        align-items: center;
-        gap: 0.6rem;
-    }
-
-    .bottom-bar-right {
-        display: flex;
-        align-items: center;
-        gap: 1.1rem;
-    }
-
-    .btn-ghost {
-        appearance: none;
-        background: transparent;
-        border: 1px solid var(--accent);
-        color: var(--accent);
-        border-radius: var(--radius);
-        padding: 0.4rem 0.9rem;
-        font-family: var(--font-sans);
-        font-size: 0.82rem;
-        font-weight: 500;
-        cursor: pointer;
-        transition: background 0.15s ease, color 0.15s ease;
-    }
-
-    .btn-ghost:hover {
-        background: var(--accent);
-        color: var(--background);
-    }
-
-    .btn-ghost:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
-    }
-
-    .submit-error {
-        font-size: 0.78rem;
-        color: #e05a5a;
-        display: none;
-    }
-
-    .submit-error.visible {
-        display: inline;
-    }
-
-    .expiry-picker {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        font-family: var(--font-sans);
-        font-size: 0.75rem;
-        color: var(--foreground-faint);
-    }
-
-    .expiry-select {
-        appearance: none;
-        background: var(--background);
-        color: var(--foreground-muted);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        padding: 0.2rem 0.5rem;
-        font-family: var(--font-sans);
-        font-size: 0.75rem;
-        cursor: pointer;
-    }
-
-    .expiry-select:hover,
-    .expiry-select:focus-visible {
-        color: var(--foreground);
-        outline: none;
-        border-color: var(--foreground-faint);
-    }
-
-    .burn-toggle {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        font-family: var(--font-sans);
-        font-size: 0.75rem;
-        color: var(--foreground-faint);
-        cursor: pointer;
-        user-select: none;
-    }
-
-    .burn-toggle input {
-        accent-color: var(--accent);
-        margin: 0;
-        cursor: pointer;
-    }
-
-    .burn-toggle:hover,
-    .burn-toggle:has(input:checked) {
-        color: var(--foreground-muted);
-    }
-
-    .kbd-hint {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.3rem;
-        font-family: var(--font-sans);
-        font-size: 0.75rem;
-        color: var(--foreground-faint);
-    }
-
-    .kbd-hint kbd {
-        font-family: var(--font-mono);
-        font-size: 0.7rem;
-        color: var(--foreground-muted);
-        background: var(--background);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        padding: 0.05rem 0.35rem;
-    }
-
-    .lang-trigger {
-    			appearance: none;
-    			background: var(--background);
-    			border: 1px solid var(--border);
-    			border-radius: 999px;
-    			padding: 0.35rem 1.75rem 0.35rem 0.75rem;
-    			font-family: var(--font-sans);
-    			font-size: 0.8rem;
-    			color: var(--foreground-muted);
-    			cursor: pointer;
-    			background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238b8f96' stroke-width='1.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-    			background-repeat: no-repeat;
-    			background-position: right 0.7rem center;
-    		}
-
-    		.lang-trigger:hover {
-    			border-color: var(--foreground-faint);
-    			color: var(--foreground);
-    		}
-
-    		.lang-trigger:focus-visible,
-    		.lang-trigger.open {
-    			outline: 2px solid var(--accent);
-    			outline-offset: 2px;
-    		}
-
-    		.bottom-bar-left {
-    			position: relative;
-    		}
-
-    		.lang-panel {
-    			position: absolute;
-    			bottom: calc(100% + 0.5rem);
-    			left: 0;
-    			width: 260px;
-    			max-height: 320px;
-    			background: var(--background-raised);
-    			border: 1px solid var(--border);
-    			border-radius: 6px;
-    			box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-    			display: none;
-    			flex-direction: column;
-    			overflow: hidden;
-    			z-index: 20;
-    		}
-
-    		.lang-panel.open {
-    			display: flex;
-    		}
-
-    		.lang-search {
-    			flex-shrink: 0;
-    			background: var(--background);
-    			border: none;
-    			border-bottom: 1px solid var(--border);
-    			color: var(--foreground);
-    			padding: 0.6rem 0.75rem;
-    			font-family: var(--font-sans);
-    			font-size: 0.82rem;
-    		}
-
-    		.lang-search:focus {
-    			outline: none;
-    		}
-
-    		.lang-search::placeholder {
-    			color: var(--foreground-faint);
-    		}
-
-    		.lang-list {
-    			overflow-y: auto;
-    			padding: 0.35rem;
-    		}
-
-    		.lang-group-label {
-    			font-size: 0.68rem;
-    			text-transform: uppercase;
-    			letter-spacing: 0.05em;
-    			color: var(--foreground-faint);
-    			padding: 0.5rem 0.6rem 0.3rem;
-    		}
-
-    		.lang-option {
-    			display: block;
-    			width: 100%;
-    			text-align: left;
-    			background: none;
-    			border: none;
-    			color: var(--foreground);
-    			padding: 0.4rem 0.6rem;
-    			font-family: var(--font-sans);
-    			font-size: 0.82rem;
-    			border-radius: 4px;
-    			cursor: pointer;
-    		}
-
-    		.lang-option:hover {
-    			background: var(--background);
-    			color: var(--accent);
-    		}
-
-    		.lang-option.selected {
-    			color: var(--accent);
-    		}
-
-    		.lang-option.selected::after {
-    			content: '✓';
-    			float: right;
-    		}
-
-    		.lang-empty {
-    			padding: 1rem 0.75rem;
-    			font-size: 0.8rem;
-    			color: var(--foreground-faint);
-    			text-align: center;
-    		}
-
-    		.lang-list::-webkit-scrollbar { width: 8px; }
-    		.lang-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
-    </style>
-	<div class="editor-wrap">
-		<textarea id="content" class="paste-input" placeholder="Paste here..." spellcheck="false" autofocus></textarea>
-	</div>
-	<div class="bottom-bar">
-		<div class="bottom-bar-left">
-			<button type="button" class="lang-trigger" id="langTrigger">auto-detect</button>
-			<div class="lang-panel" id="langPanel">
-				<input type="text" class="lang-search" id="langSearch" placeholder="Search languages..."/>
-				<div class="lang-list" id="langList"></div>
-			</div>
-			if len(expiryOptions) > 0 {
-				<label class="expiry-picker" for="expirySelect">
-					expires in
-					<select id="expirySelect" class="expiry-select">
-						for i, opt := range expiryOptions {
-							<option value={ fmt.Sprint(opt.Seconds) } selected?={ i == len(expiryOptions)-1 }>{ opt.Label }</option>
-						}
-					</select>
+	<main class="editor">
+		<textarea id="content" class="paste-input" aria-label="Paste content" placeholder="Paste or type here" spellcheck="false" autofocus></textarea>
+		<div class="dock-area">
+			<p id="submitError" class="submit-error" role="alert" hidden></p>
+			<div class="dock">
+				<button type="button" class="dock-field" id="langTrigger" aria-label="Language: auto-detect" aria-expanded="false" aria-controls="langPanel">
+					@icon("code")
+					<span class="lang-name" id="langName">Auto-detect</span>
+					@icon("caret-down")
+				</button>
+				<div class="lang-panel" id="langPanel" hidden>
+					<input type="text" class="lang-search" id="langSearch" aria-label="Search languages" placeholder="Search languages" autocomplete="off" spellcheck="false"/>
+					<div class="lang-list" id="langList"></div>
+				</div>
+				if len(expiryOptions) > 0 {
+					<div class="dock-field dock-select" title="Expires in">
+						@icon("clock")
+						<select id="expirySelect" aria-label="Expires in">
+							for i, opt := range expiryOptions {
+								<option value={ fmt.Sprint(opt.Seconds) } selected?={ i == len(expiryOptions)-1 }>{ opt.Label }</option>
+							}
+						</select>
+						@icon("caret-down")
+					</div>
+				}
+				<label class="dock-field" title="Delete the paste after the first person reads it">
+					@icon("fire")
+					Burn after read
+					<input type="checkbox" id="burnToggle"/>
 				</label>
-			}
-			<label class="burn-toggle" title="Delete the paste after the first person reads it">
-				<input type="checkbox" id="burnToggle"/>
-				burn after read
-			</label>
+				<button type="button" id="createBtn" class="btn"><span id="createLabel">Create</span><kbd id="createHint">Ctrl S</kbd></button>
+			</div>
 		</div>
-		<div class="bottom-bar-right">
-			<span class="kbd-hint"><kbd>Ctrl</kbd>+<kbd>S</kbd> to create</span>
-			<span id="submitError" class="submit-error">Something went wrong</span>
-			<button type="button" id="createBtn" class="btn-ghost">Create Paste</button>
-		</div>
-	</div>
+	</main>
 	@templ.JSONScript("primary-languages-data", primary)
 	@templ.JSONScript("all-languages-data", all)
 	<script>
@@ -318,7 +48,9 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
             const textarea = document.getElementById('content');
             const btn = document.getElementById('createBtn');
             const errorEl = document.getElementById('submitError');
+            const label = document.getElementById('createLabel');
             const trigger = document.getElementById('langTrigger');
+            const langName = document.getElementById('langName');
             const panel = document.getElementById('langPanel');
             const search = document.getElementById('langSearch');
             const list = document.getElementById('langList');
@@ -326,11 +58,16 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
             const autoOption = { name: 'auto', aliases: ['auto-detect', 'detect'] };
             let selectedLanguage = 'auto';
 
+            if (/Mac|iPhone|iPad/.test(navigator.platform)) {
+                document.getElementById('createHint').textContent = '⌘ S';
+            }
+
             function renderList(filter) {
                 const q = filter.trim().toLowerCase();
                 list.innerHTML = '';
 
                 if (q === '') {
+                    appendGroup(null, [autoOption]);
                     appendGroup('Common', primaryLanguages);
                     appendGroup('All languages', allLanguages);
                     return;
@@ -374,7 +111,7 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
                 if (items.length === 0) return;
                 if (label) {
                     const heading = document.createElement('div');
-                    heading.className = 'lang-group-label';
+                    heading.className = 'lang-group';
                     heading.textContent = label;
                     list.appendChild(heading);
                 }
@@ -382,57 +119,75 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
                     const name = lang.name;
                     const btnEl = document.createElement('button');
                     btnEl.type = 'button';
-                    btnEl.className = 'lang-option' + (name === selectedLanguage ? ' selected' : '');
-                    btnEl.textContent = name === 'auto' ? 'auto-detect' : name;
+                    btnEl.className = 'lang-option';
+                    btnEl.setAttribute('aria-pressed', String(name === selectedLanguage));
+                    btnEl.textContent = displayName(name);
                     btnEl.addEventListener('click', () => {
                         selectedLanguage = name;
-                        trigger.textContent = name === 'auto' ? 'auto-detect' : name;
+                        langName.textContent = displayName(name);
+                        trigger.setAttribute('aria-label', 'Language: ' + displayName(name));
                         closePanel();
+                        trigger.focus();
                     });
                     list.appendChild(btnEl);
                 });
             }
 
+            function displayName(name) {
+                return name === 'auto' ? 'Auto-detect' : name;
+            }
+
             function openPanel() {
-                panel.classList.add('open');
-                trigger.classList.add('open');
+                panel.hidden = false;
+                trigger.setAttribute('aria-expanded', 'true');
                 search.value = '';
                 renderList('');
                 search.focus();
             }
 
             function closePanel() {
-                panel.classList.remove('open');
-                trigger.classList.remove('open');
+                panel.hidden = true;
+                trigger.setAttribute('aria-expanded', 'false');
             }
 
             trigger.addEventListener('click', () => {
-                if (panel.classList.contains('open')) {
-                    closePanel();
-                } else {
+                if (panel.hidden) {
                     openPanel();
+                } else {
+                    closePanel();
                 }
             });
 
             search.addEventListener('input', () => renderList(search.value));
 
+            // Enter picks the best match, so "py" then Enter selects Python.
+            search.addEventListener('keydown', (e) => {
+                if (e.key !== 'Enter' || search.value.trim() === '') return;
+                e.preventDefault();
+                const first = list.querySelector('.lang-option');
+                if (first) first.click();
+            });
+
             document.addEventListener('click', (e) => {
-                if (!panel.contains(e.target) && e.target !== trigger) {
+                if (!panel.contains(e.target) && !trigger.contains(e.target)) {
                     closePanel();
                 }
             });
 
             document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') closePanel();
+                if (e.key === 'Escape' && !panel.hidden) {
+                    closePanel();
+                    trigger.focus();
+                }
             });
 
             function showError(message) {
                 errorEl.textContent = message;
-                errorEl.classList.add('visible');
+                errorEl.hidden = false;
             }
 
             function clearError() {
-                errorEl.classList.remove('visible');
+                errorEl.hidden = true;
             }
 
             async function createPaste() {
@@ -443,8 +198,8 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
 
                 clearError();
                 btn.disabled = true;
-                const originalLabel = btn.textContent;
-                btn.textContent = 'Creating…';
+                const originalLabel = label.textContent;
+                label.textContent = 'Creating…';
 
                 const payload = { content: content };
                 if (selectedLanguage !== 'auto') {
@@ -470,7 +225,7 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
                         const body = await res.json().catch(() => null);
                         showError(body && body.error ? body.error : 'Failed to create paste (' + res.status + ')');
                         btn.disabled = false;
-                        btn.textContent = originalLabel;
+                        label.textContent = originalLabel;
                         return;
                     }
 
@@ -479,7 +234,7 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
                 } catch (err) {
                     showError('Network error, try again');
                     btn.disabled = false;
-                    btn.textContent = originalLabel;
+                    label.textContent = originalLabel;
                 }
             }
 

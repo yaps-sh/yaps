@@ -9,222 +9,111 @@ import (
 
 templ view(entry *paste.Entry, hightlighted string, notice ViewNotice) {
 	<meta name="robots" content="noindex, nofollow"/>
-	<style>
-		.bottom-bar {
-			flex-shrink: 0;
-			border-top: 1px solid var(--border);
-			background: var(--background-raised);
-			padding: 0.65rem 1.25rem;
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 1rem;
-			flex-wrap: wrap;
-		}
-
-		.bottom-bar-left {
-			display: flex;
-			align-items: center;
-			flex-wrap: wrap;
-			gap: 0.5rem 0.75rem;
-			min-width: 0;
-		}
-
-		.bottom-bar-right {
-			display: flex;
-			align-items: center;
-			gap: 1.1rem;
-			flex-shrink: 0;
-		}
-
-		.view-filename {
-			font-family: var(--font-mono);
-			font-size: 0.85rem;
-			color: var(--foreground);
-			white-space: nowrap;
-			overflow: hidden;
-			text-overflow: ellipsis;
-		}
-
-		.view-filename.untitled {
-			color: var(--foreground-faint);
-			font-style: normal;
-		}
-
-		.view-tag {
-			display: inline-flex;
-			align-items: center;
-			background: var(--background);
-			border: 1px solid var(--border);
-			border-radius: 999px;
-			padding: 0.2rem 0.65rem;
-			font-family: var(--font-sans);
-			font-size: 0.75rem;
-			color: var(--foreground-muted);
-			flex-shrink: 0;
-		}
-
-		.action-link {
-			font-size: 0.82rem;
-			color: var(--foreground-muted);
-			transition: color 0.15s ease;
-		}
-
-		.action-link:hover {
-			color: var(--foreground);
-		}
-
-		.action-link.primary {
-			color: var(--accent);
-			font-weight: 500;
-		}
-
-		.action-link.primary:hover {
-			color: var(--accent);
-			opacity: 0.85;
-		}
-
-		.copy-link,
-		.wrap-toggle {
-			appearance: none;
-			background: none;
-			border: none;
-			padding: 0;
-			font-family: inherit;
-			cursor: pointer;
-		}
-
-		.copy-link:disabled {
-			cursor: default;
-			opacity: 0.7;
-		}
-
-		.view-content-wrap {
-			flex: 1;
-			display: flex;
-			min-height: 0;
-			overflow: auto;
-		}
-
-        .view-content-wrap .chroma {
-            flex: 1;
-            margin: 0;
-            padding: 1.25rem;
-            background: var(--background) !important;
-            font-family: var(--font-mono);
-            font-size: 0.9rem;
-            line-height: 1.6;
-            overflow-x: auto;
-            tab-size: 4;
-        }
-
-        .view-content-wrap .chroma .ln {
-            position: sticky;
-            left: 0;
-        }
-
-        .view-content-wrap .chroma.wrap .cl {
-            white-space: pre-wrap;
-            overflow-wrap: anywhere;
-        }
-        .burn-notice {
-            flex-shrink: 0;
-            padding: 0.55rem 1.25rem;
-            border-bottom: 1px solid var(--border);
-            background: var(--background-raised);
-            font-family: var(--font-sans);
-            font-size: 0.8rem;
-            color: var(--foreground-muted);
-        }
-
-        .burn-notice strong {
-            color: var(--accent);
-            font-weight: 500;
-        }
-	</style>
-	switch notice {
-		case NoticeBurnOwner:
-			<div class="burn-notice" role="status">
-				<strong>Burn after read.</strong> You created this paste, so viewing it here doesn't burn it. The first person to open the link will see it once, and then it's deleted.
+	<main class="view">
+		<div class="paste">
+			switch notice {
+				case NoticeBurnOwner:
+					<p class="notice" role="status">
+						<strong>Burn after read.</strong> You created this paste, so viewing it here doesn't burn it. The first person to open the link will see it once, and then it's deleted.
+					</p>
+				case NoticeBurned:
+					<p class="notice" role="status">
+						<strong>This paste has been deleted.</strong> You're the only one who will see it. Copy anything you need before leaving this page.
+					</p>
+			}
+			<div class="paste-code" tabindex="0" role="region" aria-label="Paste content">
+				@templ.Raw(hightlighted)
 			</div>
-		case NoticeBurned:
-			<div class="burn-notice" role="status">
-				<strong>This paste has been deleted.</strong> You're the only one who will see it. Copy anything you need before leaving this page.
+		</div>
+		<aside class="margin" aria-label="Paste details">
+			<h1>{ pasteName(entry) }</h1>
+			<div class="facts">
+				<p>{ entry.DetectedLanguage }</p>
+				<p>{ lineCount(entry.Content) }, { humanize.Bytes(uint64(entry.SizeBytes)) }</p>
+				if entry.BurnAfterRead {
+					<p>Burn after read</p>
+				} else {
+					<p>{ plural(entry.ViewCount, "view") }</p>
+				}
+				if notice != NoticeBurned {
+					<p id="expiry" data-expires-at={ entry.ExpiresAt.UTC().Format(time.RFC3339) } title={ "Expires " + entry.ExpiresAt.UTC().Format("Jan 2, 2006 15:04 MST") }>{ timeLeft(entry.ExpiresAt, time.Now()) }</p>
+				}
 			</div>
-	}
-	<div class="view-content-wrap">
-		@templ.Raw(hightlighted)
-	</div>
+			<div class="actions">
+				<button type="button" class="action primary" id="copyBtn" data-key="c">
+					@icon("copy")
+					<span class="label" aria-live="polite">Copy</span>
+					<kbd>C</kbd>
+				</button>
+				<button type="button" class="action" id="wrapBtn" data-key="w" aria-pressed="false" title="Wrap long lines">
+					@icon("arrow-u-down-left")
+					<span class="label">Wrap</span>
+					<kbd>W</kbd>
+				</button>
+				if notice != NoticeBurned {
+					<a href={ templ.URL("?view=raw") } class="action" data-key="r" title="View raw">
+						@icon("file-text")
+						<span class="label">Raw</span>
+						<kbd>R</kbd>
+					</a>
+					<a href="/" class="action" data-key="n" title="New paste">
+						@icon("plus")
+						<span class="label">New paste</span>
+						<kbd>N</kbd>
+					</a>
+				} else {
+					// No shortcut here: a stray key press would lose the paste for good.
+					<a href="/" class="action" title="New paste">
+						@icon("plus")
+						<span class="label">New paste</span>
+					</a>
+				}
+			</div>
+		</aside>
+	</main>
 	<template id="paste-raw">{ entry.Content }</template>
-	<div class="bottom-bar">
-		<div class="bottom-bar-left">
-			if entry.Filename != nil {
-				<span class="view-filename">{ *entry.Filename }</span>
-			} else {
-				<span class="view-filename untitled">untitled</span>
-			}
-			<span class="view-tag">{ entry.DetectedLanguage }</span>
-			<span class="view-tag">{ humanize.Bytes(uint64(entry.SizeBytes)) }</span>
-			if entry.BurnAfterRead {
-				<span class="view-tag">burn after read</span>
-			} else if entry.ViewCount == 1 {
-				<span class="view-tag">1 view</span>
-			} else {
-				<span class="view-tag">{ entry.ViewCount } views</span>
-			}
-			if notice != NoticeBurned {
-				<span class="view-tag" id="expiryTag" data-expires-at={ entry.ExpiresAt.UTC().Format(time.RFC3339) } title={ "Expires " + entry.ExpiresAt.UTC().Format("Jan 2, 2006 15:04 MST") }>{ expiresIn(entry.ExpiresAt, time.Now()) }</span>
-			}
-		</div>
-		<div class="bottom-bar-right">
-			<button type="button" class="action-link copy-link" onclick="copyPasteContent(this)">Copy</button>
-			<button type="button" class="action-link wrap-toggle" aria-pressed="false" onclick="toggleWrap(this)">Wrap</button>
-			if notice != NoticeBurned {
-				<a href={ templ.URL("?view=raw") } class="action-link">Raw</a>
-			}
-			<a href="/" class="action-link primary">New Paste</a>
-		</div>
-	</div>
 	<script>
-		function copyPasteContent(btn) {
-            const tpl = document.getElementById('paste-raw');
-            const content = tpl ? tpl.content.textContent : '';
-            navigator.clipboard.writeText(content).then(() => {
-                const original = btn.textContent;
-                btn.textContent = 'Copied';
-                btn.disabled = true;
-                setTimeout(() => {
-                    btn.textContent = original;
-                    btn.disabled = false;
-                }, 1500);
+        (function () {
+            const chroma = document.querySelector('.chroma');
+            const copyBtn = document.getElementById('copyBtn');
+            const wrapBtn = document.getElementById('wrapBtn');
+            const copyLabel = copyBtn.querySelector('.label');
+            let copyTimer;
+
+            copyBtn.addEventListener('click', () => {
+                const content = document.getElementById('paste-raw').content.textContent;
+                navigator.clipboard.writeText(content).then(() => {
+                    copyLabel.textContent = 'Copied';
+                    clearTimeout(copyTimer);
+                    copyTimer = setTimeout(() => { copyLabel.textContent = 'Copy'; }, 1500);
+                });
             });
-        }
 
-        function toggleWrap(btn) {
-            const chroma = document.querySelector('.chroma');
-            if (!chroma) return;
-            const wrapped = chroma.classList.toggle('wrap');
-            btn.setAttribute('aria-pressed', String(wrapped));
-            try { localStorage.setItem('yaps.wrap', wrapped ? '1' : '0'); } catch (_) {}
-        }
+            function setWrap(on) {
+                if (chroma) chroma.classList.toggle('wrap', on);
+                wrapBtn.setAttribute('aria-pressed', String(on));
+            }
 
-        (function localizeExpiry() {
-            const tag = document.getElementById('expiryTag');
-            if (!tag) return;
-            const at = new Date(tag.dataset.expiresAt);
-            if (isNaN(at)) return;
-            tag.title = 'Expires ' + at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-        })();
+            wrapBtn.addEventListener('click', () => {
+                const on = wrapBtn.getAttribute('aria-pressed') !== 'true';
+                setWrap(on);
+                try { localStorage.setItem('yaps.wrap', on ? '1' : '0'); } catch (_) {}
+            });
 
-        (function initWrap() {
-            const chroma = document.querySelector('.chroma');
-            const btn = document.querySelector('.wrap-toggle');
-            if (!chroma || !btn) return;
-            let wrapped = false;
-            try { wrapped = localStorage.getItem('yaps.wrap') === '1'; } catch (_) {}
-            if (wrapped) {
-                chroma.classList.add('wrap');
-                btn.setAttribute('aria-pressed', 'true');
+            try { setWrap(localStorage.getItem('yaps.wrap') === '1'); } catch (_) {}
+
+            document.addEventListener('keydown', (e) => {
+                if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+                const target = document.querySelector('[data-key="' + CSS.escape(e.key.toLowerCase()) + '"]');
+                if (target) target.click();
+            });
+
+            const expiry = document.getElementById('expiry');
+            if (expiry) {
+                const at = new Date(expiry.dataset.expiresAt);
+                if (!isNaN(at)) {
+                    expiry.title = 'Expires ' + at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+                }
             }
         })();
 	</script>
