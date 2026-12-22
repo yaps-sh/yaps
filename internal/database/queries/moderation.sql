@@ -323,6 +323,7 @@ WHERE id = @id
 UPDATE data_request
 SET status    = @status,
     reply     = @reply,
+    file      = CASE WHEN @status = 'ready' THEN file END,
     file_at   = @now,
     closed_at = @now
 WHERE id = @id

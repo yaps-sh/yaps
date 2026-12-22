@@ -551,7 +551,13 @@ func (h *Handler) Request(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) PrepareData(w http.ResponseWriter, r *http.Request) {
 	if req := h.request(w, r); req != nil {
-		h.requestChanged(w, r, h.moderationSvc.PrepareFile(r.Context(), actor(r), req))
+		err := h.moderationSvc.PrepareFile(r.Context(), actor(r), req)
+		if errors.Is(err, moderation.ErrPastesChanged) {
+			// The second try sees the change.
+			err = h.moderationSvc.PrepareFile(r.Context(), actor(r), req)
+		}
+
+		h.requestChanged(w, r, err)
 	}
 }
 

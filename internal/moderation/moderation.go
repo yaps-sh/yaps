@@ -34,6 +34,9 @@ var (
 	ErrInvalidReason   = errors.New("moderation: unknown reason")
 	ErrInvalidVisitor  = errors.New("moderation: unknown visitor")
 	ErrTooManyRequests = errors.New("moderation: requested recently")
+	// ErrPastesChanged means a paste was hidden or deleted while a file with it was
+	// being made.
+	ErrPastesChanged = errors.New("moderation: pastes changed")
 )
 
 type Service struct {

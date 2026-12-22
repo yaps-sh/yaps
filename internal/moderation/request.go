@@ -4,7 +4,10 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
+	"slices"
 	"time"
 
 	"github.com/yaps-sh/yaps/internal/database/sqlc"
@@ -255,11 +258,24 @@ type exported map[string]any
 // PrepareFile collects an account's data in a ZIP file. It leaves out secrets
 // and anything about other people.
 func (s *Service) PrepareFile(ctx context.Context, actor string, r *DataRequest) error {
+	// Built before the transaction, because a big account would hold up everyone
+	// else's changes.
+	file, pastes, err := s.export(ctx, r.AccountID)
+	if err != nil {
+		return err
+	}
+
 	return s.inTx(
 		ctx, func(q *sqlc.Queries) ([]string, error) {
-			file, err := export(ctx, q, r.AccountID)
+			allowed, err := q.ListPasteIDsForExport(ctx, &r.AccountID)
 			if err != nil {
 				return nil, err
+			}
+
+			for _, id := range pastes {
+				if !slices.Contains(allowed, id) {
+					return nil, ErrPastesChanged
+				}
 			}
 
 			err = found(q.SetDataFile(ctx, sqlc.SetDataFileParams{
@@ -276,10 +292,12 @@ func (s *Service) PrepareFile(ctx context.Context, actor string, r *DataRequest)
 	)
 }
 
-func export(ctx context.Context, q *sqlc.Queries, accountID string) ([]byte, error) {
+// export also returns the IDs of the pastes in the file.
+func (s *Service) export(ctx context.Context, accountID string) ([]byte, []string, error) {
+	q := s.db.ReadQueries
 	a, err := q.GetAccount(ctx, accountID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	out := exportedAccount{
@@ -289,12 +307,12 @@ func export(ctx context.Context, q *sqlc.Queries, accountID string) ([]byte, err
 	}
 
 	if err := (times{{&a.CreatedAt, &out.JoinedAt}}).parse(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	passkeys, err := q.ListPasskeys(ctx, accountID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	for _, p := range passkeys {
@@ -307,7 +325,7 @@ func export(ctx context.Context, q *sqlc.Queries, accountID string) ([]byte, err
 
 	sessions, err := q.ListSessions(ctx, sqlc.ListSessionsParams{AccountID: accountID})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	for _, session := range sessions {
@@ -323,7 +341,7 @@ func export(ctx context.Context, q *sqlc.Queries, accountID string) ([]byte, err
 		PageSize:  -1,
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	for _, report := range reports {
@@ -339,23 +357,27 @@ func export(ctx context.Context, q *sqlc.Queries, accountID string) ([]byte, err
 	archive := zip.NewWriter(&buf)
 	ids, err := q.ListPasteIDsForExport(ctx, &accountID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	for _, id := range ids {
 		row, err := q.AdminGetPaste(ctx, id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil, ErrPastesChanged
+		}
+
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 
 		p, err := paste.FromRow(row.Paste, row.Username)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 
 		file := "pastes/" + p.ID + ".txt"
 		if err := addFile(archive, file, []byte(p.Content)); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 
 		out.Pastes = append(out.Pastes, exported{
@@ -373,18 +395,18 @@ func export(ctx context.Context, q *sqlc.Queries, accountID string) ([]byte, err
 
 	details, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	if err := addFile(archive, "account.json", details); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	if err := archive.Close(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	return buf.Bytes(), nil
+	return buf.Bytes(), ids, nil
 }
 
 func addFile(archive *zip.Writer, name string, content []byte) error {
