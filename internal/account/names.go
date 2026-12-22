@@ -40,3 +40,7 @@ var (
 func randomName() string {
 	return adjectives[rand.IntN(len(adjectives))] + "-" + nouns[rand.IntN(len(nouns))]
 }
+
+func randomLongName() string {
+	return adjectives[rand.IntN(len(adjectives))] + "-" + randomName()
+}

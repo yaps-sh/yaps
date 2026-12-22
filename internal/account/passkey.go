@@ -96,8 +96,13 @@ func (s *Service) BeginSignup(ctx context.Context) (*Request, error) {
 }
 
 func (s *Service) freeName(ctx context.Context) (string, error) {
-	for range 20 {
+	for attempt := range 20 {
 		name := randomName()
+		if attempt >= 5 {
+			// Short names are running out.
+			name = randomLongName()
+		}
+
 		_, err := s.db.ReadQueries.GetAccountByUsername(ctx, name)
 		if errors.Is(err, sql.ErrNoRows) {
 			return name, nil
