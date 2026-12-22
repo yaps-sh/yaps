@@ -12,4 +12,8 @@ WORKDIR /data
 
 EXPOSE 3000
 
+# Reads http.listen_addr from config.toml, so it follows a custom port. The start
+# period covers migrations and the version check.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD ["/usr/local/bin/yaps", "healthcheck"]
+
 ENTRYPOINT ["/usr/local/bin/yaps"]
