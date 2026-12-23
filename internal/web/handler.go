@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dustin/go-humanize"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-playground/validator/v10"
 	"github.com/yaps-sh/yaps/internal/account"
@@ -164,6 +165,18 @@ func (h *Handler) HighlightCSS(w http.ResponseWriter, r *http.Request) {
 	renderHighlightCSS(w, r)
 }
 
+func tooBigMessage(size, limit int64) string {
+	sizeText := templates.Limits{MaxSize: size}.Size()
+	limitText := templates.Limits{MaxSize: limit}.Size()
+	// Just over the limit, both round to the same text.
+	if sizeText == limitText {
+		sizeText = humanize.Comma(size) + " bytes"
+		limitText = humanize.Comma(limit) + " bytes"
+	}
+
+	return fmt.Sprintf("This paste is %s. The limit is %s.", sizeText, limitText)
+}
+
 func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 	tier := h.tierOf(r)
 	limit := tier.maxSize
@@ -178,7 +191,7 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 		if errors.As(err, &maxBytesErr) {
 			writeJSON(
 				w, http.StatusRequestEntityTooLarge, ErrorResponse{
-					Error:      "paste exceeds size limit for upload",
+					Error:      fmt.Sprintf("This paste is too big. The limit is %s.", tier.limits().Size()),
 					LimitBytes: limit,
 				},
 			)
@@ -203,7 +216,7 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 			if fe.Field() == "Content" && fe.Tag() == "max_size" {
 				writeJSON(
 					w, http.StatusRequestEntityTooLarge, ErrorResponse{
-						Error:      "paste exceeds size limit for upload",
+						Error:      tooBigMessage(int64(len(req.Content)), limit),
 						LimitBytes: limit,
 					},
 				)
