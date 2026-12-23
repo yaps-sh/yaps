@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.12.0](https://github.com/yaps-sh/yaps/compare/v0.11.0...v0.12.0) (2026-12-23)
+
+
+### Features
+
+* review pastes next to the list in the admin dashboard ([#65](https://github.com/yaps-sh/yaps/issues/65)) ([21a13ca](https://github.com/yaps-sh/yaps/commit/21a13ca546c32d01571c517e2ddcdbc69f660c88))
+
+
+### Bug Fixes
+
+* only show the update notice when a newer version exists ([#64](https://github.com/yaps-sh/yaps/issues/64)) ([ce534eb](https://github.com/yaps-sh/yaps/commit/ce534eb3dd42e17a0c3a94bbd1dc3c424afe27bc))
+* show the size and limit when a paste is too big ([#67](https://github.com/yaps-sh/yaps/issues/67)) ([a0c303a](https://github.com/yaps-sh/yaps/commit/a0c303adc173e510efd539526f650834f23cc98e))
+
 ## [0.11.0](https://github.com/yaps-sh/yaps/compare/v0.10.0...v0.11.0) (2026-12-23)
 
 
