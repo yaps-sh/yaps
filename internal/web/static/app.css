@@ -242,7 +242,8 @@ main {
   min-width: 180px;
 }
 
-.site-nav .menu-item {
+.site-nav .menu-item,
+.menu-item {
   display: flex;
   align-items: center;
   width: 100%;
@@ -685,7 +686,7 @@ body:has(.view) .site-header {
   text-underline-offset: 3px;
 }
 
-.owner-actions + .actions {
+.actions + .actions {
   margin-top: 12px;
 }
 
@@ -786,7 +787,8 @@ body:has(.view) .site-header {
   margin: 0;
 }
 
-.stack > h1 + p {
+.stack > h1 + p,
+.prose.stack > h2 + p {
   margin-top: -8px;
 }
 
@@ -816,11 +818,13 @@ body:has(.view) .site-header {
   gap: 4px 24px;
 }
 
-.form-error {
+.form-error,
+.error-text {
   color: var(--error);
 }
 
 .prose a.quiet,
+.wide a.quiet,
 button.quiet {
   padding: 10px 0;
   border: 0;
@@ -830,6 +834,7 @@ button.quiet {
 }
 
 .prose a.quiet:hover,
+.wide a.quiet:hover,
 button.quiet:hover {
   color: var(--fg);
 }
@@ -862,7 +867,8 @@ button.quiet:hover {
 
 .input,
 .field input,
-.field select {
+.field select,
+.field textarea {
   min-width: 0;
   min-height: 44px;
   padding: 0 var(--inset);
@@ -871,6 +877,23 @@ button.quiet:hover {
   background: var(--raised);
   color: var(--fg);
   font-size: 15px;
+}
+
+.field textarea {
+  padding-block: 10px;
+  resize: vertical;
+}
+
+fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.stack > legend {
+  margin-bottom: 12px;
+  padding: 0;
+  color: var(--fg);
 }
 
 /* The browser's own arrow sits too close to the edge. */
@@ -889,6 +912,7 @@ select.input,
   .input,
   .field input,
   .field select,
+  .field textarea,
   .lang-search {
     font-size: 16px;
   }
@@ -949,7 +973,8 @@ select.input,
 
 .tabs {
   display: flex;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 0 24px;
 }
 
 .tabs a {
@@ -1042,6 +1067,11 @@ select.input,
   color: var(--fg);
 }
 
+/* Rows keep their height when they have a button. */
+.table td .quiet {
+  padding: 0;
+}
+
 .paste-link {
   display: flex;
   flex-direction: column;
@@ -1061,6 +1091,327 @@ select.input,
   font: 13px/20px var(--mono);
 }
 
+/* Admin dashboard */
+
+.parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 24px 48px;
+  width: 100%;
+  margin-top: 16px;
+}
+
+.part {
+  width: 100%;
+}
+
+.part > .row,
+.part > form {
+  max-width: 620px;
+  margin-top: 12px;
+}
+
+.part > #bulk {
+  max-width: none;
+}
+
+.part .rows a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.part dl {
+  margin: 4px 0 0;
+}
+
+.part dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.part dd {
+  margin: 0;
+  color: var(--fg);
+}
+
+/* What people wrote, with their line breaks. */
+.written {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.admin {
+  display: flex;
+}
+
+.admin-nav {
+  position: sticky;
+  top: 0;
+  flex: none;
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 196px;
+  padding: 12px calc(var(--gutter) - var(--inset));
+}
+
+.admin-nav a {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px var(--inset);
+  border-radius: 8px;
+  color: var(--muted);
+  line-height: 20px;
+}
+
+.admin-nav a:hover,
+.admin-nav a[aria-current] {
+  color: var(--fg);
+}
+
+.admin-nav a[aria-current] {
+  background: var(--hover);
+}
+
+.admin .wide {
+  flex: 1;
+  min-width: 0;
+  max-width: calc(860px + 2 * var(--gutter));
+}
+
+.admin .part,
+.admin .code {
+  margin-top: 8px;
+}
+
+.admin .tabs {
+  margin-top: -8px;
+}
+
+/* The filters go on the next line. */
+.admin .search [type='search'] {
+  flex-basis: calc(100% - 100px);
+  max-width: none;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  overflow-wrap: anywhere;
+}
+
+.heading + .meta {
+  margin-top: -8px;
+}
+
+.badge {
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  font-size: 14px;
+}
+
+.list {
+  width: calc(100% + 2 * var(--inset));
+  margin: 0 calc(-1 * var(--inset));
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px var(--inset);
+  border-radius: 8px;
+}
+
+.list li + li::before {
+  content: '';
+  position: absolute;
+  inset: 0 var(--inset) auto;
+  height: 1px;
+  background: var(--line);
+}
+
+.list li:has(a.item-link):hover {
+  background: var(--hover);
+}
+
+.list li:has(a.item-link):hover::before,
+.list li:has(a.item-link):hover + li::before {
+  background: none;
+}
+
+.item {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.item-link {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+/* The whole row opens it. */
+a.item-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.list input,
+.list form,
+.list time {
+  position: relative;
+  z-index: 1;
+}
+
+.list input,
+.bulk input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+  accent-color: var(--fg);
+}
+
+.item-side {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.quote {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.admin .strong {
+  color: var(--fg);
+}
+
+.meta a:hover,
+.heading a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bulk input {
+  margin: 0;
+}
+
+.bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  width: 100%;
+  min-height: 36px;
+}
+
+.btn.compact {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.menu.more summary {
+  color: var(--fg);
+}
+
+.menu.more summary .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.menu.more .menu-panel {
+  top: 50px;
+  right: auto;
+  left: 0;
+  min-width: 200px;
+}
+
+.completed summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.completed summary::-webkit-details-marker {
+  display: none;
+}
+
+.completed summary .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.completed[open] summary .icon {
+  transform: rotate(180deg);
+}
+
+.code {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.code-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 var(--inset);
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.code-head span {
+  flex: 1;
+}
+
+.code .paste-code {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.code .paste-code .chroma {
+  padding: 8px var(--inset) 8px 0;
+}
+
+.code .paste-code .chroma .ln {
+  padding: 0 16px 0 var(--inset);
+  cursor: auto;
+}
+
 /* Settings and dialogs */
 
 .settings section {
@@ -1075,6 +1426,11 @@ select.input,
 
 .settings section > * {
   margin: 0;
+}
+
+.settings section > form.stack {
+  width: 100%;
+  max-width: 460px;
 }
 
 .settings h2 + .small {
@@ -1105,7 +1461,12 @@ select.input,
   color: var(--muted);
 }
 
-.prose .underline {
+.rows .meta {
+  display: flex;
+}
+
+.prose .underline,
+.wide a.underline {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -1139,6 +1500,10 @@ select.input,
   gap: 8px;
 }
 
+.stack > .join {
+  width: 100%;
+}
+
 .join input {
   flex: 1;
 }
@@ -1157,6 +1522,10 @@ dialog {
   background: var(--raised);
   box-shadow: var(--shadow);
   color: var(--muted);
+}
+
+.stack > dialog {
+  margin: auto;
 }
 
 dialog::backdrop {
@@ -1309,8 +1678,8 @@ dialog h2 {
   }
 
   .owner-actions {
-    flex-direction: row;
-    gap: 20px;
+    flex-flow: row wrap;
+    gap: 0 20px;
     margin-top: 4px;
   }
 
@@ -1325,6 +1694,41 @@ dialog h2 {
 
   .site-nav {
     gap: 16px;
+  }
+
+  .admin {
+    display: block;
+  }
+
+  .admin-nav {
+    position: static;
+    flex-flow: row wrap;
+    width: auto;
+    padding-bottom: 0;
+  }
+
+  .admin-nav a {
+    gap: 6px;
+    padding-block: 10px;
+  }
+
+  .item-side {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+
+  /* Opens below all the buttons, so it always fits. */
+  .buttons {
+    position: relative;
+  }
+
+  .menu.more {
+    position: static;
+  }
+
+  .menu.more .menu-panel {
+    top: calc(100% + 6px);
   }
 
   .actions:not(.owner-actions) {

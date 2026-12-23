@@ -30,6 +30,8 @@ type Summary struct {
 	BurnAfterRead    bool
 	Visibility       string
 	People           int64
+	// Hidden is the reason an admin hid the paste, or empty.
+	Hidden string
 	// Only set on pastes shared by someone else.
 	Author   string
 	SharedAt time.Time
@@ -70,6 +72,7 @@ func (p *Paste) ListOwn(ctx context.Context, accountID string, filter Filter, pa
 				BurnAfterRead: r.BurnAfterRead != 0,
 				Visibility:    r.Visibility,
 				People:        r.Shares,
+				Hidden:        deref(r.HiddenReason),
 			}
 
 			return s, parseTimes(r.ExpiresAt, &s.ExpiresAt, r.CreatedAt, &s.CreatedAt)
@@ -194,15 +197,54 @@ func (p *Paste) SetVisibility(ctx context.Context, id, author, visibility string
 }
 
 func (p *Paste) Delete(ctx context.Context, id, author string) error {
-	err := one(p.db.WriteQueries.DeleteOwnPaste(ctx, sqlc.DeleteOwnPasteParams{
+	tx, err := p.db.Writer().BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+
+	defer func() { _ = tx.Rollback() }()
+	q := p.db.WriteQueries.WithTx(tx)
+	err = one(q.OwnsPaste(ctx, sqlc.OwnsPasteParams{
 		ID:        id,
 		AccountID: &author,
 	}))
-	if err == nil && p.onDelete != nil {
+	if err != nil {
+		return err
+	}
+
+	if err := remove(ctx, q, id); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+
+	if p.onDelete != nil {
 		p.onDelete(id)
 	}
 
-	return err
+	return nil
+}
+
+// HiddenReason also returns the admin's note, if there is one. It returns
+// sql.ErrNoRows unless the author may know why the paste is hidden.
+func (p *Paste) HiddenReason(ctx context.Context, id, author string) (reason, note string, err error) {
+	row, err := p.db.ReadQueries.GetHiddenReason(ctx, sqlc.GetHiddenReasonParams{
+		ID:     id,
+		Author: &author,
+		Now:    now(),
+	})
+
+	return row.Reason, row.HiddenNote, err
+}
+
+// Leave takes a paste off the list of what others shared with an account.
+func (p *Paste) Leave(ctx context.Context, id, accountID string) error {
+	return p.db.WriteQueries.LeaveShare(ctx, sqlc.LeaveShareParams{
+		PasteID:   id,
+		AccountID: accountID,
+	})
 }
 
 func (p *Paste) Share(ctx context.Context, id, author, username string) error {

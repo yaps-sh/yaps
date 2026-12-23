@@ -24,6 +24,7 @@ func (h *Handler) Session(next http.Handler) http.Handler {
 				ctx = context.WithValue(ctx, sessionKey{}, session)
 				if session.Account.DeletionDueAt == nil {
 					page.Username = session.Account.Username
+					page.Admin = session.Account.Admin
 					page.ReadOnly = h.policies != nil && session.Account.TermsVersion != h.policies.Version
 				}
 			}
@@ -185,6 +186,9 @@ func redirectToAsk(w http.ResponseWriter, r *http.Request, page string) {
 	target := r.URL.RequestURI()
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		target = "/settings"
+		if strings.HasPrefix(r.URL.Path, "/admin") {
+			target = "/admin"
+		}
 	}
 
 	http.Redirect(w, r, page+"?next="+url.QueryEscape(target), http.StatusSeeOther)

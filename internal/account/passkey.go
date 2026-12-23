@@ -120,9 +120,10 @@ func (s *Service) freeName(ctx context.Context) (string, error) {
 	return "", errors.New("account: no free username found")
 }
 
-// FinishSignup returns the recovery codes, which can't be read again later.
+// FinishSignup returns the recovery codes, which can't be read again later. The
+// link token is empty for an open sign-up.
 func (s *Service) FinishSignup(
-	ctx context.Context, challengeID string, answer []byte, device, termsVersion string,
+	ctx context.Context, challengeID string, answer []byte, device, termsVersion, linkToken string,
 ) (*Session, []string, error) {
 	c, ok := s.challenges.take(challengeID, kindSignup)
 	if !ok {
@@ -167,6 +168,12 @@ func (s *Service) FinishSignup(
 				}
 			}
 
+			if linkToken != "" {
+				if err := useSignupLink(ctx, q, linkToken, c.account); err != nil {
+					return err
+				}
+			}
+
 			session, err = createSession(ctx, q, c.account, device, false)
 			return err
 		},
@@ -174,6 +181,8 @@ func (s *Service) FinishSignup(
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to create account: %w", err)
 	}
+
+	s.inUse.Store(true)
 
 	return session, codes, nil
 }
@@ -221,6 +230,10 @@ func (s *Service) FinishSignin(ctx context.Context, challengeID string, answer [
 
 	if err != nil {
 		return nil, rejected(err)
+	}
+
+	if found.blocked() {
+		return nil, ErrBlocked
 	}
 
 	var session *Session

@@ -1,0 +1,63 @@
+package templates
+
+import (
+	"cmp"
+	"github.com/yaps-sh/yaps/internal/moderation"
+	"github.com/yaps-sh/yaps/internal/paste"
+)
+
+templ Report(entry *paste.Entry, message string) {
+	@layout(siteName(ctx)+" - report a paste", nil) {
+		<main class="page">
+			<div class="prose stack">
+				if entry.BurnAfterRead {
+					<h1>Report a burn-after-read paste</h1>
+				} else {
+					<h1>Report { pasteName(entry) }</h1>
+				}
+				@formError(message)
+				<form method="post" class="stack">
+					<fieldset class="stack">
+						<legend>What's wrong with it?</legend>
+						for _, reason := range moderation.Reasons {
+							<label class="choice">
+								<input type="radio" name="reason" value={ reason.Value } required/>
+								<span>{ reason.Label }<span class="small">{ reason.Hint }</span></span>
+							</label>
+						}
+					</fieldset>
+					<label class="field">
+						Anything we should know? (optional)
+						<textarea name="message" rows="3" maxlength="500"></textarea>
+					</label>
+					if user := Username(ctx); user != "" {
+						<p class="small">You're reporting as { user }. Admins can see that, but the author can't.</p>
+					} else {
+						<p class="small">The author can't see who reported it.</p>
+					}
+					<div class="row">
+						<button class="btn">Send report</button>
+						<a href={ pasteURL(entry.ID) } class="quiet">Cancel</a>
+					</div>
+				</form>
+			</div>
+		</main>
+	}
+}
+
+templ HiddenPaste(reason, note string) {
+	@layout(siteName(ctx)+" - hidden paste", nil) {
+		<main class="page">
+			<div class="prose stack">
+				<h1>An admin hid this paste</h1>
+				<h2>Reason</h2>
+				<p class="written">{ cmp.Or(note, moderation.ReasonLabel(reason)) }</p>
+				<p class="small">Only you can see this. Everyone else is told the paste doesn't exist.</p>
+				<div class="row">
+					<a href="/pastes" class="btn line">Your pastes</a>
+					@contactLink()
+				</div>
+			</div>
+		</main>
+	}
+}

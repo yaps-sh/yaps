@@ -51,6 +51,23 @@ func NewCache(dir, siteName string) (*Cache, error) {
 	}, nil
 }
 
+// Size is how many bytes the images take up.
+func (c *Cache) Size() int64 {
+	files, err := os.ReadDir(c.dir)
+	if err != nil {
+		return 0
+	}
+
+	var total int64
+	for _, f := range files {
+		if info, err := f.Info(); err == nil {
+			total += info.Size()
+		}
+	}
+
+	return total
+}
+
 // removeStale deletes cached images from older designs.
 func removeStale(dir string) {
 	files, err := filepath.Glob(filepath.Join(dir, "*.png"))

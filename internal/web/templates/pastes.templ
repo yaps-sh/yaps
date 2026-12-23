@@ -102,7 +102,7 @@ templ OwnPastes(page *paste.Page, filter paste.Filter) {
 				} else {
 					<form class="search" action="/pastes">
 						<input class="input" type="search" name="q" value={ filter.Search } aria-label="Search your pastes" placeholder="Search by name or ID"/>
-						<select class="input" name="type" aria-label="Type" onchange="this.form.requestSubmit()">
+						<select class="input" name="type" aria-label="Type" data-submit>
 							<option value="">Any type</option>
 							for _, opt := range visibilityOptions {
 								<option value={ opt.Value } selected?={ opt.Value == filter.Visibility }>{ opt.Label }</option>
@@ -129,11 +129,17 @@ templ OwnPastes(page *paste.Page, filter paste.Filter) {
 									for _, s := range page.Pastes {
 										<tr>
 											@pasteCell(s)
-											<td class="strong">{ whoCanSee(s.Visibility, s.People, s.BurnAfterRead) }</td>
+											<td class="strong">
+												if s.Hidden != "" {
+													Hidden by an admin
+												} else {
+													{ whoCanSee(s.Visibility, s.People, s.BurnAfterRead) }
+												}
+											</td>
 											<td>{ s.DetectedLanguage }</td>
 											<td>{ fmt.Sprint(s.ViewCount) }</td>
-											<td>{ timeLeft(s.ExpiresAt, time.Now()) }</td>
-											<td>{ timeAgo(s.CreatedAt, time.Now()) }</td>
+											<td>@left(s.ExpiresAt)</td>
+											<td>@ago(s.CreatedAt)</td>
 										</tr>
 									}
 								</tbody>
@@ -164,6 +170,7 @@ templ SharedPastes(page *paste.Page) {
 									<th scope="col">Language</th>
 									<th scope="col">Time left</th>
 									<th scope="col">Shared</th>
+									<th scope="col"></th>
 								</tr>
 							</thead>
 							<tbody>
@@ -178,8 +185,13 @@ templ SharedPastes(page *paste.Page) {
 												{ s.DetectedLanguage }
 											}
 										</td>
-										<td>{ timeLeft(s.ExpiresAt, time.Now()) }</td>
-										<td>{ timeAgo(s.SharedAt, time.Now()) }</td>
+										<td>@left(s.ExpiresAt)</td>
+										<td>@ago(s.SharedAt)</td>
+										<td>
+											<form method="post" action={ templ.URL("/" + s.ID + "/leave") }>
+												<button class="quiet underline" aria-label={ "Remove " + s.ID + " from this list" }>Remove</button>
+											</form>
+										</td>
 									</tr>
 								}
 							</tbody>
@@ -199,7 +211,7 @@ templ Profile(username string, joined time.Time, page *paste.Page) {
 			<div class="wide stack">
 				<div>
 					<h1>{ username }</h1>
-					<p class="small">Joined { formatDate(joined) }</p>
+					<p class="small">Joined @date(joined)</p>
 				</div>
 				<h2>Public pastes</h2>
 				if len(page.Pastes) == 0 {
@@ -221,7 +233,7 @@ templ Profile(username string, joined time.Time, page *paste.Page) {
 										@pasteCell(s)
 										<td>{ s.DetectedLanguage }</td>
 										<td>{ fmt.Sprint(s.ViewCount) }</td>
-										<td>{ timeAgo(s.CreatedAt, time.Now()) }</td>
+										<td>@ago(s.CreatedAt)</td>
 									</tr>
 								}
 							</tbody>

@@ -10,11 +10,16 @@ In short: {{if .Accounts}}you can post without an account, and an account doesn'
 | --- | --- | --- |
 | Your pastes: text, filename, language, size, view count, dates{{if .Accounts}}, and who can see them{{end}} | To show them | Until they expire{{if .Accounts}} or you delete them{{end}}. Up to {{.AnonymousExpiry}}{{if .Accounts}} without an account, {{.AccountExpiry}} with one{{end}} |
 | Preview images of pastes{{if .Accounts}} that aren't private{{end}} | To show link previews | Until the paste is deleted |
-| Your IP address, in memory and never saved by YAPS | To limit how fast one visitor can make requests | Usually {{.RateLimitMemory}}, and at most until YAPS restarts |
+| Your IP address, in memory | To limit how fast one visitor can make requests | Usually {{.RateLimitMemory}}, and at most until YAPS restarts |
+| A scrambled (hashed) form of your IP address, if you post or report without an account | To stop abuse and to block people who break the rules | 60 days. Longer while a report is open, the paste is kept as evidence, or you are blocked |
+| Reports: the reason, your message and who sent it | To review pastes | 1 year after we close the report |
+| Reported pastes | To review them, even if they expire or are deleted in the meantime | Until we close the report. Up to 1 year if we have to keep one as evidence |
+| A log of what the admins did | To keep the admins accountable | 1 year |
 {{- if .Accounts}}
 | Your account: random username, join date, and which terms you accepted and when | To run your account | Until 7 days after you delete the account, so you can change your mind |
 | Passkey details: a public key, an ID, a label, dates. Never your fingerprint, face or device PIN | To sign you in | Until you remove the passkey or your account is deleted |
 | Recovery codes, stored only as one-way hashes | To sign you in if you lose your passkey | Until used, replaced or your account is deleted |
+| Requests for your data, and our answers | To handle them | Until your account is deleted. The file with your data is deleted after 30 days |
 | Sessions: a hashed session ID, browser and device type, last use | To keep you signed in and show you where | 30 days after last use |
 {{- end}}
 | Server logs: time, page address and response, without your IP address | To fix faults and stop attacks | Only as long as we need them |
@@ -49,7 +54,7 @@ We don't sell or share data for advertising. Apps such as Discord may keep their
 
 ## Your choices and rights
 {{if .Accounts}}
-You can delete pastes made with your account, and the account itself, yourself.
+You can delete pastes made with your account, and the account itself, yourself. You can ask for a copy of your data, or ask us something about it, under "Your data" in [settings](/settings/data).
 {{end}}
 Depending on where you live, you may also have the right to get a copy of your data, correct it, delete it, limit or object to its use, or move it elsewhere. We will answer within the time the law requires, and won't treat you differently for asking.
 
@@ -60,10 +65,10 @@ You can also complain to your local data protection authority.
 ## Legal reasons for using your data (EU and UK)
 
 - **To provide what you asked for (contract):** pastes{{if .Accounts}}, accounts, passkeys and sessions{{end}}.
-- **Legitimate interests:** limits on requests, server logs, metrics and backups. Our interest is keeping the site safe, fast and working.
+- **Legitimate interests:** limits on requests, reports, blocks, the admin log, server logs, metrics and backups. Our interest is keeping the site safe, fast and working.
 - **Legal duty or legitimate interests:** handling legal requests and reports to authorities.
 
-We don't make decisions with legal effects by automated means.
+A child safety report hides a paste automatically until an admin has looked at it. We don't make decisions with legal effects by automated means.
 
 Our servers may be in a different country from yours, and then your data is transferred there.
 

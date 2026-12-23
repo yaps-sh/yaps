@@ -1,6 +1,9 @@
 package templates
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 // passkeyForm is handled by passkey.js. kind is "create" or "get".
 templ passkeyForm(kind, action, options, label, busy string) {
@@ -16,8 +19,8 @@ templ passkeyForm(kind, action, options, label, busy string) {
 			</button>
 		</div>
 	</form>
-	<script src="/static/simplewebauthn.min.js" defer></script>
-	<script src="/static/passkey.js" defer></script>
+	<script nonce={ templ.GetNonce(ctx) } src="/static/simplewebauthn.min.js" defer></script>
+	<script nonce={ templ.GetNonce(ctx) } src="/static/passkey.js" defer></script>
 }
 
 templ contactLink() {
@@ -48,7 +51,14 @@ templ SignUp(message string) {
 	@layout(siteName(ctx)+" - create account", nil) {
 		<main class="page">
 			<div class="prose stack">
-				if !siteFrom(ctx).Signups {
+				if siteFrom(ctx).Invites {
+					<h1>You need an invite to create an account</h1>
+					<p>Ask an admin of this instance for one. You can still paste without an account.</p>
+					<div class="row">
+						<a href="/" class="btn">New paste</a>
+						<a href="/login" class="quiet">Sign in</a>
+					</div>
+				} else if !siteFrom(ctx).Signups {
 					<h1>Sign-ups are closed</h1>
 					<p>You can still paste without an account.</p>
 					<div class="row">
@@ -60,13 +70,17 @@ templ SignUp(message string) {
 					<p>You'll sign in with a passkey instead of a password.</p>
 					@formError(message)
 					@passkeyForm("create", "/signup", "/signup/options", "Create account", "Waiting for your passkey…")
-					if siteFrom(ctx).Policies {
-						<p class="small">By creating an account you confirm that you're 18 or older and agree to the <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>.</p>
-					}
+					@agreement()
 					<p class="small">Already have one? <a href="/login">Sign in</a></p>
 				}
 			</div>
 		</main>
+	}
+}
+
+templ agreement() {
+	if siteFrom(ctx).Policies {
+		<p class="small">By creating an account you confirm that you're 18 or older and agree to the <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>.</p>
 	}
 }
 
@@ -97,7 +111,7 @@ templ RecoveryCodes(title string, codes []string, next string) {
 				</form>
 			</div>
 		</main>
-		<script>
+		<script nonce={ templ.GetNonce(ctx) }>
 			(function () {
 				const codes = [...document.querySelectorAll('#codes li')].map((li) => li.textContent).join('\n') + '\n';
 				const copy = document.getElementById('copyCodes');
@@ -203,11 +217,11 @@ templ Confirm(next, message string) {
 	}
 }
 
-templ Deleted(due string) {
+templ Deleted(due time.Time) {
 	@layout(siteName(ctx)+" - account deleted", nil) {
 		<main class="page">
 			<div class="prose stack">
-				<h1>Your account will be deleted on { due }</h1>
+				<h1>Your account will be deleted on @date(due)</h1>
 				<p>Your pastes are hidden now. To keep your account, sign in before then.</p>
 				<div class="row"><a href="/" class="btn line">New paste</a></div>
 			</div>
@@ -215,12 +229,12 @@ templ Deleted(due string) {
 	}
 }
 
-templ Restore(username, due string) {
+templ Restore(username string, due time.Time) {
 	@layout(siteName(ctx)+" - restore your account", nil) {
 		<main class="page">
 			<div class="prose stack">
 				<h1>Restore your account?</h1>
-				<p>{ username } will be deleted on { due }. Restoring it brings your pastes back.</p>
+				<p>Restoring { username } brings your pastes back. Otherwise it will be deleted on @date(due)</p>
 				<div class="row">
 					<form method="post" action="/restore"><button class="btn">Restore account</button></form>
 					<form method="post" action="/logout"><button class="quiet">Keep deleting</button></form>

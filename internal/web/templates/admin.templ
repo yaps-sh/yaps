@@ -1,0 +1,1317 @@
+package templates
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/dustin/go-humanize"
+	"github.com/yaps-sh/yaps/internal/account"
+	"github.com/yaps-sh/yaps/internal/moderation"
+	"github.com/yaps-sh/yaps/internal/paste"
+)
+
+type countsKey struct{}
+
+func WithCounts(ctx context.Context, c moderation.Counts) context.Context {
+	return context.WithValue(ctx, countsKey{}, c)
+}
+
+func countsFrom(ctx context.Context) moderation.Counts {
+	c, _ := ctx.Value(countsKey{}).(moderation.Counts)
+	return c
+}
+
+type Option struct {
+	Value string
+	Label string
+}
+
+var (
+	statusOptions = []Option{
+		{"", "Any status"},
+		{"visible", "Visible"},
+		{"hidden", "Hidden"},
+		{"reported", "Reported"},
+		{"burn", "Burn after read"},
+		{"evidence", "Evidence"},
+	}
+	authorOptions = []Option{
+		{"", "Any author"},
+		{"accounts", "Accounts"},
+		{"anonymous", "Anonymous"},
+	}
+	sortOptions = []Option{
+		{"", "Newest first"},
+		{"size", "Largest first"},
+		{"views", "Most viewed"},
+		{"expiring", "Expiring soon"},
+	}
+	banOptions = []Option{
+		{"7", "7 days"},
+		{"30", "30 days"},
+		{"90", "90 days"},
+		{"0", "Never ends"},
+	}
+)
+
+func typeOptions() []Option {
+	out := []Option{{"", "Any type"}}
+	for _, opt := range visibilityOptions {
+		out = append(out, Option{opt.Value, opt.Label})
+	}
+	return out
+}
+
+func reasonOptions() []Option {
+	var out []Option
+	for _, r := range moderation.Reasons {
+		out = append(out, Option{r.Value, r.Label})
+	}
+	return out
+}
+
+templ options(opts []Option, selected string) {
+	for _, opt := range opts {
+		<option value={ opt.Value } selected?={ opt.Value == selected }>{ opt.Label }</option>
+	}
+}
+
+templ filter(name, label string, opts []Option, selected string) {
+	<select class="input" name={ name } aria-label={ label } data-submit>
+		@options(opts, selected)
+	</select>
+}
+
+templ reasonField(selected string) {
+	<label class="field">
+		Reason
+		<select name="reason">
+			@options(reasonOptions(), cmp.Or(selected, moderation.Other))
+		</select>
+	</label>
+}
+
+templ adminPage(title string) {
+	@adminLayout(title) {
+		<h1>{ title }</h1>
+		{ children... }
+	}
+}
+
+templ adminLayout(title string) {
+	@layout(siteName(ctx)+" - "+strings.ToLower(title), nil) {
+		<main class="page">
+			<div class="admin">
+				@adminNav()
+				<div class="wide stack">
+					{ children... }
+				</div>
+			</div>
+		</main>
+	}
+}
+
+templ adminNav() {
+	<nav class="admin-nav" aria-label="Admin">
+		<a href="/admin" aria-current?={ pageFrom(ctx).Path == "/admin" }>Overview</a>
+		@adminLink("/admin/reports", "Reports", countsFrom(ctx).Reported)
+		@adminLink("/admin/pastes", "Pastes", 0)
+		@adminLink("/admin/accounts", "Accounts", 0)
+		@adminLink("/admin/blocks", "Blocks", 0)
+		@adminLink("/admin/requests", "Requests", countsFrom(ctx).Requests)
+		@adminLink("/admin/log", "Log", 0)
+	</nav>
+}
+
+templ adminLink(path, label string, count int64) {
+	<a href={ templ.URL(path) } aria-current?={ isCurrent(ctx, path) }>
+		{ label }
+		if count > 0 {
+			<span class="count">{ fmt.Sprint(count) }</span>
+		}
+	</a>
+}
+
+templ table(label string) {
+	<div class="table" tabindex="0" role="region" aria-label={ label }>
+		<table>
+			{ children... }
+		</table>
+	</div>
+}
+
+templ headings(names ...string) {
+	<thead>
+		<tr>
+			for _, name := range names {
+				<th scope="col">{ name }</th>
+			}
+		</tr>
+	</thead>
+}
+
+templ adminPager(path string, query url.Values, page int, more bool) {
+	@pager(&paste.Page{Number: page, More: more}, path, query)
+}
+
+func adminPasteURL(id string) templ.SafeURL {
+	return templ.URL("/admin/pastes/" + id)
+}
+
+func adminPasteName(id, name string) string {
+	if name == "" || name == "Untitled" {
+		return id
+	}
+	return name
+}
+
+func authorOf(author, former string) string {
+	switch {
+	case author != "":
+		return author
+	case former != "":
+		return former + ", deleted"
+	default:
+		return "Anonymous"
+	}
+}
+
+func pasteStatus(p moderation.Item) string {
+	switch {
+	case !p.Evidence.IsZero():
+		return "Evidence"
+	case p.Removed:
+		return "Deleted, kept for a report"
+	case !p.ExpiresAt.After(time.Now()):
+		return "Expired"
+	case p.Hidden != "":
+		return "Hidden"
+	case p.OpenReports > 0:
+		return "Reported"
+	default:
+		return "Visible"
+	}
+}
+
+type OverviewData struct {
+	moderation.Overview
+	Version       string
+	Latest        string
+	StartedAt     time.Time
+	DatabaseBytes int64
+	ImageBytes    int64
+	Signups       string
+	CreateLimit   string
+}
+
+templ Overview(d OverviewData) {
+	@adminPage("Overview") {
+		<section class="part">
+			<h2>Needs attention</h2>
+			if countsFrom(ctx).Reported == 0 && countsFrom(ctx).Requests == 0 && d.Latest == "" {
+				<p class="small">Nothing right now.</p>
+			} else {
+				<ul class="rows">
+					if d.ChildSafety > 0 {
+						<li><a href="/admin/reports"><span class="error-text">{ plural(d.ChildSafety, "paste") } reported for child safety</span></a></li>
+					}
+					if other := countsFrom(ctx).Reported - d.ChildSafety; other > 0 {
+						<li><a href="/admin/reports">{ plural(other, "paste") } reported for something else</a></li>
+					}
+					if n := countsFrom(ctx).Requests; n > 0 {
+						<li><a href="/admin/requests">{ plural(n, "data request") }</a></li>
+					}
+					if d.Latest != "" {
+						<li><a href="https://github.com/yaps-sh/yaps/releases/latest" target="_blank" rel="noopener noreferrer">YAPS { d.Latest } is available</a></li>
+					}
+				</ul>
+			}
+		</section>
+		<div class="parts">
+			<section class="part">
+				<h2>Last 24 hours</h2>
+				<dl>
+					@fact("New pastes", fmt.Sprint(d.NewPastes))
+					@fact("From accounts", fmt.Sprint(d.NewAccountPastes))
+					@fact("New accounts", fmt.Sprint(d.NewAccounts))
+					@fact("Reports", fmt.Sprint(d.NewReports))
+				</dl>
+			</section>
+			<section class="part">
+				<h2>Stored now</h2>
+				<dl>
+					@fact("Pastes", humanize.Comma(d.Pastes))
+					@fact("Accounts", humanize.Comma(d.Accounts))
+					@fact("Database", humanize.Bytes(uint64(d.DatabaseBytes)))
+					@fact("Preview images", humanize.Bytes(uint64(d.ImageBytes)))
+				</dl>
+			</section>
+			<section class="part">
+				<h2>System</h2>
+				<dl>
+					@fact("Version", d.Version)
+					<div>
+						<dt>Running since</dt>
+						<dd>@date(d.StartedAt)</dd>
+					</div>
+					@fact("Sign-ups", d.Signups)
+					@fact("Create limit", d.CreateLimit)
+				</dl>
+			</section>
+		</div>
+	}
+}
+
+templ fact(name, value string) {
+	<div>
+		<dt>{ name }</dt>
+		<dd>{ value }</dd>
+	</div>
+}
+
+templ reportTabs(completed bool) {
+	<nav class="tabs" aria-label="Reports">
+		<a href="/admin/reports" aria-current?={ !completed }>Open</a>
+		<a href="/admin/reports?status=completed" aria-current?={ completed }>Completed</a>
+	</nav>
+}
+
+templ Reports(pastes []moderation.ReportedPaste, page int, more bool) {
+	@adminPage("Reports") {
+		@reportTabs(false)
+		if len(pastes) == 0 {
+			<p>No open reports.</p>
+		} else {
+			<ul class="list">
+				for _, p := range pastes {
+					<li>
+						<div class="item">
+							<a class="item-link" href={ adminPasteURL(p.ID) }>{ adminPasteName(p.ID, p.Name) }</a>
+							<p class={ templ.KV("strong", !p.ChildSafety), templ.KV("error-text", p.ChildSafety) }>{ strings.Join(p.Reasons, ", ") }</p>
+							if p.Message != "" {
+								<p class="quote">"{ p.Message }"</p>
+							}
+							<p class="meta">
+								<span>{ plural(p.Reports, "report") }</span>
+								<span>{ authorOf(p.Author, p.Former) }</span>
+								<span>{ visibilityLabel(p.Visibility) }</span>
+							</p>
+						</div>
+						<div class="item-side">
+							if status := pasteStatus(p.Item); status != "Visible" {
+								<span class="badge">{ status }</span>
+							}
+							<span>@ago(p.ReportedAt)</span>
+						</div>
+					</li>
+				}
+			</ul>
+		}
+		@adminPager("/admin/reports", nil, page, more)
+	}
+}
+
+templ CompletedReports(completed []moderation.Completed, page int, more bool) {
+	@adminPage("Reports") {
+		@reportTabs(true)
+		if len(completed) == 0 {
+			<p>No completed reports yet.</p>
+		} else {
+			<ul class="list">
+				for _, c := range completed {
+					<li>
+						<div class="item">
+							if c.Stored {
+								<a class="item-link" href={ adminPasteURL(c.PasteID) }>{ adminPasteName(c.PasteID, c.PasteName) }</a>
+							} else {
+								<span class="item-link">{ adminPasteName(c.PasteID, c.PasteName) }</span>
+							}
+							<p class="meta">
+								<span>{ strings.Join(c.Reasons, ", ") }</span>
+								<span>{ plural(c.Reports, "report") }</span>
+							</p>
+						</div>
+						<div class="item-side">
+							<span class="badge">{ outcome(c.Outcome) }</span>
+							<span>@ago(c.CompletedAt)</span>
+						</div>
+					</li>
+				}
+			</ul>
+		}
+		@adminPager("/admin/reports", url.Values{"status": {"completed"}}, page, more)
+	}
+}
+
+// pasteItem goes in a list. Children are put in front of it.
+templ pasteItem(p moderation.Item) {
+	<li>
+		{ children... }
+		<div class="item">
+			<a class="item-link" href={ adminPasteURL(p.ID) }>{ adminPasteName(p.ID, p.Name) }</a>
+			<p class="meta">
+				if p.Author != "" || p.Former != "" {
+					<span>{ authorOf(p.Author, p.Former) }</span>
+				}
+				<span>{ whoCanSee(p.Visibility, 0, p.BurnAfterRead) }</span>
+				if p.Language != "" {
+					<span>{ p.Language }</span>
+				}
+				<span>{ humanize.Bytes(uint64(p.SizeBytes)) }</span>
+				<span>{ plural(p.ViewCount, "view") }</span>
+				<span>@left(p.ExpiresAt)</span>
+			</p>
+		</div>
+		<div class="item-side">
+			if status := pasteStatus(p); status != "Visible" {
+				<span class="badge">{ status }</span>
+			}
+			<span>@ago(p.CreatedAt)</span>
+		</div>
+	</li>
+}
+
+func filterQuery(f moderation.Filter) url.Values {
+	return url.Values{
+		"q":      {f.Search},
+		"type":   {f.Visibility},
+		"status": {f.Status},
+		"author": {f.Author},
+		"sort":   {f.Sort},
+	}
+}
+
+// selectBar belongs in the form with the ID bulk. Its buttons appear once
+// something in the form's list is selected.
+templ selectBar(all bool) {
+	<div class="bulk">
+		<label class="check"><input type="checkbox" id="all" checked?={ all }/><span id="selected" aria-live="polite">Select all</span></label>
+		<div class="row tight" id="bulk-actions" hidden?={ !all }>
+			{ children... }
+		</div>
+	</div>
+}
+
+templ selectScript() {
+	<script nonce={ templ.GetNonce(ctx) }>
+		(function () {
+			const form = document.getElementById('bulk');
+			const all = document.getElementById('all');
+			const boxes = [...form.querySelectorAll('.list input:not(:disabled)')];
+			function update() {
+				const n = boxes.filter((box) => box.checked).length;
+				all.checked = n > 0 && n === boxes.length;
+				all.indeterminate = n > 0 && n < boxes.length;
+				document.getElementById('selected').textContent = n ? n + ' selected' : 'Select all';
+				document.getElementById('bulk-actions').hidden = !n;
+			}
+			all.addEventListener('change', () => boxes.forEach((box) => { box.checked = all.checked; }));
+			form.addEventListener('change', update);
+			window.addEventListener('pageshow', update);
+			update();
+		})();
+	</script>
+}
+
+templ AdminPastes(pastes []moderation.Item, f moderation.Filter, page int, more bool) {
+	@adminPage("Pastes") {
+		<form class="search" action="/admin/pastes">
+			<input class="input" type="search" name="q" value={ f.Search } aria-label="Search pastes" placeholder="Name, ID or author"/>
+			<button class="btn line">Search</button>
+			@filter("type", "Type", typeOptions(), f.Visibility)
+			@filter("status", "Status", statusOptions, f.Status)
+			@filter("author", "Author", authorOptions, f.Author)
+			@filter("sort", "Sort", sortOptions, f.Sort)
+		</form>
+		if len(pastes) == 0 {
+			<p>No pastes match.</p>
+		} else {
+			<form method="post" action="/admin/pastes" id="bulk" class="stack">
+				<input type="hidden" name="next" value={ string(pageURL("/admin/pastes", filterQuery(f), page)) }/>
+				@selectBar(false) {
+					<button type="button" class="btn line compact" data-dialog="hide">Hide</button>
+					<button class="btn line compact" name="action" value="show" formnovalidate>Show again</button>
+					<button type="button" class="btn line compact danger" data-dialog="delete">Delete</button>
+				}
+				<ul class="list">
+					for _, p := range pastes {
+						@pasteItem(p) {
+							<input type="checkbox" name="id" value={ p.ID } aria-label={ "Select " + adminPasteName(p.ID, p.Name) } disabled?={ !p.Evidence.IsZero() }/>
+						}
+					}
+				</ul>
+				@hideDialog("the selected pastes", "")
+				@deleteDialog("the selected pastes", "")
+			</form>
+			@dialogScript()
+			@selectScript()
+		}
+		@adminPager("/admin/pastes", filterQuery(f), page, more)
+	}
+}
+
+// The dialogs have no form of their own, because they belong to the form with
+// the paste IDs. The other buttons in it skip validation, because the fields for
+// hiding are required.
+templ hideDialog(what, reason string) {
+	<dialog id="hide" aria-labelledby="hide-title">
+		<div class="stack">
+			<h2 id="hide-title">Hide { what }?</h2>
+			<p>Only admins can open hidden pastes. The author sees the reason, except for child safety.</p>
+			<label class="field">
+				Reason
+				<select name="hide_reason" id="hide-reason" required>
+					<option value="">Choose a reason</option>
+					@options(reasonOptions(), reason)
+				</select>
+			</label>
+			<label class="field" id="hide-note" hidden>
+				What the author will see
+				<textarea name="note" rows="3" maxlength="300" disabled required></textarea>
+			</label>
+			<div class="row tight end">
+				<button type="button" class="btn line" data-close>Cancel</button>
+				<button class="btn" name="action" value="hide">Hide</button>
+			</div>
+		</div>
+	</dialog>
+	<script nonce={ templ.GetNonce(ctx) }>
+		(function () {
+			const reason = document.getElementById('hide-reason');
+			const field = document.getElementById('hide-note');
+			function update() {
+				const other = reason.value === 'other';
+				field.hidden = !other;
+				field.querySelector('textarea').disabled = !other;
+			}
+			reason.addEventListener('change', update);
+			window.addEventListener('pageshow', update);
+			update();
+		})();
+	</script>
+}
+
+templ deleteDialog(what, reason string) {
+	<dialog id="delete" aria-labelledby="delete-title">
+		<div class="stack">
+			<h2 id="delete-title">Delete { what }?</h2>
+			<p>This can't be undone. To take it down while you decide, hide it instead.</p>
+			<label class="check"><input type="checkbox" name="block" value="1"/>Block this exact text from being posted again</label>
+			@reasonField(reason)
+			<div class="row tight end">
+				<button type="button" class="btn line" data-close>Cancel</button>
+				<button class="btn danger" name="action" value="delete" formnovalidate>Delete</button>
+			</div>
+		</div>
+	</dialog>
+}
+
+func openReports(p *moderation.Paste) []moderation.Report {
+	var out []moderation.Report
+	for _, r := range p.Reports {
+		if r.Outcome == "" {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func reportedReason(p *moderation.Paste) string {
+	if p.Hidden != "" {
+		return p.Hidden
+	}
+	if open := openReports(p); len(open) > 0 {
+		return open[0].Reason
+	}
+	return ""
+}
+
+func reporter(r moderation.Report) string {
+	switch {
+	case r.Reporter != "":
+		return r.Reporter
+	case r.ByAccount:
+		return "a deleted account"
+	case r.Visitor != "":
+		return "visitor " + moderation.ShortVisitor(r.Visitor)
+	default:
+		return "a visitor"
+	}
+}
+
+func outcome(value string) string {
+	switch value {
+	case "":
+		return "Open"
+	case "hidden":
+		return "Paste hidden"
+	case "removed":
+		return "Paste deleted"
+	case "evidence":
+		return "Kept as evidence"
+	case "resolved":
+		return "Resolved"
+	default:
+		return "Dismissed"
+	}
+}
+
+// visitors are the people behind a paste who can be banned.
+func visitors(p *moderation.Paste) []Option {
+	var out []Option
+	seen := map[string]bool{}
+	add := func(visitor, who string) {
+		if visitor != "" && !seen[visitor] {
+			seen[visitor] = true
+			out = append(out, Option{visitor, who + " " + moderation.ShortVisitor(visitor)})
+		}
+	}
+	add(p.Visitor, "The author,")
+	for _, r := range p.Reports {
+		add(r.Visitor, "Reporter")
+	}
+	return out
+}
+
+func statusOf(p *moderation.Paste) string {
+	return pasteStatus(moderation.Item{
+		Hidden:      p.Hidden,
+		Removed:     p.Removed,
+		Evidence:    p.Evidence,
+		ExpiresAt:   p.Entry.ExpiresAt,
+		OpenReports: int64(len(openReports(p))),
+	})
+}
+
+func completedReports(p *moderation.Paste) []moderation.Report {
+	var out []moderation.Report
+	for _, r := range p.Reports {
+		if r.Outcome != "" {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// afterChange goes on to the next report, or stays on the paste.
+func afterChange(p *moderation.Paste) string {
+	if len(openReports(p)) > 0 {
+		return "/admin/reports"
+	}
+	return string(adminPasteURL(p.Entry.ID))
+}
+
+func afterDelete(p *moderation.Paste) string {
+	if len(openReports(p)) > 0 {
+		return "/admin/reports"
+	}
+	return "/admin/pastes"
+}
+
+templ AdminPaste(p *moderation.Paste, highlighted string) {
+	@adminLayout(pasteName(p.Entry)) {
+		<div class="heading">
+			<h1>{ pasteName(p.Entry) }</h1>
+			if status := statusOf(p); status != "Visible" {
+				<span class="badge">{ status }</span>
+			}
+		</div>
+		<p class="meta">
+			if p.Entry.Author != "" {
+				<span>By <a href={ templ.URL("/admin/accounts/" + p.Entry.AccountID) } class="strong">{ p.Entry.Author }</a></span>
+			} else if p.Former != "" {
+				<span>By { p.Former }, deleted</span>
+			} else if p.Visitor != "" {
+				<span>By visitor { moderation.ShortVisitor(p.Visitor) }</span>
+			} else {
+				<span>By a visitor</span>
+			}
+			<span>{ whoCanSee(p.Entry.Visibility, 0, p.Entry.BurnAfterRead) }</span>
+			<span>{ lineCount(p.Entry.Content) }, { humanize.Bytes(uint64(p.Entry.SizeBytes)) }</span>
+			<span>{ plural(p.Entry.ViewCount, "view") }</span>
+			if p.Locked() {
+				<span>Kept until @date(p.Evidence)</span>
+			} else {
+				<span>@left(p.Entry.ExpiresAt)</span>
+			}
+		</p>
+		if p.Hidden != "" {
+			<div>
+				<p>Hidden for</p>
+				<p class="strong written">{ cmp.Or(p.Note, moderation.ReasonLabel(p.Hidden)) }</p>
+			</div>
+		}
+		@pasteActions(p)
+		if len(p.Reports) > 0 {
+			<section class="part">
+				<h2>Reports</h2>
+				if open := openReports(p); len(open) > 0 {
+					<form method="post" action={ templ.URL("/admin/pastes/" + p.Entry.ID + "/reports") } id="bulk" class="stack">
+						@selectBar(len(open) == 1) {
+							<button class="btn line compact" name="action" value="resolve">Resolve</button>
+							<button class="btn line compact" name="action" value="dismiss">Dismiss</button>
+						}
+						@pasteReports(open)
+					</form>
+					@selectScript()
+				}
+				if done := completedReports(p); len(done) > 0 {
+					<details class="completed" open?={ len(openReports(p)) == 0 }>
+						<summary>{ fmt.Sprint(len(done)) } completed @icon("caret-down")</summary>
+						@pasteReports(done)
+					</details>
+				}
+			</section>
+		}
+		<section class="code">
+			<div class="code-head">
+				<span>{ p.Entry.DetectedLanguage }</span>
+				<button type="button" class="quiet" id="copy" aria-live="polite">Copy</button>
+				<a href="?view=raw" class="quiet">Raw</a>
+			</div>
+			<div class="paste-code" tabindex="0" role="region" aria-label="Paste content">
+				@templ.Raw(highlighted)
+			</div>
+		</section>
+		<template id="paste-raw">{ p.Entry.Content }</template>
+		<script nonce={ templ.GetNonce(ctx) }>
+			(function () {
+				const button = document.getElementById('copy');
+				button.addEventListener('click', () => {
+					navigator.clipboard.writeText(document.getElementById('paste-raw').content.textContent).then(() => { button.textContent = 'Copied'; });
+				});
+			})();
+		</script>
+		@pasteDialogs(p)
+		@dialogScript()
+	}
+}
+
+templ pasteReports(reports []moderation.Report) {
+	if len(reports) > 0 {
+		<ul class="list">
+			for _, r := range reports {
+				<li>
+					if r.Outcome == "" {
+						<input type="checkbox" name="report" value={ fmt.Sprint(r.ID) } aria-label={ "Select the report from " + reporter(r) } checked?={ len(reports) == 1 }/>
+					}
+					<div class="item">
+						<p class={ templ.KV("strong", r.Reason != moderation.ChildSafety), templ.KV("error-text", r.Reason == moderation.ChildSafety) }>{ moderation.ReasonLabel(r.Reason) }</p>
+						if r.Message != "" {
+							<p class="written">"{ r.Message }"</p>
+						}
+						<p class="meta">
+							<span>
+								From
+								if r.Reporter != "" {
+									<a href={ templ.URL("/admin/accounts/" + r.ReporterID) } class="strong">{ r.Reporter }</a>
+								} else {
+									{ reporter(r) }
+								}
+							</span>
+						</p>
+					</div>
+					<div class="item-side">
+						if r.Outcome != "" {
+							<span class="badge">{ outcome(r.Outcome) }</span>
+						}
+						<span>@ago(r.CreatedAt)</span>
+					</div>
+				</li>
+			}
+		</ul>
+	}
+}
+
+templ pasteActions(p *moderation.Paste) {
+	if !p.Locked() || len(visitors(p)) > 0 {
+		<div class="row tight buttons">
+			if !p.Locked() {
+				if p.Hidden != "" && !p.Removed {
+					<form method="post" action="/admin/pastes">
+						<input type="hidden" name="id" value={ p.Entry.ID }/>
+						<input type="hidden" name="next" value={ afterChange(p) }/>
+						<button class="btn line" name="action" value="show">Show again</button>
+					</form>
+				}
+				if !p.Removed && p.Hidden == "" {
+					<button type="button" class="btn line" data-dialog="hide">Hide</button>
+				} else if !p.Removed && len(openReports(p)) > 0 {
+					<button type="button" class="btn line" data-dialog="hide">Keep hidden</button>
+				}
+				<button type="button" class="btn line" data-dialog="rename">Rename</button>
+				<button type="button" class="btn line danger" data-dialog="delete">Delete</button>
+			}
+			@moreMenu() {
+				if len(visitors(p)) > 0 {
+					<button type="button" class="menu-item" data-dialog="ban">Ban a visitor</button>
+				}
+				if !p.Locked() {
+					<button type="button" class="menu-item" data-dialog="evidence">Keep as evidence</button>
+				}
+			}
+		</div>
+	}
+}
+
+templ moreMenu() {
+	<details class="menu more">
+		<summary class="btn line">More @icon("caret-down")</summary>
+		<div class="menu-panel">
+			{ children... }
+		</div>
+	</details>
+}
+
+templ pasteDialogs(p *moderation.Paste) {
+	if !p.Locked() {
+		<form method="post" action="/admin/pastes">
+			<input type="hidden" name="id" value={ p.Entry.ID }/>
+			<input type="hidden" name="next" value={ afterChange(p) }/>
+			@hideDialog(pasteName(p.Entry), reportedReason(p))
+		</form>
+		<form method="post" action="/admin/pastes">
+			<input type="hidden" name="id" value={ p.Entry.ID }/>
+			<input type="hidden" name="next" value={ afterDelete(p) }/>
+			@deleteDialog(pasteName(p.Entry), reportedReason(p))
+		</form>
+		<dialog id="rename" aria-labelledby="rename-title">
+			<form method="post" action={ templ.URL("/admin/pastes/" + p.Entry.ID + "/rename") } class="stack">
+				<h2 id="rename-title">Rename { pasteName(p.Entry) }?</h2>
+				<label class="field">
+					Filename
+					<input name="filename" value={ filenameOf(p.Entry) } maxlength="255" autocomplete="off" autocapitalize="none" spellcheck="false"/>
+				</label>
+				<p class="small">Leave it empty for no filename.</p>
+				<div class="row tight end">
+					<button type="button" class="btn line" data-close>Cancel</button>
+					<button class="btn">Rename</button>
+				</div>
+			</form>
+		</dialog>
+		<dialog id="evidence" aria-labelledby="evidence-title">
+			<form method="post" action={ templ.URL("/admin/pastes/" + p.Entry.ID + "/evidence") } class="stack">
+				<h2 id="evidence-title">Keep { pasteName(p.Entry) } as evidence?</h2>
+				<p>Only for child abuse material that you report to the authorities. The paste disappears for everyone but admins and its text is blocked. Nobody can delete it for a year, and then it's deleted automatically. This can't be undone.</p>
+				<div class="row tight end">
+					<button type="button" class="btn line" data-close>Cancel</button>
+					<button class="btn danger">Keep as evidence</button>
+				</div>
+			</form>
+		</dialog>
+	}
+	<dialog id="ban" aria-labelledby="ban-title">
+		<form method="post" action="/admin/bans" class="stack">
+			<h2 id="ban-title">Ban a visitor?</h2>
+			<p>They can't post or report without an account. Signing in still works.</p>
+			<label class="field">
+				Who
+				<select name="visitor">
+					@options(visitors(p), "")
+				</select>
+			</label>
+			@reasonField(reportedReason(p))
+			<label class="field">
+				How long
+				<select name="days">
+					@options(banOptions, "30")
+				</select>
+			</label>
+			<div class="row tight end">
+				<button type="button" class="btn line" data-close>Cancel</button>
+				<button class="btn danger">Ban visitor</button>
+			</div>
+		</form>
+	</dialog>
+}
+
+templ Accounts(accounts []account.Listed, invites []account.Link, search string, page int, more bool) {
+	@adminPage("Accounts") {
+		<form class="search" action="/admin/accounts">
+			<input class="input" type="search" name="q" value={ search } aria-label="Search accounts" placeholder="Username"/>
+			<button class="btn line">Search</button>
+		</form>
+		if len(accounts) == 0 {
+			<p>No accounts match.</p>
+		} else {
+			<ul class="list">
+				for _, a := range accounts {
+					<li>
+						<div class="item">
+							<a class="item-link" href={ templ.URL("/admin/accounts/" + a.ID) }>{ a.Username }</a>
+							<p class="meta">
+								<span>{ plural(a.Pastes, "paste") }</span>
+								if a.Reports > 0 {
+									<span>Reported { plural(a.Reports, "time") }</span>
+								}
+								<span>Joined @date(a.CreatedAt)</span>
+							</p>
+						</div>
+						<div class="item-side">
+							if a.Admin {
+								<span class="badge">Admin</span>
+							}
+							@accountStatus(&a.Account)
+							<span>@ago(a.LastActive)</span>
+						</div>
+					</li>
+				}
+			</ul>
+		}
+		@adminPager("/admin/accounts", url.Values{"q": {search}}, page, more)
+		<h2>Invites</h2>
+		if site := siteFrom(ctx); site.Signups || site.Invites {
+			<p class="small">Each link makes one account and works for 7 days.</p>
+			<form method="post" action="/admin/invites"><button class="btn line">Create invite</button></form>
+		} else {
+			<p class="small">Invites don't work while sign-ups are off.</p>
+		}
+		if len(invites) > 0 {
+			<ul class="list">
+				for _, link := range invites {
+					<li>
+						<div class="item">
+							@inviteStatus(link)
+							<p class="meta"><span>Created @date(link.CreatedAt) by { link.CreatedBy }</span></p>
+						</div>
+						if link.UsedBy == "" && !link.Expired() {
+							<form method="post" action={ templ.URL(fmt.Sprintf("/admin/invites/%d/revoke", link.ID)) }>
+								<button class="btn line compact">Revoke</button>
+							</form>
+						}
+					</li>
+				}
+			</ul>
+		}
+	}
+}
+
+templ inviteStatus(link account.Link) {
+	<p class="strong">
+		if link.UsedBy != "" {
+			Used by { link.UsedBy }
+		} else if link.Expired() {
+			Expired
+		} else {
+			Works until @date(link.ExpiresAt)
+		}
+	</p>
+}
+
+templ NewLink(title, text, link, back string) {
+	@layout(siteName(ctx)+" - "+strings.ToLower(title), nil) {
+		<main class="page">
+			<div class="prose stack">
+				<h1>{ title }</h1>
+				<p>{ text }</p>
+				<div class="join">
+					<input class="input mono" id="link" value={ link } aria-label="Link" readonly/>
+					<button type="button" class="btn line" id="copyLink"><span class="label" aria-live="polite">Copy</span></button>
+				</div>
+				<a href={ templ.URL(back) } class="quiet">Done</a>
+			</div>
+		</main>
+		<script nonce={ templ.GetNonce(ctx) }>
+			(function () {
+				const input = document.getElementById('link');
+				const button = document.getElementById('copyLink');
+				input.addEventListener('focus', () => input.select());
+				button.addEventListener('click', () => {
+					navigator.clipboard.writeText(input.value).then(() => { button.querySelector('.label').textContent = 'Copied'; });
+				});
+			})();
+		</script>
+	}
+}
+
+templ AdminQuestion(title, text, button, back string) {
+	@layout(siteName(ctx)+" - "+strings.ToLower(title), nil) {
+		<main class="page">
+			<div class="prose stack">
+				<h1>{ title }</h1>
+				<p>{ text }</p>
+				<div class="row">
+					<form method="post"><button class="btn">{ button }</button></form>
+					<a href={ templ.URL(back) } class="quiet">Cancel</a>
+				</div>
+			</div>
+		</main>
+	}
+}
+
+type AccountData struct {
+	Account   *account.Account
+	Self      bool
+	Passkeys  int
+	Sessions  int
+	CodesLeft int64
+	Pastes    []moderation.Item
+	About     []moderation.Report
+	By        []moderation.Report
+	Message   string
+}
+
+templ AdminAccount(d AccountData) {
+	@adminLayout(d.Account.Username) {
+		<div class="heading">
+			<h1>{ d.Account.Username }</h1>
+			if d.Account.Admin {
+				<span class="badge">Admin</span>
+			}
+			@accountStatus(d.Account)
+		</div>
+		<p class="meta">
+			<span>Joined @date(d.Account.CreatedAt)</span>
+			<span>{ plural(int64(d.Passkeys), "passkey") }</span>
+			<span>{ plural(int64(d.Sessions), "active session") }</span>
+			<span>{ plural(d.CodesLeft, "recovery code") } left</span>
+		</p>
+		@formError(d.Message)
+		@accountActions(d)
+		<section class="part">
+			<div class="heading">
+				<h2>Newest pastes</h2>
+				if len(d.Pastes) > 0 {
+					<a href={ templ.URL("/admin/pastes?q=" + d.Account.Username) } class="small">See all</a>
+				}
+			</div>
+			if len(d.Pastes) == 0 {
+				<p class="small">None</p>
+			} else {
+				<ul class="list">
+					for _, p := range d.Pastes {
+						@pasteItem(p)
+					}
+				</ul>
+			}
+		</section>
+		<section class="part">
+			<h2>Reports about their pastes</h2>
+			@accountReports(d.About)
+		</section>
+		<section class="part">
+			<h2>Reports they made</h2>
+			@accountReports(d.By)
+		</section>
+		@accountDialogs(d)
+		@dialogScript()
+	}
+}
+
+templ accountActions(d AccountData) {
+	<div class="row tight buttons">
+		if d.Account.DeletionDueAt != nil {
+			@accountButton(d.Account, "restore", "Restore account", "btn line")
+		} else {
+			<button type="button" class="btn line" data-dialog="rename">Rename</button>
+			if !d.Self {
+				if d.Account.Restriction == account.Suspended {
+					@accountButton(d.Account, "unblock", "Lift suspension", "btn line")
+				} else if d.Account.Restriction == account.SigninBlocked {
+					@accountButton(d.Account, "unblock", "Allow sign-in", "btn line")
+				}
+				if d.Account.Restriction != account.SigninBlocked {
+					<button type="button" class="btn line" data-dialog="block">Block sign-in</button>
+				}
+				if d.Account.Restriction != account.Suspended {
+					<button type="button" class="btn line" data-dialog="suspend">Suspend</button>
+				}
+				<button type="button" class="btn line danger" data-dialog="delete">Delete</button>
+			}
+			@moreMenu() {
+				@accountButton(d.Account, "sign-out", "Sign out everywhere", "menu-item")
+				if d.Account.Restriction == "" {
+					<a href={ accountURL(d.Account, "recovery-link") } class="menu-item">Create recovery link</a>
+				}
+				if !d.Self && d.Account.Admin {
+					@accountButton(d.Account, "remove-admin", "Remove as admin", "menu-item")
+				} else if !d.Self && d.Account.Restriction == "" {
+					<a href={ accountURL(d.Account, "make-admin") } class="menu-item">Make admin</a>
+				}
+			}
+		}
+	</div>
+}
+
+func accountURL(a *account.Account, action string) templ.SafeURL {
+	return templ.URL("/admin/accounts/" + a.ID + "/" + action)
+}
+
+templ accountButton(a *account.Account, action, label, class string) {
+	<form method="post" action={ accountURL(a, action) }><button class={ class }>{ label }</button></form>
+}
+
+templ accountDialogs(d AccountData) {
+	<dialog id="rename" aria-labelledby="rename-title">
+		<form method="post" action={ accountURL(d.Account, "rename") } class="stack">
+			<h2 id="rename-title">Rename { d.Account.Username }</h2>
+			<label class="field">
+				New name, or leave it empty for a random one
+				<input name="username" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="amber-otter"/>
+			</label>
+			<p class="small">Their passkeys keep working. Links to the old profile stop working.</p>
+			<div class="row tight end">
+				<button type="button" class="btn line" data-close>Cancel</button>
+				<button class="btn">Rename</button>
+			</div>
+		</form>
+	</dialog>
+	@accountDialog(d.Account, "block", "Block "+d.Account.Username+" from signing in?", "They're signed out everywhere and can't sign in. Their pastes stay up.", "Block sign-in")
+	@accountDialog(d.Account, "suspend", "Suspend "+d.Account.Username+"?", "They're signed out everywhere and can't sign in. All their pastes and their profile are hidden until you lift it.", "Suspend")
+	<dialog id="delete" aria-labelledby="delete-title">
+		<form method="post" action={ accountURL(d.Account, "delete") } class="stack">
+			<h2 id="delete-title">Delete { d.Account.Username }?</h2>
+			<p>Their pastes are hidden right away. After 7 days, everything is deleted for good. Until then an admin can restore the account, but they can't.</p>
+			<label class="field">
+				Type { d.Account.Username } to confirm
+				<input name="username" autocomplete="off" autocapitalize="none" spellcheck="false" required/>
+			</label>
+			<div class="row tight end">
+				<button type="button" class="btn line" data-close>Cancel</button>
+				<button class="btn danger">Delete account</button>
+			</div>
+		</form>
+	</dialog>
+}
+
+templ accountDialog(a *account.Account, action, title, text, button string) {
+	<dialog id={ action } aria-labelledby={ action + "-title" }>
+		<form method="post" action={ accountURL(a, action) } class="stack">
+			<h2 id={ action + "-title" }>{ title }</h2>
+			<p>{ text }</p>
+			<div class="row tight end">
+				<button type="button" class="btn line" data-close>Cancel</button>
+				<button class="btn danger">{ button }</button>
+			</div>
+		</form>
+	</dialog>
+}
+
+templ accountReports(reports []moderation.Report) {
+	if len(reports) == 0 {
+		<p class="small">None</p>
+	} else {
+		<ul class="list">
+			for _, r := range reports {
+				<li>
+					<div class="item">
+						<a class="item-link" href={ adminPasteURL(r.PasteID) }>{ adminPasteName(r.PasteID, r.PasteName) }</a>
+						<p>{ moderation.ReasonLabel(r.Reason) }</p>
+					</div>
+					<div class="item-side">
+						<span class="badge">{ outcome(r.Outcome) }</span>
+						<span>@ago(r.CreatedAt)</span>
+					</div>
+				</li>
+			}
+		</ul>
+	}
+}
+
+templ Blocks(content []moderation.BlockedContent, bans []moderation.Ban) {
+	@adminPage("Blocks") {
+		<h2>Blocked text</h2>
+		<p class="small">The exact text can't be posted again.</p>
+		if len(content) == 0 {
+			<p>None</p>
+		} else {
+			@table("Blocked text") {
+				@headings("Original paste", "Reason", "Blocked by", "Since", "Tries", "")
+				<tbody>
+					for _, b := range content {
+						<tr>
+							<th scope="row">
+								<span class="strong">{ adminPasteName(b.PasteID, b.PasteName) }</span>
+							</th>
+							<td>{ moderation.ReasonLabel(b.Reason) }</td>
+							<td>{ b.By }</td>
+							<td>@date(b.CreatedAt)</td>
+							<td>{ fmt.Sprint(b.Tries) }</td>
+							<td>
+								<form method="post" action="/admin/blocks/remove">
+									<input type="hidden" name="hash" value={ b.Hash }/>
+									<button class="quiet underline" aria-label={ "Unblock the text of " + b.PasteID }>Remove</button>
+								</form>
+							</td>
+						</tr>
+					}
+				</tbody>
+			}
+		}
+		<h2>Banned visitors</h2>
+		<p class="small">They can't post or report without an account. Their code stays here until you remove it, even after the ban ends.</p>
+		if len(bans) == 0 {
+			<p>None</p>
+		} else {
+			@table("Banned visitors") {
+				@headings("Visitor", "Reason", "Banned by", "Since", "Ends", "")
+				<tbody>
+					for _, b := range bans {
+						<tr>
+							<th scope="row" class="mono strong">{ moderation.ShortVisitor(b.Visitor) }</th>
+							<td>
+								{ moderation.ReasonLabel(b.Reason) }
+								if b.Times > 1 {
+									({ humanize.Ordinal(int(b.Times)) } ban)
+								}
+							</td>
+							<td>{ b.By }</td>
+							<td>@date(b.CreatedAt)</td>
+							<td class="strong">@banEnd(b)</td>
+							<td>
+								<form method="post" action="/admin/bans/remove">
+									<input type="hidden" name="visitor" value={ b.Visitor }/>
+									<button class="quiet underline" aria-label={ "Remove the ban on " + moderation.ShortVisitor(b.Visitor) }>Remove</button>
+								</form>
+							</td>
+						</tr>
+					}
+				</tbody>
+			}
+		}
+	}
+}
+
+templ banEnd(b moderation.Ban) {
+	if b.EndsAt.IsZero() {
+		Never
+	} else if !b.EndsAt.After(time.Now()) {
+		Ended
+	} else {
+		@left(b.EndsAt)
+	}
+}
+
+templ Log(entries []moderation.LogEntry, page int, more bool) {
+	@adminPage("Log") {
+		<p class="small">Everything admins do, including opening private and burn-after-read pastes. Entries are deleted after a year.</p>
+		if len(entries) == 0 {
+			<p>Nothing here yet.</p>
+		} else {
+			@table("Admin log") {
+				@headings("When", "Who", "Action", "Paste or account")
+				<tbody>
+					for _, e := range entries {
+						<tr>
+							<td>@dateTime(e.CreatedAt)</td>
+							<td>{ cmp.Or(e.Actor, "YAPS") }</td>
+							<td class="strong">{ e.Action }</td>
+							<td>
+								<span class="paste-link">
+									<span>{ e.Subject }</span>
+									if e.Detail != "" {
+										<span class="id">{ e.Detail }</span>
+									}
+								</span>
+							</td>
+						</tr>
+					}
+				</tbody>
+			}
+		}
+		@adminPager("/admin/log", nil, page, more)
+	}
+}
+
+templ Requests(requests []moderation.DataRequest) {
+	@adminPage("Requests") {
+		<p class="small">People asking for their data, or to correct or delete it. Answer within a month.</p>
+		if len(requests) == 0 {
+			<p>No requests yet.</p>
+		} else {
+			@table("Data requests") {
+				@headings("Account", "Request", "Status", "Sent", "Due")
+				<tbody>
+					for _, r := range requests {
+						<tr>
+							<th scope="row">
+								<a class="paste-link" href={ requestURL(r.ID, "") }><span>{ r.Username }</span></a>
+							</th>
+							<td>{ moderation.RequestKindLabel(r.Kind) }</td>
+							<td class="strong">{ adminRequestStatus(r) }</td>
+							<td>@date(r.CreatedAt)</td>
+							<td>
+								if r.Status == moderation.RequestReceived {
+									@date(r.DueAt())
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			}
+		}
+	}
+}
+
+func adminRequestStatus(r moderation.DataRequest) string {
+	switch r.Status {
+	case moderation.RequestReceived:
+		return "Waiting for an answer"
+	case moderation.RequestReady:
+		return "File handed over"
+	default:
+		return "Closed"
+	}
+}
+
+func requestURL(id int64, action string) templ.SafeURL {
+	return templ.URL(fmt.Sprintf("/admin/requests/%d%s", id, action))
+}
+
+templ Request(r *moderation.DataRequest) {
+	@adminLayout("Data request") {
+				<div>
+					<h1>{ moderation.RequestKindLabel(r.Kind) }</h1>
+					<p class="meta">
+						<span>From <a href={ templ.URL("/admin/accounts/" + r.AccountID) } class="strong">{ r.Username }</a></span>
+						<span>Sent @date(r.CreatedAt)</span>
+						<span>{ adminRequestStatus(*r) }</span>
+						if r.Status == moderation.RequestReceived {
+							<span>Answer by @date(r.DueAt())</span>
+						}
+					</p>
+				</div>
+				if r.Message != "" {
+					<p class="strong written">{ r.Message }</p>
+				}
+				if r.Reply != "" {
+					<h2>Your reply</h2>
+					<p class="written">{ r.Reply }</p>
+				}
+				if r.Status == moderation.RequestReceived {
+					<section class="part">
+						<h2>Send a copy</h2>
+						<p class="small">The file has their account details, pastes and the reports they made. Pastes hidden for child safety are left out. Check it before you send it.</p>
+						<div class="row tight">
+							<form method="post" action={ requestURL(r.ID, "/prepare") }>
+								<button class="btn line">
+									if r.HasFile {
+										Prepare it again
+									} else {
+										Prepare file
+									}
+								</button>
+							</form>
+							if r.HasFile {
+								<a href={ requestURL(r.ID, "/file") } class="btn line">Check file</a>
+								<form method="post" action={ requestURL(r.ID, "/ready") }><button class="btn">Send file</button></form>
+							}
+						</div>
+					</section>
+					<section class="part">
+						<h2>Or answer without a file</h2>
+						<form method="post" action={ requestURL(r.ID, "/close") } class="stack">
+							<label class="field">
+								Reply
+								<textarea name="reply" rows="3" maxlength="1000" required></textarea>
+							</label>
+							<button class="btn line">Send reply</button>
+						</form>
+					</section>
+				}
+	}
+}

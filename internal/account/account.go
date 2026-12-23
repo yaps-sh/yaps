@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-webauthn/webauthn/protocol"
@@ -25,12 +26,18 @@ const (
 	sweepInterval = 15 * time.Minute
 )
 
-var ErrRejected = errors.New("account: not accepted")
+var (
+	ErrRejected = errors.New("account: not accepted")
+	// ErrBlocked means an admin stopped the account from signing in.
+	ErrBlocked   = errors.New("account: blocked")
+	ErrLastAdmin = errors.New("account: last admin")
+)
 
 type Service struct {
 	db         *database.Database
 	webauthn   *webauthn.WebAuthn
 	challenges *challengeStore
+	inUse      atomic.Bool
 }
 
 type Account struct {
@@ -39,6 +46,14 @@ type Account struct {
 	CreatedAt     time.Time
 	DeletionDueAt *time.Time
 	TermsVersion  string
+	Admin         bool
+	// Restriction is empty, SigninBlocked or Suspended.
+	Restriction    string
+	DeletedByAdmin bool
+}
+
+func (a *Account) blocked() bool {
+	return a.Restriction != "" || a.DeletedByAdmin
 }
 
 // overdue accounts count as gone, even before the next sweep deletes them.
@@ -46,7 +61,7 @@ func (a *Account) overdue() bool {
 	return a.DeletionDueAt != nil && !time.Now().Before(*a.DeletionDueAt)
 }
 
-func New(db *database.Database, baseURL, siteName string) (*Service, error) {
+func New(ctx context.Context, db *database.Database, baseURL, siteName string) (*Service, error) {
 	u, err := url.Parse(baseURL)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse base URL: %w", err)
@@ -79,11 +94,24 @@ func New(db *database.Database, baseURL, siteName string) (*Service, error) {
 		return nil, fmt.Errorf("failed to set up passkeys: %w", err)
 	}
 
-	return &Service{
+	s := &Service{
 		db:         db,
 		webauthn:   wa,
 		challenges: newChallengeStore(),
-	}, nil
+	}
+
+	exist, err := Exist(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+
+	s.inUse.Store(exist)
+	return s, nil
+}
+
+// InUse reports whether anyone has an account.
+func (s *Service) InUse() bool {
+	return s.inUse.Load()
 }
 
 func Exist(ctx context.Context, db *database.Database) (bool, error) {
@@ -102,7 +130,7 @@ func (s *Service) ByUsername(ctx context.Context, username string) (*Account, er
 		return nil, err
 	}
 
-	if a.DeletionDueAt != nil {
+	if a.DeletionDueAt != nil || a.Restriction == Suspended {
 		return nil, sql.ErrNoRows
 	}
 
@@ -110,26 +138,45 @@ func (s *Service) ByUsername(ctx context.Context, username string) (*Account, er
 }
 
 func (s *Service) ScheduleDeletion(ctx context.Context, accountID string) (time.Time, error) {
-	due := time.Now().UTC().Add(DeletionDelay).Truncate(time.Second)
+	var due time.Time
 	err := s.inTx(
 		ctx, func(q *sqlc.Queries) error {
-			formatted := formatTime(due)
-			err := q.ScheduleAccountDeletion(ctx, sqlc.ScheduleAccountDeletionParams{
-				ID:            accountID,
-				DeletionDueAt: &formatted,
-			})
-			if err != nil {
-				return err
-			}
-
-			return q.DeleteOtherSessions(ctx, sqlc.DeleteOtherSessionsParams{
-				AccountID: accountID,
-				Keep:      0,
-			})
+			var err error
+			due, err = scheduleDeletion(ctx, q, accountID, false)
+			return err
 		},
 	)
 
 	return due, err
+}
+
+func scheduleDeletion(ctx context.Context, q *sqlc.Queries, accountID string, byAdmin bool) (time.Time, error) {
+	due := time.Now().UTC().Add(DeletionDelay).Truncate(time.Second)
+	err := q.ScheduleAccountDeletion(ctx, sqlc.ScheduleAccountDeletionParams{
+		ID:            accountID,
+		DeletionDueAt: new(formatTime(due)),
+		ByAdmin:       flag(byAdmin),
+	})
+	if err != nil {
+		return due, err
+	}
+
+	if err := keepOneAdmin(ctx, q, accountID); err != nil {
+		return due, err
+	}
+
+	if err := q.DeleteLinksBy(ctx, accountID); err != nil {
+		return due, err
+	}
+
+	return due, signOutEverywhere(ctx, q, accountID)
+}
+
+func signOutEverywhere(ctx context.Context, q *sqlc.Queries, accountID string) error {
+	return q.DeleteOtherSessions(ctx, sqlc.DeleteOtherSessionsParams{
+		AccountID: accountID,
+		Keep:      0,
+	})
 }
 
 func (s *Service) Restore(ctx context.Context, accountID string) error {
@@ -173,12 +220,21 @@ func sweep(ctx context.Context, db *database.Database, now time.Time, onDelete f
 	err := inTx(
 		ctx, db, func(q *sqlc.Queries) error {
 			var err error
+			if err := q.KeepPastesOfDueAccounts(ctx, &formatted); err != nil {
+				return err
+			}
+
 			// Pastes go first because onDelete needs their IDs.
 			if pastes, err = q.DeletePastesOfDueAccounts(ctx, &formatted); err != nil {
 				return err
 			}
 
 			if accounts, err = q.DeleteDueAccounts(ctx, &formatted); err != nil {
+				return err
+			}
+
+			// Used invites stay on the list for a while.
+			if err := q.DeleteOldLinks(ctx, formatTime(now.Add(-linkHistory))); err != nil {
 				return err
 			}
 
@@ -225,9 +281,12 @@ func fromRow(row sqlc.Account) (*Account, error) {
 	}
 
 	a := &Account{
-		ID:        row.ID,
-		Username:  row.Username,
-		CreatedAt: created,
+		ID:             row.ID,
+		Username:       row.Username,
+		CreatedAt:      created,
+		Admin:          row.IsAdmin != 0,
+		Restriction:    row.Restriction,
+		DeletedByAdmin: row.DeletedByAdmin != 0,
 	}
 
 	if row.DeletionDueAt != nil {
@@ -244,6 +303,14 @@ func fromRow(row sqlc.Account) (*Account, error) {
 	}
 
 	return a, nil
+}
+
+func flag(b bool) int64 {
+	if b {
+		return 1
+	}
+
+	return 0
 }
 
 func formatTime(t time.Time) string {

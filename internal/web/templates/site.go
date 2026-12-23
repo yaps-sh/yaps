@@ -12,12 +12,16 @@ type Site struct {
 	ContactURL string
 	Accounts   bool
 	Signups    bool
-	Policies   bool
+	// Invites is set when sign-ups need an invite.
+	Invites  bool
+	Policies bool
+	Reports  bool
 }
 
 type Page struct {
 	Path     string
 	Username string
+	Admin    bool
 	// ReadOnly is set until the person accepts the terms in force.
 	ReadOnly bool
 }
@@ -35,6 +39,10 @@ func pageFrom(ctx context.Context) Page {
 
 func Username(ctx context.Context) string {
 	return pageFrom(ctx).Username
+}
+
+func Admin(ctx context.Context) bool {
+	return pageFrom(ctx).Admin
 }
 
 func ReadOnly(ctx context.Context) bool {

@@ -47,11 +47,11 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
 	</main>
 	@templ.JSONScript("primary-languages-data", primary)
 	@templ.JSONScript("all-languages-data", all)
-	<script>
+	<script nonce={ templ.GetNonce(ctx) }>
         const primaryLanguages = JSON.parse(document.getElementById('primary-languages-data').textContent);
         const allLanguages = JSON.parse(document.getElementById('all-languages-data').textContent);
     </script>
-	<script>
+	<script nonce={ templ.GetNonce(ctx) }>
         (function () {
             const textarea = document.getElementById('content');
             const btn = document.getElementById('createBtn');

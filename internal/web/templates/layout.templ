@@ -22,6 +22,9 @@ templ layout(title string, head templ.Component) {
 				<a href="/" class="brand">{ brandHead(ctx) }<span>{ brandTail(ctx) }</span></a>
 				<nav class="site-nav" aria-label="Site">
 					if user := Username(ctx); user != "" {
+						if Admin(ctx) {
+							<a href="/admin" aria-current?={ isCurrent(ctx, "/admin") }>Admin</a>
+						}
 						<a href="/pastes" aria-current?={ isCurrent(ctx, "/pastes") }>Your pastes</a>
 						<details class="menu">
 							<summary class="menu-user">{ user }@icon("caret-down")</summary>
@@ -50,16 +53,34 @@ templ layout(title string, head templ.Component) {
 				<p class="site-notice">Your account is read-only until you <a href="/">accept our new policies</a>.</p>
 			}
 			{ children... }
-			<script>
+			<script nonce={ templ.GetNonce(ctx) }>
+				document.querySelectorAll('time[data-show]').forEach((el) => {
+					const at = new Date(el.dateTime);
+					const full = at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+					if (el.dataset.show === 'date') el.textContent = at.toLocaleDateString(undefined, { dateStyle: 'medium' });
+					if (el.dataset.show === 'datetime') el.textContent = full;
+					// The exact time isn't on the page, so it goes with the UTC one.
+					if (el.dataset.show !== 'datetime') el.title = full + ' (' + el.title + ')';
+				});
+
+				document.querySelectorAll('[data-submit]').forEach((el) => {
+					el.addEventListener('change', () => el.form.requestSubmit());
+				});
+
 				(function () {
-					const menu = document.querySelector('.menu');
+					const menus = document.querySelectorAll('.menu');
 					document.addEventListener('click', (e) => {
-						if (!menu.contains(e.target)) menu.open = false;
+						menus.forEach((menu) => {
+							if (!menu.contains(e.target)) menu.open = false;
+						});
 					});
 					document.addEventListener('keydown', (e) => {
-						if (e.key !== 'Escape' || !menu.open) return;
-						menu.open = false;
-						menu.querySelector('summary').focus();
+						if (e.key !== 'Escape') return;
+						menus.forEach((menu) => {
+							if (!menu.open) return;
+							menu.open = false;
+							menu.querySelector('summary').focus();
+						});
 					});
 				})();
 			</script>

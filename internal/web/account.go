@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/yaps-sh/yaps/internal/account"
 	"github.com/yaps-sh/yaps/internal/config"
@@ -78,12 +77,19 @@ func (h *Handler) SignUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.finishSignup(w, r, "", func(status int, message string) {
+		writeTemplStatus(w, r, status, templates.SignUp(message), "sign up")
+	})
+}
+
+// finishSignup takes the token of an invite or admin link, or an empty one.
+func (h *Handler) finishSignup(w http.ResponseWriter, r *http.Request, link string, retry func(status int, message string)) {
 	session, codes, err := h.accountSvc.FinishSignup(
-		r.Context(), r.PostForm.Get("challenge"), []byte(r.PostForm.Get("credential")), r.UserAgent(), h.termsVersion(),
+		r.Context(), r.PostForm.Get("challenge"), []byte(r.PostForm.Get("credential")), r.UserAgent(), h.termsVersion(), link,
 	)
 	if errors.Is(err, account.ErrRejected) {
 		slog.InfoContext(r.Context(), "sign-up refused", "err", err)
-		writeTemplStatus(w, r, http.StatusBadRequest, templates.SignUp(passkeyRejected), "sign up")
+		retry(http.StatusBadRequest, passkeyRejected)
 		return
 	}
 
@@ -127,6 +133,11 @@ func (h *Handler) SignIn(w http.ResponseWriter, r *http.Request) {
 	if errors.Is(err, account.ErrRejected) {
 		slog.InfoContext(r.Context(), "sign-in refused", "err", err)
 		writeTemplStatus(w, r, http.StatusUnauthorized, templates.SignIn(next, passkeyRejected), "sign in")
+		return
+	}
+
+	if errors.Is(err, account.ErrBlocked) {
+		writeTemplStatus(w, r, http.StatusForbidden, templates.SignIn(next, blockedMessage), "sign in")
 		return
 	}
 
@@ -182,6 +193,11 @@ func (h *Handler) Recover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if errors.Is(err, account.ErrBlocked) {
+		writeTemplStatus(w, r, http.StatusForbidden, templates.Recover(username, blockedMessage), "recover")
+		return
+	}
+
 	if err != nil {
 		h.fail(w, r, "recover account", err)
 		return
@@ -223,7 +239,7 @@ func (h *Handler) RestorePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeTemplStatus(w, r, http.StatusOK, templates.Restore(s.Account.Username, date(*s.Account.DeletionDueAt)), "restore")
+	writeTemplStatus(w, r, http.StatusOK, templates.Restore(s.Account.Username, *s.Account.DeletionDueAt), "restore")
 }
 
 func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
@@ -239,10 +255,6 @@ func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Redirect(w, r, "/pastes", http.StatusSeeOther)
-}
-
-func date(t time.Time) string {
-	return t.UTC().Format("Jan 2, 2006")
 }
 
 func (h *Handler) NotFound(w http.ResponseWriter, r *http.Request) {

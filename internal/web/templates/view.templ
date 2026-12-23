@@ -1,8 +1,6 @@
 package templates
 
 import (
-	"time"
-
 	"github.com/dustin/go-humanize"
 	"github.com/yaps-sh/yaps/internal/paste"
 )
@@ -49,7 +47,7 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice, owner *Ow
 					<p>{ plural(entry.ViewCount, "view") }</p>
 				}
 				if notice != NoticeBurned {
-					<p id="expiry" data-expires-at={ entry.ExpiresAt.UTC().Format(time.RFC3339) } title={ "Expires " + entry.ExpiresAt.UTC().Format("Jan 2, 2006 15:04 MST") }>{ timeLeft(entry.ExpiresAt, time.Now()) }</p>
+					<p>@left(entry.ExpiresAt)</p>
 				}
 			</div>
 			if owner != nil {
@@ -100,13 +98,17 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice, owner *Ow
 					</a>
 				}
 			</div>
+			if notice != NoticeBurned {
+				@moderationLinks(entry, owner)
+			}
 		</aside>
 	</main>
 	if owner != nil {
 		@ownerDialogs(entry, owner)
+		@dialogScript()
 	}
 	<template id="paste-raw">{ entry.Content }</template>
-	<script>
+	<script nonce={ templ.GetNonce(ctx) }>
         (function () {
             const chroma = document.querySelector('.chroma');
             const copyBtn = document.getElementById('copyBtn');
@@ -216,14 +218,6 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice, owner *Ow
             }
             narrow.addEventListener('change', updateCodeFocus);
             updateCodeFocus();
-
-            const expiry = document.getElementById('expiry');
-            if (expiry) {
-                const at = new Date(expiry.dataset.expiresAt);
-                if (!isNaN(at)) {
-                    expiry.title = 'Expires ' + at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-                }
-            }
         })();
 	</script>
 }
@@ -307,7 +301,29 @@ templ ownerDialogs(entry *paste.Entry, owner *Owner) {
 			</div>
 		</form>
 	</dialog>
-	<script>
+}
+
+templ moderationLinks(entry *paste.Entry, owner *Owner) {
+	if (siteFrom(ctx).Reports && owner == nil) || Admin(ctx) {
+		<div class="actions owner-actions">
+			if siteFrom(ctx).Reports && owner == nil {
+				<a href={ templ.URL("/" + entry.ID + "/report") } class="action" rel="nofollow">
+					@icon("flag")
+					<span class="label">Report</span>
+				</a>
+			}
+			if Admin(ctx) {
+				<a href={ adminPasteURL(entry.ID) } class="action">
+					@icon("shield-check")
+					<span class="label">Admin view</span>
+				</a>
+			}
+		</div>
+	}
+}
+
+templ dialogScript() {
+	<script nonce={ templ.GetNonce(ctx) }>
         (function () {
             document.querySelectorAll('[data-dialog]').forEach((button) => {
                 button.addEventListener('click', () => document.getElementById(button.dataset.dialog).showModal());

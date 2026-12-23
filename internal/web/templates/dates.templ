@@ -1,0 +1,47 @@
+package templates
+
+import "time"
+
+const (
+	dateFormat     = "Jan 2, 2006"
+	dateTimeFormat = "Jan 2, 2006 15:04 UTC"
+)
+
+func timeAgo(t, now time.Time) string {
+	since := now.Sub(t)
+	switch {
+	case since < time.Minute:
+		return "just now"
+	case since < 30*day:
+		return formatDuration(since) + " ago"
+	default:
+		return t.UTC().Format(dateFormat)
+	}
+}
+
+// The script in layout changes these to the visitor's time zone, and keeps UTC
+// for when they point at it.
+
+templ date(t time.Time) {
+	@localTime(t, "date", t.UTC().Format(dateFormat))
+}
+
+templ dateTime(t time.Time) {
+	@localTime(t, "datetime", t.UTC().Format(dateTimeFormat))
+}
+
+templ ago(t time.Time) {
+	if time.Since(t) < 30*day {
+		@localTime(t, "relative", timeAgo(t, time.Now()))
+	} else {
+		@date(t)
+	}
+}
+
+templ left(t time.Time) {
+	@localTime(t, "relative", timeLeft(t, time.Now()))
+}
+
+templ localTime(t time.Time, show, text string) {
+	<time datetime={ t.UTC().Format(time.RFC3339) } title={ t.UTC().Format(dateTimeFormat) } data-show={ show }>{ text }</time>
+}

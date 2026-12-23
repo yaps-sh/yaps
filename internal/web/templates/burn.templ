@@ -1,6 +1,8 @@
 package templates
 
-templ burnConfirm() {
+import "github.com/yaps-sh/yaps/internal/paste"
+
+templ burnConfirm(entry *paste.Entry) {
 	<meta name="robots" content="noindex, nofollow"/>
 	<main class="page">
 		<div class="prose">
@@ -16,6 +18,9 @@ templ burnConfirm() {
 				</button>
 				<a href="/">Not now</a>
 			</form>
+			if siteFrom(ctx).Reports {
+				<p class="small">Something wrong with it? <a href={ templ.URL("/" + entry.ID + "/report") } rel="nofollow">Report it</a> before you open it, because it's gone afterwards.</p>
+			}
 		</div>
 	</main>
 }

@@ -20,18 +20,30 @@ type Config struct {
 	Database DatabaseConfig `toml:"database"`
 	HTTP     HTTPConfig     `toml:"http"`
 	Accounts AccountsConfig `toml:"accounts"`
+	Alerts   AlertsConfig   `toml:"alerts"`
 	Policies PoliciesConfig `toml:"policies"`
 	Log      LogConfig      `toml:"log"`
 	Paste    PasteConfig    `toml:"paste"`
 }
 
 const (
-	SignupsOff  = "off"
-	SignupsOpen = "open"
+	SignupsOff    = "off"
+	SignupsInvite = "invite"
+	SignupsOpen   = "open"
+
+	AlertsDiscord = "discord"
+	AlertsJSON    = "json"
 )
 
 type AccountsConfig struct {
 	Signups string `toml:"signups"`
+	// NewAdminLink writes an admin link to the log even if there is an admin.
+	NewAdminLink bool `toml:"new_admin_link"`
+}
+
+type AlertsConfig struct {
+	WebhookURL string `toml:"webhook_url"`
+	Format     string `toml:"format"`
 }
 
 type PoliciesConfig struct {
@@ -64,6 +76,7 @@ type RateLimitsConfig struct {
 	Create RateLimitConfig `toml:"create"`
 	Signup RateLimitConfig `toml:"signup"`
 	Signin RateLimitConfig `toml:"signin"`
+	Report RateLimitConfig `toml:"report"`
 }
 
 // RateLimitConfig allows each client MaxRequests per Window. A MaxRequests of 0
@@ -110,10 +123,17 @@ func defaults() *Config {
 					MaxRequests: 60,
 					Window:      mustParseDuration("15m"),
 				},
+				Report: RateLimitConfig{
+					MaxRequests: 10,
+					Window:      mustParseDuration("1h"),
+				},
 			},
 		},
 		Accounts: AccountsConfig{
 			Signups: SignupsOff,
+		},
+		Alerts: AlertsConfig{
+			Format: AlertsDiscord,
 		},
 		Log: LogConfig{
 			Level: "info",
@@ -151,6 +171,7 @@ func (c *Config) Validate() error {
 		"create": c.HTTP.RateLimits.Create,
 		"signup": c.HTTP.RateLimits.Signup,
 		"signin": c.HTTP.RateLimits.Signin,
+		"report": c.HTTP.RateLimits.Report,
 	} {
 		if limit.MaxRequests < 0 {
 			return fmt.Errorf("http.ratelimits.%s.max_requests must be 0 (off) or more, got %d", name, limit.MaxRequests)
@@ -165,6 +186,10 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("http.contact_url: %w", err)
 	}
 	if err := c.validateAccounts(); err != nil {
+		return err
+	}
+
+	if err := c.Alerts.validate(); err != nil {
 		return err
 	}
 
@@ -210,13 +235,33 @@ func validateContactURL(contact string) error {
 	return fmt.Errorf("must be a link like https://example.com/contact or mailto:you@example.com, got %q", contact)
 }
 
+func (a AlertsConfig) validate() error {
+	if a.Format != AlertsDiscord && a.Format != AlertsJSON {
+		return fmt.Errorf("alerts.format must be %q or %q, got %q", AlertsDiscord, AlertsJSON, a.Format)
+	}
+
+	if a.WebhookURL == "" {
+		return nil
+	}
+
+	u, err := url.Parse(a.WebhookURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		// The URL is a secret, so it isn't in the message.
+		return errors.New("alerts.webhook_url must be a link that starts with https://")
+	}
+
+	return nil
+}
+
 func (c *Config) validateAccounts() error {
 	switch c.Accounts.Signups {
 	case SignupsOff:
 		return nil
-	case SignupsOpen:
+	case SignupsOpen, SignupsInvite:
 	default:
-		return fmt.Errorf("accounts.signups must be %q or %q, got %q", SignupsOpen, SignupsOff, c.Accounts.Signups)
+		return fmt.Errorf(
+			"accounts.signups must be %q, %q or %q, got %q", SignupsOpen, SignupsInvite, SignupsOff, c.Accounts.Signups,
+		)
 	}
 
 	if err := c.PasskeySupport(); err != nil {

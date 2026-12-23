@@ -13,6 +13,7 @@ import (
 	"github.com/yaps-sh/yaps/internal/build"
 	"github.com/yaps-sh/yaps/internal/config"
 	"github.com/yaps-sh/yaps/internal/database"
+	"github.com/yaps-sh/yaps/internal/moderation"
 	"github.com/yaps-sh/yaps/internal/ogimage"
 	"github.com/yaps-sh/yaps/internal/paste"
 )
@@ -41,7 +42,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 		t.Fatalf("og cache: %v", err)
 	}
 
-	h := NewHandler(paste.New(db), nil, nil, cfg, build.Current(), "", og)
+	h := NewHandler(paste.New(db), nil, moderation.New(db, []byte("key"), nil, nil), nil, cfg, build.Current(), "", og)
 	srv := httptest.NewServer(h.Router("", db.Ping))
 	t.Cleanup(srv.Close)
 	return srv

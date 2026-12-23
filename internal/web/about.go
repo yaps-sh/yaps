@@ -27,7 +27,7 @@ func (h *Handler) renderAbout() string {
 	f := aboutFields{
 		Site:      h.cfg.SiteName(),
 		Contact:   h.cfg.HTTP.ContactURL,
-		Accounts:  h.accountSvc != nil,
+		Accounts:  h.accountsInUse(),
 		Policies:  h.policies != nil,
 		Anonymous: h.anonymous.limits(),
 		Account:   h.authenticated.limits(),

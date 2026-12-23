@@ -10,13 +10,16 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/yaps-sh/yaps/internal/account"
+	"github.com/yaps-sh/yaps/internal/alert"
 	"github.com/yaps-sh/yaps/internal/build"
 	"github.com/yaps-sh/yaps/internal/config"
 	"github.com/yaps-sh/yaps/internal/database"
+	"github.com/yaps-sh/yaps/internal/moderation"
 	"github.com/yaps-sh/yaps/internal/ogimage"
 	"github.com/yaps-sh/yaps/internal/paste"
 	"github.com/yaps-sh/yaps/internal/policy"
@@ -86,7 +89,10 @@ func run() error {
 		"http.ratelimits.signup.window", cfg.HTTP.RateLimits.Signup.Window,
 		"http.ratelimits.signin.max_requests", cfg.HTTP.RateLimits.Signin.MaxRequests,
 		"http.ratelimits.signin.window", cfg.HTTP.RateLimits.Signin.Window,
+		"http.ratelimits.report.max_requests", cfg.HTTP.RateLimits.Report.MaxRequests,
+		"http.ratelimits.report.window", cfg.HTTP.RateLimits.Report.Window,
 		"accounts.signups", cfg.Accounts.Signups,
+		"alerts.enabled", cfg.Alerts.WebhookURL != "",
 		"policies.enabled", cfg.Policies.Enabled,
 		"policies.effective_date", cfg.Policies.EffectiveDate,
 		"paste.id_length", cfg.Paste.IDLength,
@@ -164,16 +170,23 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("set up accounts: %w", err)
 	}
+
+	moderationSvc, err := newModeration(ctx, db, cfg, deleteImages)
+	if err != nil {
+		return fmt.Errorf("set up moderation: %w", err)
+	}
+
+	go moderationSvc.RunSweeper(ctx)
 	go account.RunSweeper(ctx, db, deleteImages)
 
 	var policies *policy.Policies
 	if cfg.Policies.Enabled {
-		if policies, err = policy.New(cfg, accountSvc != nil); err != nil {
+		if policies, err = policy.New(cfg, accountSvc != nil && (cfg.Accounts.Signups != config.SignupsOff || accountSvc.InUse())); err != nil {
 			return fmt.Errorf("set up policies: %w", err)
 		}
 	}
 
-	webHandler := web.NewHandler(pasteSvc, accountSvc, policies, cfg, bld, latestVersion, ogCache)
+	webHandler := web.NewHandler(pasteSvc, accountSvc, moderationSvc, policies, cfg, bld, latestVersion, ogCache)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTP.ListenAddr,
@@ -213,22 +226,46 @@ func run() error {
 	return nil
 }
 
-// newAccounts returns nil when nobody can have an account. People who already
-// have one can still sign in when sign-ups are off.
+// newAccounts returns nil when nobody can sign in. While there is no admin, it
+// logs a link to become one.
 func newAccounts(ctx context.Context, db *database.Database, cfg *config.Config) (*account.Service, error) {
-	if cfg.Accounts.Signups != config.SignupsOpen {
-		exist, err := account.Exist(ctx, db)
-		if err != nil || !exist {
-			return nil, err
-		}
-
-		if err := cfg.PasskeySupport(); err != nil {
-			slog.Warn("nobody can sign in, because passkeys don't work on this http.base_url", "err", err)
-			return nil, nil
-		}
+	if err := cfg.PasskeySupport(); err != nil {
+		slog.Warn("nobody can sign in or become an admin, because passkeys don't work on this http.base_url", "err", err)
+		return nil, nil
 	}
 
-	return account.New(db, cfg.HTTP.BaseURL, cfg.SiteName())
+	svc, err := account.New(ctx, db, cfg.HTTP.BaseURL, cfg.SiteName())
+	if err != nil {
+		return nil, err
+	}
+
+	token, err := svc.NewAdminLink(ctx, cfg.Accounts.NewAdminLink)
+	if err != nil {
+		return nil, err
+	}
+
+	if token != "" {
+		slog.Info("open this link to become an admin. It works once, for an hour", "link", cfg.HTTP.BaseURL+"/link/"+token)
+	}
+
+	return svc, nil
+}
+
+func newModeration(
+	ctx context.Context, db *database.Database, cfg *config.Config, deleteImages func(id string),
+) (*moderation.Service, error) {
+	key, err := moderation.LoadKey(filepath.Join(filepath.Dir(cfg.Database.Path), "app.key"))
+	if err != nil {
+		return nil, err
+	}
+
+	if cfg.Alerts.WebhookURL == "" {
+		return moderation.New(db, key, nil, deleteImages), nil
+	}
+
+	alerts := alert.New(cfg.Alerts, cfg.HTTP.BaseURL)
+	go alerts.Run(ctx)
+	return moderation.New(db, key, alerts, deleteImages), nil
 }
 
 func closeWithTimeout(name string, close func(ctx context.Context) error) {

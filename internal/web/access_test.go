@@ -17,13 +17,16 @@ import (
 	"github.com/yaps-sh/yaps/internal/build"
 	"github.com/yaps-sh/yaps/internal/config"
 	"github.com/yaps-sh/yaps/internal/database"
+	"github.com/yaps-sh/yaps/internal/moderation"
 	"github.com/yaps-sh/yaps/internal/ogimage"
 	"github.com/yaps-sh/yaps/internal/paste"
 )
 
 type instance struct {
-	db      *database.Database
-	handler http.Handler
+	db         *database.Database
+	handler    http.Handler
+	accountSvc *account.Service
+	cfg        *config.Config
 }
 
 func newInstance(t *testing.T) *instance {
@@ -48,15 +51,18 @@ func newInstance(t *testing.T) *instance {
 		t.Fatal(err)
 	}
 
-	accountSvc, err := account.New(db, cfg.HTTP.BaseURL, cfg.SiteName())
+	accountSvc, err := account.New(t.Context(), db, cfg.HTTP.BaseURL, cfg.SiteName())
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	handler := NewHandler(paste.New(db), accountSvc, nil, cfg, build.Current(), "", og).Router("", db.Ping)
+	moderationSvc := moderation.New(db, []byte("key"), nil, func(string) {})
+	handler := NewHandler(paste.New(db), accountSvc, moderationSvc, nil, cfg, build.Current(), "", og).Router("", db.Ping)
 	return &instance{
-		db:      db,
-		handler: handler,
+		db:         db,
+		handler:    handler,
+		accountSvc: accountSvc,
+		cfg:        cfg,
 	}
 }
 

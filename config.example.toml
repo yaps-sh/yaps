@@ -19,7 +19,7 @@ base_url = "http://localhost:3000"
 #contact_url = "mailto:you@example.com"
 
 # The header your reverse proxy puts the visitor's IP in. Leave it unset if nothing is in front of YAPS. If there is a
-# proxy and this isn't set, every visitor shares one rate limit. Only use a header that the proxy always overwrites,
+# proxy and this isn't set, every visitor shares one rate limit, and banning one bans everyone. Only use a header that the proxy always overwrites,
 # because visitors can send their own.
 # Example:
 #  - Cloudflare: CF-Connecting-IP
@@ -41,11 +41,30 @@ window = "1h"
 max_requests = 60
 window = "15m"
 
+# How many pastes each person can report per window. Counted per account for people who are signed in, and per IP for
+# everyone else.
+[http.ratelimits.report]
+max_requests = 10
+window = "1h"
+
 [accounts]
-# Who can create an account: "open" for anyone, "off" for nobody. Accounts use passkeys, which only work on a domain with
-# HTTPS (or on localhost), and stop working if the domain in base_url changes. People who already have an account can
-# still sign in when this is off.
+# Who can create an account: "open" for anyone, "invite" for people an admin sent an invite, "off" for nobody. Accounts
+# use passkeys, which only work on a domain with HTTPS (or on localhost), and stop working if the domain in base_url
+# changes. People who already have an account can still sign in when this is off.
 signups = "off"
+
+# While there is no admin, YAPS writes a link in the log when it starts. Whoever opens it first becomes an admin. Turn
+# this on to get a new link even though there is an admin, for example when the only one can't sign in anymore. Turn it
+# off again afterwards.
+new_admin_link = false
+
+# Get a message when someone reports a paste. It has the reason, the paste's ID and a link to the dashboard, but never
+# what the paste says.
+[alerts]
+# Treat this address like a password. Alerts are off when it's not set.
+#webhook_url = "https://discord.com/api/webhooks/..."
+# "discord" for a Discord webhook, "json" for anything else.
+format = "discord"
 
 # The terms of service (/terms) and privacy policy (/privacy). YAPS ships with a template for each and fills it in from
 # these settings and the ones above. The templates are a starting point and not legal advice: you are responsible for your
