@@ -196,7 +196,35 @@ func (h *Handler) AdminPastes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeTempl(w, r, templates.AdminPastes(pastes, filter, pageNumber(r), more), "all pastes")
+	data := templates.PastesData{
+		Pastes: pastes,
+		Filter: filter,
+		Page:   pageNumber(r),
+		More:   more,
+	}
+
+	if id := q.Get("open"); id != "" {
+		p, err := h.moderationSvc.Paste(r.Context(), id)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			h.fail(w, r, "load paste", err)
+			return
+		}
+
+		if err == nil {
+			if !h.mayOpen(w, r, p) {
+				return
+			}
+
+			data.Open = p
+			data.Highlighted, err = highlight(p.Entry.DetectedLanguage, "", p.Entry.Content)
+			if err != nil {
+				h.fail(w, r, "highlight paste", err)
+				return
+			}
+		}
+	}
+
+	writeTempl(w, r, templates.AdminPastes(data), "all pastes")
 }
 
 func (h *Handler) ChangePastes(w http.ResponseWriter, r *http.Request) {
@@ -223,6 +251,21 @@ func (h *Handler) ChangePastes(w http.ResponseWriter, r *http.Request) {
 	h.done(w, r, next, err)
 }
 
+// mayOpen answers the request itself when it returns false.
+func (h *Handler) mayOpen(w http.ResponseWriter, r *http.Request, p *moderation.Paste) bool {
+	if p.Locked() && !sessionOf(r).Confirmed() {
+		redirectToAsk(w, r, "/confirm")
+		return false
+	}
+
+	if err := h.moderationSvc.LogOpened(r.Context(), actor(r), p); err != nil {
+		h.fail(w, r, "log an opened paste", err)
+		return false
+	}
+
+	return true
+}
+
 func (h *Handler) AdminPaste(w http.ResponseWriter, r *http.Request) {
 	p, err := h.moderationSvc.Paste(r.Context(), chi.URLParam(r, "id"))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -235,13 +278,7 @@ func (h *Handler) AdminPaste(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if p.Locked() && !sessionOf(r).Confirmed() {
-		redirectToAsk(w, r, "/confirm")
-		return
-	}
-
-	if err := h.moderationSvc.LogOpened(r.Context(), actor(r), p); err != nil {
-		h.fail(w, r, "log an opened paste", err)
+	if !h.mayOpen(w, r, p) {
 		return
 	}
 
@@ -262,7 +299,7 @@ func (h *Handler) AdminPaste(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) KeepEvidence(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	h.done(w, r, "/admin/reports", h.moderationSvc.KeepEvidence(r.Context(), actor(r), id))
+	h.done(w, r, localPath(r.PostForm.Get("next"), "/admin/reports"), h.moderationSvc.KeepEvidence(r.Context(), actor(r), id))
 }
 
 func (h *Handler) RenamePaste(w http.ResponseWriter, r *http.Request) {
@@ -278,7 +315,7 @@ func (h *Handler) RenamePaste(w http.ResponseWriter, r *http.Request) {
 		h.dropImages(r, id)
 	}
 
-	h.done(w, r, "/admin/pastes/"+id, err)
+	h.done(w, r, localPath(r.PostForm.Get("next"), "/admin/pastes/"+id), err)
 }
 
 func (h *Handler) CloseReports(w http.ResponseWriter, r *http.Request) {
@@ -306,7 +343,7 @@ func (h *Handler) CloseReports(w http.ResponseWriter, r *http.Request) {
 		next = "/admin/reports"
 	}
 
-	h.done(w, r, next, err)
+	h.done(w, r, localPath(r.PostForm.Get("next"), next), err)
 }
 
 func (h *Handler) Accounts(w http.ResponseWriter, r *http.Request) {
