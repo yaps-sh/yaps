@@ -14,6 +14,7 @@ import (
 const accountReports = 20
 
 type Report struct {
+	ID        int64
 	PasteID   string
 	PasteName string
 	Reason    string
@@ -287,6 +288,7 @@ func reportsFromRows(rows []sqlc.Report, err error) ([]Report, error) {
 
 func reportFromRow(row sqlc.Report) (Report, error) {
 	r := Report{
+		ID:         row.ID,
 		PasteID:    row.PasteID,
 		PasteName:  row.PasteName,
 		Reason:     row.Reason,

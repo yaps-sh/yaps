@@ -53,6 +53,12 @@ SET hidden_reason = @reason,
 WHERE id = @id
   AND evidence_until IS NULL;
 
+-- name: RenamePaste :execrows
+UPDATE paste
+SET filename = @filename
+WHERE id = @id
+  AND evidence_until IS NULL;
+
 -- name: HideReportedPaste :execrows
 UPDATE paste
 SET hidden_reason = 'child_safety'
@@ -109,6 +115,14 @@ UPDATE report
 SET closed_at = @now,
     outcome   = @outcome
 WHERE paste_id = @paste_id
+  AND closed_at IS NULL;
+
+-- name: CloseReport :execrows
+UPDATE report
+SET closed_at = @now,
+    outcome   = @outcome
+WHERE id = @id
+  AND paste_id = @paste_id
   AND closed_at IS NULL;
 
 -- name: ListReportedPastes :many

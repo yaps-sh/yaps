@@ -34,6 +34,8 @@ func (h *Handler) adminRoutes(r chi.Router) {
 	r.Post("/pastes", h.ChangePastes)
 	r.Get("/pastes/{id}", h.AdminPaste)
 	r.Post("/pastes/{id}/evidence", h.KeepEvidence)
+	r.Post("/pastes/{id}/rename", h.RenamePaste)
+	r.Post("/pastes/{id}/reports", h.CloseReports)
 
 	r.Get("/accounts", h.Accounts)
 	r.Post("/invites", h.NewInvite)
@@ -255,6 +257,50 @@ func (h *Handler) AdminPaste(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) KeepEvidence(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	h.done(w, r, "/admin/reports", h.moderationSvc.KeepEvidence(r.Context(), actor(r), id))
+}
+
+func (h *Handler) RenamePaste(w http.ResponseWriter, r *http.Request) {
+	filename, ok := h.filename(r)
+	if !ok {
+		http.Error(w, "invalid filename", http.StatusBadRequest)
+		return
+	}
+
+	id := chi.URLParam(r, "id")
+	err := h.moderationSvc.Rename(r.Context(), actor(r), id, filename)
+	if err == nil {
+		h.dropImages(r, id)
+	}
+
+	h.done(w, r, "/admin/pastes/"+id, err)
+}
+
+func (h *Handler) CloseReports(w http.ResponseWriter, r *http.Request) {
+	action := r.PostForm.Get("action")
+	if action != "resolve" && action != "dismiss" {
+		http.Error(w, "invalid form", http.StatusBadRequest)
+		return
+	}
+
+	var reports []int64
+	for _, value := range r.PostForm["report"] {
+		report, err := strconv.ParseInt(value, 10, 64)
+		if err != nil {
+			http.Error(w, "invalid form", http.StatusBadRequest)
+			return
+		}
+
+		reports = append(reports, report)
+	}
+
+	id := chi.URLParam(r, "id")
+	done, err := h.moderationSvc.CloseReports(r.Context(), actor(r), id, reports, action == "resolve")
+	next := "/admin/pastes/" + id
+	if done {
+		next = "/admin/reports"
+	}
+
+	h.done(w, r, next, err)
 }
 
 func (h *Handler) Accounts(w http.ResponseWriter, r *http.Request) {

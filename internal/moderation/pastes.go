@@ -15,6 +15,7 @@ const (
 	outcomeHidden    = "hidden"
 	outcomeRemoved   = "removed"
 	outcomeEvidence  = "evidence"
+	outcomeResolved  = "resolved"
 
 	evidenceMemory = 365 * day
 	accountPastes  = 5
@@ -292,6 +293,73 @@ func (s *Service) Delete(ctx context.Context, actor string, ids []string, reason
 
 		return []string{p.ID}, q.DeletePasteByID(ctx, p.ID)
 	})
+}
+
+// Rename changes the filename, which is nil for an untitled paste.
+func (s *Service) Rename(ctx context.Context, actor, id string, filename *string) error {
+	return s.each(ctx, []string{id}, func(q *sqlc.Queries, p sqlc.Paste) ([]string, error) {
+		_, err := q.RenamePaste(ctx, sqlc.RenamePasteParams{
+			ID:       p.ID,
+			Filename: filename,
+		})
+		if err != nil {
+			return nil, err
+		}
+
+		return nil, addLog(ctx, q, actor, "Renamed a paste", name(p), p.ID)
+	})
+}
+
+// CloseReports resolves or dismisses some of a paste's reports, and leaves the
+// paste as it is. It returns true when the paste needs nothing more. If its
+// author deleted it in the meantime, it is deleted with the last report.
+func (s *Service) CloseReports(ctx context.Context, actor, id string, reports []int64, resolved bool) (bool, error) {
+	outcome, action := outcomeDismissed, "Dismissed reports about a paste"
+	if resolved {
+		outcome, action = outcomeResolved, "Resolved reports about a paste"
+	}
+
+	done := false
+	err := s.each(ctx, []string{id}, func(q *sqlc.Queries, p sqlc.Paste) ([]string, error) {
+		now := formatTime(time.Now())
+		var closed int64
+		for _, report := range reports {
+			n, err := q.CloseReport(ctx, sqlc.CloseReportParams{
+				ID:      report,
+				PasteID: p.ID,
+				Outcome: &outcome,
+				Now:     &now,
+			})
+			if err != nil {
+				return nil, err
+			}
+
+			closed += n
+		}
+
+		if closed == 0 {
+			return nil, nil
+		}
+
+		if err := addLog(ctx, q, actor, action, name(p), p.ID); err != nil {
+			return nil, err
+		}
+
+		open, err := q.CountOpenReports(ctx, p.ID)
+		if err != nil || open > 0 {
+			return nil, err
+		}
+
+		if p.RemovedAt != nil {
+			done = true
+			return []string{p.ID}, q.DeletePasteByID(ctx, p.ID)
+		}
+
+		done = p.HiddenReason == nil
+		return nil, nil
+	})
+
+	return done, err
 }
 
 // KeepEvidence takes a paste away from everyone but admins, and keeps it for as
