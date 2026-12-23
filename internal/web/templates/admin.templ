@@ -505,7 +505,7 @@ templ AdminPastes(d PastesData) {
 			@adminPager("/admin/pastes", filterQuery(d.Filter), d.Page, d.More)
 		} else {
 			<div class={ "review", templ.KV("has-open", d.Open != nil) }>
-				<div class="review-list stack" id="review-list">
+				<div class="review-list stack" id="review-list" data-page={ d.url("") }>
 					@pasteList(d)
 					@adminPager("/admin/pastes", filterQuery(d.Filter), d.Page, d.More)
 				</div>
@@ -576,16 +576,21 @@ templ reviewScript() {
 			}
 			rows.forEach((row) => row.classList.toggle('opened', opened.includes(row.dataset.id)));
 
-			const url = new URL(location.href);
-			url.searchParams.delete('open');
-			const page = url.search;
-			const saved = read(sessionStorage, 'paste-list', {});
-			if (saved.page === page) {
+			// On narrow screens the whole page scrolls, and an open paste hides the list.
+			const main = document.querySelector('main');
+			const visible = () => list.clientHeight > 0;
+			const page = list.dataset.page;
+			let saved = read(sessionStorage, 'paste-list', {});
+			if (saved.page !== page) saved = {};
+			if (saved.page) {
 				form.querySelectorAll('[name=id]:not(:disabled)').forEach((box) => { box.checked = saved.selected.includes(box.value); });
 				form.dispatchEvent(new Event('change'));
-				list.scrollTop = saved.top;
+				if (visible()) {
+					list.scrollTop = saved.list;
+					main.scrollTop = saved.main;
+				}
 			}
-			const last = current ?? rows.find((row) => saved.page === page && row.dataset.id === saved.open);
+			const last = current ?? rows.find((row) => row.dataset.id === saved.open);
 			last?.scrollIntoView({ block: 'nearest' });
 
 			let sent = false;
@@ -593,7 +598,8 @@ templ reviewScript() {
 			window.addEventListener('pagehide', () => {
 				write(sessionStorage, 'paste-list', {
 					page,
-					top: list.scrollTop,
+					list: visible() ? list.scrollTop : saved.list,
+					main: visible() ? main.scrollTop : saved.main,
 					open: last?.dataset.id,
 					selected: sent ? [] : [...form.querySelectorAll('[name=id]:checked')].map((box) => box.value),
 				});
