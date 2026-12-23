@@ -17,9 +17,10 @@ const (
 	changelogDescription = "What changed in each release of YAPS."
 )
 
-templ Index(baseURL string, maxExpiry time.Duration) {
+// Index is the editor, filled with the paste to duplicate if there is one.
+templ Index(baseURL string, maxExpiry time.Duration, from *paste.Entry) {
 	@layout(siteName(ctx), indexHead(baseURL)) {
-		@index(PrimaryLanguages(), AllLanguages(), ExpiryOptions(maxExpiry))
+		@index(PrimaryLanguages(), AllLanguages(), ExpiryOptions(maxExpiry), from)
 	}
 }
 

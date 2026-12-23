@@ -69,7 +69,7 @@ func TestAppCSS(t *testing.T) {
 func TestLayoutHasNoExternalFonts(t *testing.T) {
 	var sb strings.Builder
 	ctx := templates.WithSite(context.Background(), templates.Site{Name: "paste.example.com"})
-	if err := templates.Index("https://paste.example.com", 24*time.Hour).Render(ctx, &sb); err != nil {
+	if err := templates.Index("https://paste.example.com", 24*time.Hour, nil).Render(ctx, &sb); err != nil {
 		t.Fatalf("render: %v", err)
 	}
 	html := sb.String()
