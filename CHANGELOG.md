@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0](https://github.com/yaps-sh/yaps/compare/v0.9.0...v0.10.0) (2026-12-23)
+
+
+### Features
+
+* add accounts, private pastes and policy pages ([#55](https://github.com/yaps-sh/yaps/issues/55)) ([79a28fa](https://github.com/yaps-sh/yaps/commit/79a28fad21ad33cc14875cba798795a1cabbbe54))
+* add moderation and an admin dashboard ([#57](https://github.com/yaps-sh/yaps/issues/57)) ([e7ea1d2](https://github.com/yaps-sh/yaps/commit/e7ea1d2456c5d59f6f3a53635a88fdb293b92eda))
+
 ## [0.9.0](https://github.com/yaps-sh/yaps/compare/v0.8.0...v0.9.0) (2026-12-22)
 
 
