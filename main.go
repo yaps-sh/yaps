@@ -106,11 +106,12 @@ func run() error {
 	defer stop()
 
 	var latestVersion string
+	var outdated bool
 	if !build.IsDev() {
 		checkCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
-		latest, outdated, err := build.CheckLatest(checkCtx, http.DefaultClient, githubOwner, githubRepo, bld)
+		latest, newer, err := build.CheckLatest(checkCtx, http.DefaultClient, githubOwner, githubRepo, bld)
 		cancel()
-		latestVersion = latest
+		latestVersion, outdated = latest, newer
 		switch {
 		case err != nil:
 			// The update check is informational only. A failure here (no outbound network,
@@ -190,7 +191,7 @@ func run() error {
 		}
 	}
 
-	webHandler := web.NewHandler(pasteSvc, accountSvc, moderationSvc, policies, cfg, bld, latestVersion, ogCache)
+	webHandler := web.NewHandler(pasteSvc, accountSvc, moderationSvc, policies, cfg, bld, latestVersion, outdated, ogCache)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTP.ListenAddr,
