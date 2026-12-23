@@ -28,6 +28,10 @@ CREATE TABLE link
 ALTER TABLE paste
     ADD COLUMN hidden_reason text;
 
+-- What an admin wrote for the author, when no reason fits.
+ALTER TABLE paste
+    ADD COLUMN hidden_note text NOT NULL DEFAULT '';
+
 -- An admin checked this paste and showed it again, so a report doesn't hide it anymore.
 ALTER TABLE paste
     ADD COLUMN reviewed integer NOT NULL DEFAULT 0;
@@ -65,7 +69,7 @@ CREATE TABLE report
     visitor     text,
     created_at  text NOT NULL,
     closed_at   text,
-    outcome     text CHECK (outcome IN ('dismissed', 'removed', 'evidence'))
+    outcome     text CHECK (outcome IN ('dismissed', 'resolved', 'hidden', 'removed', 'evidence'))
 );
 
 CREATE INDEX report_paste_id_idx ON report (paste_id);
@@ -139,6 +143,8 @@ ALTER TABLE paste
     DROP COLUMN removed_at;
 ALTER TABLE paste
     DROP COLUMN reviewed;
+ALTER TABLE paste
+    DROP COLUMN hidden_note;
 ALTER TABLE paste
     DROP COLUMN hidden_reason;
 DROP TABLE link;
