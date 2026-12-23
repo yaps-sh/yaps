@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"html"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -186,6 +187,14 @@ func wantMissingImage(t *testing.T, b *browser, id string) {
 	t.Helper()
 	missing := b.get("/neverexisted/og.png")
 	wantStatus(t, "image of a missing paste", missing, http.StatusOK)
+	if missing.Header().Get("Content-Type") != "image/png" || missing.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("headers of a missing paste's image: %v", missing.Header())
+	}
+
+	if _, err := png.Decode(bytes.NewReader(missing.Body.Bytes())); err != nil {
+		t.Errorf("the image of a missing paste is broken: %v", err)
+	}
+
 	if w := b.get("/" + id + "/og.png"); w.Code != missing.Code || !bytes.Equal(w.Body.Bytes(), missing.Body.Bytes()) {
 		t.Errorf("the image of %s doesn't look like a missing paste's: status %d", id, w.Code)
 	}
