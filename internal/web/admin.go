@@ -141,7 +141,7 @@ func (h *Handler) Overview(w http.ResponseWriter, r *http.Request) {
 		data.CreateLimit = strconv.Itoa(limit.MaxRequests) + " per " + strings.TrimSuffix(strings.TrimSuffix(time.Duration(limit.Window).String(), "0s"), "0m")
 	}
 
-	if h.latestVersion != h.buildInfo.Version {
+	if h.outdated {
 		data.Latest = h.latestVersion
 	}
 

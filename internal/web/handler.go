@@ -34,6 +34,7 @@ type Handler struct {
 	cfg           *config.Config
 	buildInfo     build.Info
 	latestVersion string
+	outdated      bool
 	ogCache       *ogimage.Cache
 	owners        *ownerSigner
 	about         string
@@ -98,7 +99,7 @@ type ErrorResponse struct {
 
 func NewHandler(
 	pasteSvc *paste.Paste, accountSvc *account.Service, moderationSvc *moderation.Service, policies *policy.Policies,
-	cfg *config.Config, bld build.Info, latestVersion string, ogCache *ogimage.Cache,
+	cfg *config.Config, bld build.Info, latestVersion string, outdated bool, ogCache *ogimage.Cache,
 ) *Handler {
 	h := &Handler{
 		pasteSvc:      pasteSvc,
@@ -110,6 +111,7 @@ func NewHandler(
 		cfg:           cfg,
 		buildInfo:     bld,
 		latestVersion: latestVersion,
+		outdated:      outdated,
 		ogCache:       ogCache,
 		owners:        newOwnerSigner(),
 		startedAt:     time.Now(),

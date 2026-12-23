@@ -38,7 +38,7 @@ func (h *Handler) renderAbout() string {
 		f.Commit = c[:min(len(c), 7)]
 	}
 
-	if h.latestVersion != h.buildInfo.Version {
+	if h.outdated {
 		f.Latest = h.latestVersion
 	}
 

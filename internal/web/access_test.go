@@ -59,7 +59,7 @@ func newInstance(t *testing.T) *instance {
 	}
 
 	moderationSvc := moderation.New(db, []byte("key"), nil, func(string) {})
-	handler := NewHandler(paste.New(db), accountSvc, moderationSvc, nil, cfg, build.Current(), "", og).Router("", db.Ping)
+	handler := NewHandler(paste.New(db), accountSvc, moderationSvc, nil, cfg, build.Current(), "", false, og).Router("", db.Ping)
 	return &instance{
 		db:         db,
 		handler:    handler,
