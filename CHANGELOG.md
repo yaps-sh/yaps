@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.11.0](https://github.com/yaps-sh/yaps/compare/v0.10.0...v0.11.0) (2026-12-23)
+
+
+### Features
+
+* add the YAPS logo as the favicon ([#60](https://github.com/yaps-sh/yaps/issues/60)) ([1e8ef3a](https://github.com/yaps-sh/yaps/commit/1e8ef3a98a848f6f6fa3b9d4e998d8f571e37f2e))
+* clean up leftover preview images at startup ([#59](https://github.com/yaps-sh/yaps/issues/59)) ([a3a27ce](https://github.com/yaps-sh/yaps/commit/a3a27ce2810e0b869f34aa830e79b43c750a2072))
+* duplicate a paste into the editor ([#62](https://github.com/yaps-sh/yaps/issues/62)) ([e80cdfe](https://github.com/yaps-sh/yaps/commit/e80cdfe1e334f80c4df7be73bed5677a8e7d153d))
+* show a generic embed for pastes that are gone ([#61](https://github.com/yaps-sh/yaps/issues/61)) ([f2785ee](https://github.com/yaps-sh/yaps/commit/f2785ee54c9e27323913f773c6b329e13b83b847))
+
+
+### Bug Fixes
+
+* store preview images next to the database ([#58](https://github.com/yaps-sh/yaps/issues/58)) ([7286b87](https://github.com/yaps-sh/yaps/commit/7286b874e88e220cf0ac53bcd7c4a381972bf605))
+
 ## [0.10.0](https://github.com/yaps-sh/yaps/compare/v0.9.0...v0.10.0) (2026-12-23)
 
 
