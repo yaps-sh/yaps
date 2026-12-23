@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/httprate"
 	"github.com/yaps-sh/yaps/internal/web/templates"
@@ -17,24 +18,12 @@ import (
 // RateLimit allows each client maxRequests per window and refuses the rest with
 // a 429. Counts are kept in memory, so they reset when the process restarts.
 func RateLimit(maxRequests int, window time.Duration, message string) func(http.Handler) http.Handler {
-	if maxRequests <= 0 {
-		return func(next http.Handler) http.Handler {
-			return next
-		}
-	}
-
 	return limitBy(maxRequests, window, message, addressKey())
 }
 
 // reporterLimit counts per account for people who are signed in, so changing
 // networks doesn't help.
 func reporterLimit(maxRequests int, window time.Duration, message string) func(http.Handler) http.Handler {
-	if maxRequests <= 0 {
-		return func(next http.Handler) http.Handler {
-			return next
-		}
-	}
-
 	address := addressKey()
 	return limitBy(
 		maxRequests, window, message, func(r *http.Request) (string, error) {
@@ -61,11 +50,17 @@ func addressKey() httprate.KeyFunc {
 }
 
 func limitBy(maxRequests int, window time.Duration, message string, key httprate.KeyFunc) func(http.Handler) http.Handler {
+	if maxRequests <= 0 {
+		return func(next http.Handler) http.Handler {
+			return next
+		}
+	}
+
 	return httprate.LimitBy(
 		maxRequests, window, key,
 		httprate.WithLimitHandler(
 			func(w http.ResponseWriter, r *http.Request) {
-				slog.DebugContext(r.Context(), "rate limit exceeded", "path", r.URL.Path)
+				slog.DebugContext(r.Context(), "rate limit exceeded", "route", chi.RouteContext(r.Context()).RoutePattern())
 				if !strings.HasPrefix(r.URL.Path, "/api/") && !strings.HasSuffix(r.URL.Path, "/options") {
 					writeTemplStatus(w, r, http.StatusTooManyRequests, templates.Message("Too many attempts", message), "rate limit")
 					return

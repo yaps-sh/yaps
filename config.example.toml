@@ -19,7 +19,7 @@ base_url = "http://localhost:3000"
 #contact_url = "mailto:you@example.com"
 
 # The header your reverse proxy puts the visitor's IP in. Leave it unset if nothing is in front of YAPS. If there is a
-# proxy and this isn't set, every visitor shares one rate limit. Only use a header that the proxy always overwrites,
+# proxy and this isn't set, every visitor shares one rate limit, and banning one bans everyone. Only use a header that the proxy always overwrites,
 # because visitors can send their own.
 # Example:
 #  - Cloudflare: CF-Connecting-IP
@@ -48,9 +48,9 @@ max_requests = 10
 window = "1h"
 
 [accounts]
-# Who can create an account: "open" for anyone, "invite" for people an admin sent an invite, "off" for nobody. Accounts use passkeys, which only work on a domain with
-# HTTPS (or on localhost), and stop working if the domain in base_url changes. People who already have an account can
-# still sign in when this is off.
+# Who can create an account: "open" for anyone, "invite" for people an admin sent an invite, "off" for nobody. Accounts
+# use passkeys, which only work on a domain with HTTPS (or on localhost), and stop working if the domain in base_url
+# changes. People who already have an account can still sign in when this is off.
 signups = "off"
 
 # While there is no admin, YAPS writes a link in the log when it starts. Whoever opens it first becomes an admin. Turn

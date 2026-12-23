@@ -1111,6 +1111,10 @@ select.input,
   margin-top: 12px;
 }
 
+.part > #bulk {
+  max-width: none;
+}
+
 .part .rows a:hover {
   text-decoration: underline;
   text-underline-offset: 3px;

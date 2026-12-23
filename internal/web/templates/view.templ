@@ -108,7 +108,7 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice, owner *Ow
 		@dialogScript()
 	}
 	<template id="paste-raw">{ entry.Content }</template>
-	<script>
+	<script nonce={ templ.GetNonce(ctx) }>
         (function () {
             const chroma = document.querySelector('.chroma');
             const copyBtn = document.getElementById('copyBtn');
@@ -323,7 +323,7 @@ templ moderationLinks(entry *paste.Entry, owner *Owner) {
 }
 
 templ dialogScript() {
-	<script>
+	<script nonce={ templ.GetNonce(ctx) }>
         (function () {
             document.querySelectorAll('[data-dialog]').forEach((button) => {
                 button.addEventListener('click', () => document.getElementById(button.dataset.dialog).showModal());

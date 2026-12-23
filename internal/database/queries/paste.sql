@@ -57,11 +57,13 @@ SET view_count = view_count + @count
 WHERE id = @id;
 
 -- name: OwnsPaste :one
+-- A paste hidden for child safety looks gone to its author, who can't delete it either.
 SELECT count(*)
 FROM paste
 WHERE id = @id
   AND account_id = @account_id
-  AND removed_at IS NULL;
+  AND removed_at IS NULL
+  AND coalesce(hidden_reason, '') != 'child_safety';
 
 -- name: EditPaste :execrows
 UPDATE paste

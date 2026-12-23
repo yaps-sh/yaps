@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/yaps-sh/yaps/internal/account"
+	"github.com/yaps-sh/yaps/internal/config"
 	"github.com/yaps-sh/yaps/internal/web/templates"
 )
 
@@ -38,7 +39,7 @@ func (h *Handler) linkPage(w http.ResponseWriter, r *http.Request, status int, m
 
 // link answers the request itself when it returns nil.
 func (h *Handler) link(w http.ResponseWriter, r *http.Request) *account.Link {
-	link, err := h.accountSvc.Link(r.Context(), chi.URLParam(r, "token"))
+	link, err := h.loadLink(r)
 	if errors.Is(err, account.ErrRejected) {
 		writeTemplStatus(
 			w, r, http.StatusNotFound,
@@ -56,8 +57,18 @@ func (h *Handler) link(w http.ResponseWriter, r *http.Request) *account.Link {
 	return link
 }
 
-func (h *Handler) LinkOptions(w http.ResponseWriter, r *http.Request) {
+// loadLink rejects invites while sign-ups are off.
+func (h *Handler) loadLink(r *http.Request) (*account.Link, error) {
 	link, err := h.accountSvc.Link(r.Context(), chi.URLParam(r, "token"))
+	if err == nil && link.Kind == account.LinkInvite && h.cfg.Accounts.Signups == config.SignupsOff {
+		return nil, account.ErrRejected
+	}
+
+	return link, err
+}
+
+func (h *Handler) LinkOptions(w http.ResponseWriter, r *http.Request) {
+	link, err := h.loadLink(r)
 	if errors.Is(err, account.ErrRejected) || (err == nil && link.Kind == account.LinkRecovery) {
 		writeJSON(w, http.StatusForbidden, ErrorResponse{Error: "This link doesn't work anymore."})
 		return

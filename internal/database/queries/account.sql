@@ -236,6 +236,17 @@ FROM link
 WHERE kind = 'recovery'
   AND account_id = @account_id;
 
+-- name: DeleteLinksBy :exec
+DELETE
+FROM link
+WHERE used_by IS NULL
+  AND created_by = (SELECT account.username FROM account WHERE account.id = @account_id);
+
+-- name: RenameLinkCreator :exec
+UPDATE link
+SET created_by = @username
+WHERE created_by = (SELECT account.username FROM account WHERE account.id = @account_id);
+
 -- name: DeleteOldLinks :exec
 DELETE
 FROM link

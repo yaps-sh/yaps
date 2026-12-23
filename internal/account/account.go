@@ -165,6 +165,10 @@ func scheduleDeletion(ctx context.Context, q *sqlc.Queries, accountID string, by
 		return due, err
 	}
 
+	if err := q.DeleteLinksBy(ctx, accountID); err != nil {
+		return due, err
+	}
+
 	return due, signOutEverywhere(ctx, q, accountID)
 }
 

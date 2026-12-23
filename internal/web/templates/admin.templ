@@ -81,7 +81,7 @@ templ options(opts []Option, selected string) {
 }
 
 templ filter(name, label string, opts []Option, selected string) {
-	<select class="input" name={ name } aria-label={ label } onchange="this.form.requestSubmit()">
+	<select class="input" name={ name } aria-label={ label } data-submit>
 		@options(opts, selected)
 	</select>
 }
@@ -397,7 +397,7 @@ templ selectBar(all bool) {
 }
 
 templ selectScript() {
-	<script>
+	<script nonce={ templ.GetNonce(ctx) }>
 		(function () {
 			const form = document.getElementById('bulk');
 			const all = document.getElementById('all');
@@ -479,7 +479,7 @@ templ hideDialog(what, reason string) {
 			</div>
 		</div>
 	</dialog>
-	<script>
+	<script nonce={ templ.GetNonce(ctx) }>
 		(function () {
 			const reason = document.getElementById('hide-reason');
 			const field = document.getElementById('hide-note');
@@ -678,7 +678,7 @@ templ AdminPaste(p *moderation.Paste, highlighted string) {
 			</div>
 		</section>
 		<template id="paste-raw">{ p.Entry.Content }</template>
-		<script>
+		<script nonce={ templ.GetNonce(ctx) }>
 			(function () {
 				const button = document.getElementById('copy');
 				button.addEventListener('click', () => {
@@ -864,8 +864,12 @@ templ Accounts(accounts []account.Listed, invites []account.Link, search string,
 		}
 		@adminPager("/admin/accounts", url.Values{"q": {search}}, page, more)
 		<h2>Invites</h2>
-		<p class="small">Each link makes one account and works for 7 days, even when sign-ups are off.</p>
-		<form method="post" action="/admin/invites"><button class="btn line">Create invite</button></form>
+		if site := siteFrom(ctx); site.Signups || site.Invites {
+			<p class="small">Each link makes one account and works for 7 days.</p>
+			<form method="post" action="/admin/invites"><button class="btn line">Create invite</button></form>
+		} else {
+			<p class="small">Invites don't work while sign-ups are off.</p>
+		}
 		if len(invites) > 0 {
 			<ul class="list">
 				for _, link := range invites {
@@ -911,7 +915,7 @@ templ NewLink(title, text, link, back string) {
 				<a href={ templ.URL(back) } class="quiet">Done</a>
 			</div>
 		</main>
-		<script>
+		<script nonce={ templ.GetNonce(ctx) }>
 			(function () {
 				const input = document.getElementById('link');
 				const button = document.getElementById('copyLink');

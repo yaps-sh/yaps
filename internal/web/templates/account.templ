@@ -19,8 +19,8 @@ templ passkeyForm(kind, action, options, label, busy string) {
 			</button>
 		</div>
 	</form>
-	<script src="/static/simplewebauthn.min.js" defer></script>
-	<script src="/static/passkey.js" defer></script>
+	<script nonce={ templ.GetNonce(ctx) } src="/static/simplewebauthn.min.js" defer></script>
+	<script nonce={ templ.GetNonce(ctx) } src="/static/passkey.js" defer></script>
 }
 
 templ contactLink() {
@@ -111,7 +111,7 @@ templ RecoveryCodes(title string, codes []string, next string) {
 				</form>
 			</div>
 		</main>
-		<script>
+		<script nonce={ templ.GetNonce(ctx) }>
 			(function () {
 				const codes = [...document.querySelectorAll('#codes li')].map((li) => li.textContent).join('\n') + '\n';
 				const copy = document.getElementById('copyCodes');

@@ -92,6 +92,14 @@ func (s *Service) Rename(ctx context.Context, actor string, a Account, name stri
 	}
 
 	err := s.change(ctx, actor, "Renamed an account", name, "was "+a.Username, func(q *sqlc.Queries) error {
+		err := q.RenameLinkCreator(ctx, sqlc.RenameLinkCreatorParams{
+			AccountID: a.ID,
+			Username:  name,
+		})
+		if err != nil {
+			return err
+		}
+
 		return q.RenameAccount(ctx, sqlc.RenameAccountParams{
 			ID:       a.ID,
 			Username: name,
@@ -132,6 +140,11 @@ func (s *Service) Restrict(ctx context.Context, actor string, a Account, restric
 			return err
 		}
 
+		// Links the account made could bring a bad admin back.
+		if err := q.DeleteLinksBy(ctx, a.ID); err != nil {
+			return err
+		}
+
 		return signOutEverywhere(ctx, q, a.ID)
 	})
 }
@@ -152,11 +165,15 @@ func (s *Service) SetAdmin(ctx context.Context, actor string, a Account, admin b
 		}
 
 		admins, err := q.CountActiveAdmins(ctx)
-		if err == nil && admins == 0 {
+		if err != nil {
+			return err
+		}
+
+		if admins == 0 {
 			return ErrLastAdmin
 		}
 
-		return err
+		return q.DeleteLinksBy(ctx, a.ID)
 	})
 }
 

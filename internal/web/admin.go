@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/yaps-sh/yaps/internal/account"
+	"github.com/yaps-sh/yaps/internal/config"
 	"github.com/yaps-sh/yaps/internal/moderation"
 	"github.com/yaps-sh/yaps/internal/web/templates"
 )
@@ -48,6 +50,8 @@ func (h *Handler) adminRoutes(r chi.Router) {
 
 	r.Route(
 		"/accounts/{account}", func(r chi.Router) {
+			r.Use(h.withAccount)
+
 			r.Get("/", h.AdminAccount)
 			r.Post("/rename", h.RenameAccount)
 			r.Post("/delete", h.AdminDeleteAccount)
@@ -61,6 +65,8 @@ func (h *Handler) adminRoutes(r chi.Router) {
 	r.Get("/requests", h.Requests)
 	r.Route(
 		"/requests/{request:[0-9]+}", func(r chi.Router) {
+			r.Use(h.withRequest)
+
 			r.Get("/", h.Request)
 			r.Post("/prepare", h.PrepareData)
 			r.With(confirmed).Get("/file", h.CheckData)
@@ -321,6 +327,11 @@ func (h *Handler) Accounts(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) NewInvite(w http.ResponseWriter, r *http.Request) {
+	if h.cfg.Accounts.Signups == config.SignupsOff {
+		http.Error(w, "sign-ups are off", http.StatusForbidden)
+		return
+	}
+
 	token, err := h.accountSvc.NewInvite(r.Context(), actor(r))
 	if err != nil {
 		h.fail(w, r, "create invite", err)
@@ -348,26 +359,35 @@ func (h *Handler) RevokeInvite(w http.ResponseWriter, r *http.Request) {
 	h.done(w, r, "/admin/accounts", err)
 }
 
-// account answers the request itself when it returns nil.
-func (h *Handler) account(w http.ResponseWriter, r *http.Request) *account.Account {
-	a, err := h.accountSvc.Get(r.Context(), chi.URLParam(r, "account"))
-	if errors.Is(err, sql.ErrNoRows) {
-		h.NotFound(w, r)
-		return nil
-	}
+type accountKey struct{}
 
-	if err != nil {
-		h.fail(w, r, "load account", err)
-		return nil
-	}
+// withAccount loads the account in the URL.
+func (h *Handler) withAccount(next http.Handler) http.Handler {
+	return http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			a, err := h.accountSvc.Get(r.Context(), chi.URLParam(r, "account"))
+			if errors.Is(err, sql.ErrNoRows) {
+				h.NotFound(w, r)
+				return
+			}
 
-	return a
+			if err != nil {
+				h.fail(w, r, "load account", err)
+				return
+			}
+
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), accountKey{}, a)))
+		},
+	)
+}
+
+func accountOf(r *http.Request) *account.Account {
+	return r.Context().Value(accountKey{}).(*account.Account)
 }
 
 func (h *Handler) AdminAccount(w http.ResponseWriter, r *http.Request) {
-	if a := h.account(w, r); a != nil {
-		h.accountPage(w, r, a, http.StatusOK, "")
-	}
+	a := accountOf(r)
+	h.accountPage(w, r, a, http.StatusOK, "")
 }
 
 func (h *Handler) accountPage(w http.ResponseWriter, r *http.Request, a *account.Account, status int, message string) {
@@ -434,16 +454,12 @@ func (h *Handler) accountChanged(w http.ResponseWriter, r *http.Request, a *acco
 }
 
 func (h *Handler) RenameAccount(w http.ResponseWriter, r *http.Request) {
-	if a := h.account(w, r); a != nil {
-		h.accountChanged(w, r, a, h.accountSvc.Rename(r.Context(), actor(r), *a, r.PostForm.Get("username")))
-	}
+	a := accountOf(r)
+	h.accountChanged(w, r, a, h.accountSvc.Rename(r.Context(), actor(r), *a, r.PostForm.Get("username")))
 }
 
 func (h *Handler) AdminDeleteAccount(w http.ResponseWriter, r *http.Request) {
-	a := h.account(w, r)
-	if a == nil {
-		return
-	}
+	a := accountOf(r)
 
 	if !strings.EqualFold(strings.TrimSpace(r.PostForm.Get("username")), a.Username) {
 		h.accountPage(w, r, a, http.StatusBadRequest, "That isn't the username, so nothing was deleted.")
@@ -454,10 +470,7 @@ func (h *Handler) AdminDeleteAccount(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) ChangeAccount(w http.ResponseWriter, r *http.Request) {
-	a := h.account(w, r)
-	if a == nil {
-		return
-	}
+	a := accountOf(r)
 
 	ctx, svc := r.Context(), h.accountSvc
 	var err error
@@ -480,10 +493,7 @@ func (h *Handler) ChangeAccount(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) AccountQuestion(w http.ResponseWriter, r *http.Request) {
-	a := h.account(w, r)
-	if a == nil {
-		return
-	}
+	a := accountOf(r)
 
 	back := "/admin/accounts/" + a.ID
 	page := templates.AdminQuestion(
@@ -502,10 +512,7 @@ func (h *Handler) AccountQuestion(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) NewRecoveryLink(w http.ResponseWriter, r *http.Request) {
-	a := h.account(w, r)
-	if a == nil {
-		return
-	}
+	a := accountOf(r)
 
 	token, err := h.accountSvc.NewRecoveryLink(r.Context(), actor(r), *a)
 	if err != nil {
@@ -522,9 +529,8 @@ func (h *Handler) NewRecoveryLink(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) MakeAdmin(w http.ResponseWriter, r *http.Request) {
-	if a := h.account(w, r); a != nil {
-		h.accountChanged(w, r, a, h.accountSvc.SetAdmin(r.Context(), actor(r), *a, true))
-	}
+	a := accountOf(r)
+	h.accountChanged(w, r, a, h.accountSvc.SetAdmin(r.Context(), actor(r), *a, true))
 }
 
 func (h *Handler) Blocks(w http.ResponseWriter, r *http.Request) {
@@ -582,60 +588,64 @@ func (h *Handler) Requests(w http.ResponseWriter, r *http.Request) {
 	writeTempl(w, r, templates.Requests(requests), "data requests")
 }
 
-// request answers the request itself when it returns nil.
-func (h *Handler) request(w http.ResponseWriter, r *http.Request) *moderation.DataRequest {
-	id, err := strconv.ParseInt(chi.URLParam(r, "request"), 10, 64)
-	if err != nil {
-		h.NotFound(w, r)
-		return nil
-	}
+type requestKey struct{}
 
-	req, err := h.moderationSvc.Request(r.Context(), id)
-	if errors.Is(err, sql.ErrNoRows) {
-		h.NotFound(w, r)
-		return nil
-	}
+// withRequest loads the data request in the URL.
+func (h *Handler) withRequest(next http.Handler) http.Handler {
+	return http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			id, err := strconv.ParseInt(chi.URLParam(r, "request"), 10, 64)
+			if err != nil {
+				h.NotFound(w, r)
+				return
+			}
 
-	if err != nil {
-		h.fail(w, r, "load data request", err)
-		return nil
-	}
+			req, err := h.moderationSvc.Request(r.Context(), id)
+			if errors.Is(err, sql.ErrNoRows) {
+				h.NotFound(w, r)
+				return
+			}
 
-	return req
+			if err != nil {
+				h.fail(w, r, "load data request", err)
+				return
+			}
+
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestKey{}, req)))
+		},
+	)
+}
+
+func requestOf(r *http.Request) *moderation.DataRequest {
+	return r.Context().Value(requestKey{}).(*moderation.DataRequest)
 }
 
 func (h *Handler) Request(w http.ResponseWriter, r *http.Request) {
-	if req := h.request(w, r); req != nil {
-		writeTempl(w, r, templates.Request(req), "data request")
-	}
+	req := requestOf(r)
+	writeTempl(w, r, templates.Request(req), "data request")
 }
 
 func (h *Handler) PrepareData(w http.ResponseWriter, r *http.Request) {
-	if req := h.request(w, r); req != nil {
-		err := h.moderationSvc.PrepareFile(r.Context(), actor(r), req)
-		if errors.Is(err, moderation.ErrPastesChanged) {
-			// The second try sees the change.
-			err = h.moderationSvc.PrepareFile(r.Context(), actor(r), req)
-		}
-
-		h.requestChanged(w, r, err)
+	req := requestOf(r)
+	err := h.moderationSvc.PrepareFile(r.Context(), actor(r), req)
+	if errors.Is(err, moderation.ErrPastesChanged) {
+		// The second try sees the change.
+		err = h.moderationSvc.PrepareFile(r.Context(), actor(r), req)
 	}
+
+	h.requestChanged(w, r, err)
 }
 
 func (h *Handler) CheckData(w http.ResponseWriter, r *http.Request) {
-	req := h.request(w, r)
-	if req == nil {
-		return
-	}
+	req := requestOf(r)
 
 	file, err := h.moderationSvc.File(r.Context(), actor(r), req)
 	h.writeDataFile(w, r, req.Username, file, err)
 }
 
 func (h *Handler) SendData(w http.ResponseWriter, r *http.Request) {
-	if req := h.request(w, r); req != nil {
-		h.requestChanged(w, r, h.moderationSvc.CloseRequest(r.Context(), actor(r), req, moderation.RequestReady, ""))
-	}
+	req := requestOf(r)
+	h.requestChanged(w, r, h.moderationSvc.CloseRequest(r.Context(), actor(r), req, moderation.RequestReady, ""))
 }
 
 func (h *Handler) CloseRequest(w http.ResponseWriter, r *http.Request) {
@@ -645,9 +655,8 @@ func (h *Handler) CloseRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req := h.request(w, r); req != nil {
-		h.requestChanged(w, r, h.moderationSvc.CloseRequest(r.Context(), actor(r), req, moderation.RequestClosed, reply))
-	}
+	req := requestOf(r)
+	h.requestChanged(w, r, h.moderationSvc.CloseRequest(r.Context(), actor(r), req, moderation.RequestClosed, reply))
 }
 
 func (h *Handler) requestChanged(w http.ResponseWriter, r *http.Request, err error) {

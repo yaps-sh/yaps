@@ -102,7 +102,7 @@ templ OwnPastes(page *paste.Page, filter paste.Filter) {
 				} else {
 					<form class="search" action="/pastes">
 						<input class="input" type="search" name="q" value={ filter.Search } aria-label="Search your pastes" placeholder="Search by name or ID"/>
-						<select class="input" name="type" aria-label="Type" onchange="this.form.requestSubmit()">
+						<select class="input" name="type" aria-label="Type" data-submit>
 							<option value="">Any type</option>
 							for _, opt := range visibilityOptions {
 								<option value={ opt.Value } selected?={ opt.Value == filter.Visibility }>{ opt.Label }</option>

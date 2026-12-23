@@ -41,7 +41,7 @@ func (h *Handler) Router(changelog string, ping func(context.Context) error) htt
 		RecoverPanics: true,
 		// These addresses are secrets.
 		Skip: func(r *http.Request, _ int) bool {
-			return strings.HasPrefix(r.URL.Path, "/link/")
+			return strings.Contains(r.URL.Path, "/link/")
 		},
 	}))
 

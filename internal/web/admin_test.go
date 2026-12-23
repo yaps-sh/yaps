@@ -186,3 +186,27 @@ func TestDataFilesLeaveOutChildSafety(t *testing.T) {
 	wantStatus(t, "send the old file", admin.post("/admin/requests/1/ready", nil), http.StatusNotFound)
 	wantStatus(t, "prepare a new one", admin.post("/admin/requests/1/prepare", nil), http.StatusSeeOther)
 }
+
+func TestFormerAdminsLoseTheirLinks(t *testing.T) {
+	in := newInstance(t)
+	admin, other, guest := in.admin(t), in.browser(t), in.browser(t)
+	other.signUp()
+	id, otherID := in.accountID(t, admin.username), in.accountID(t, other.username)
+	wantStatus(t, "make an admin", admin.post("/admin/accounts/"+otherID+"/make-admin", nil), http.StatusSeeOther)
+
+	body := other.post("/admin/accounts/"+id+"/recovery-link", nil).Body.String()
+	link := regexp.MustCompile(`/link/[A-Za-z0-9_-]+`).FindString(body)
+	wantStatus(t, "the link works", guest.get(link), http.StatusOK)
+	wantStatus(t, "remove the admin", admin.post("/admin/accounts/"+otherID+"/remove-admin", nil), http.StatusSeeOther)
+	wantStatus(t, "take over the other admin", guest.post(link, nil), http.StatusNotFound)
+}
+
+func TestAuthorsCantDeleteWhatIsHeldForChildSafety(t *testing.T) {
+	in := newInstance(t)
+	admin, author := in.admin(t), in.browser(t)
+	author.signUp()
+	_, p := author.create(fields{"content": secret})
+	wantStatus(t, "hide", admin.post("/admin/pastes", url.Values{"id": {p.ID}, "action": {"hide"}, "hide_reason": {moderation.ChildSafety}}), http.StatusSeeOther)
+	wantStatus(t, "delete", author.post("/"+p.ID+"/delete", nil), http.StatusNotFound)
+	wantStatus(t, "still there for admins", admin.get("/admin/pastes/"+p.ID), http.StatusOK)
+}

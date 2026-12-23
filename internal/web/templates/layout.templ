@@ -53,7 +53,7 @@ templ layout(title string, head templ.Component) {
 				<p class="site-notice">Your account is read-only until you <a href="/">accept our new policies</a>.</p>
 			}
 			{ children... }
-			<script>
+			<script nonce={ templ.GetNonce(ctx) }>
 				document.querySelectorAll('time[data-show]').forEach((el) => {
 					const at = new Date(el.dateTime);
 					const full = at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -61,6 +61,10 @@ templ layout(title string, head templ.Component) {
 					if (el.dataset.show === 'datetime') el.textContent = full;
 					// The exact time isn't on the page, so it goes with the UTC one.
 					if (el.dataset.show !== 'datetime') el.title = full + ' (' + el.title + ')';
+				});
+
+				document.querySelectorAll('[data-submit]').forEach((el) => {
+					el.addEventListener('change', () => el.form.requestSubmit());
 				});
 
 				(function () {
