@@ -125,7 +125,26 @@ func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	renderIndex(w, r, h.cfg.HTTP.BaseURL, h.tierOf(r).maxExpiry)
+	id := r.URL.Query().Get("from")
+	if id == "" {
+		renderIndex(w, r, h.cfg.HTTP.BaseURL, h.tierOf(r).maxExpiry, nil)
+		return
+	}
+
+	entry, err := h.pasteSvc.Get(r.Context(), id, viewerID(r))
+	if err != nil {
+		h.writeFetchError(w, r, id, err)
+		return
+	}
+
+	// The copy would skip the confirmation that deletes the paste.
+	if entry.BurnAfterRead {
+		http.Redirect(w, r, "/"+id, http.StatusSeeOther)
+		return
+	}
+
+	w.Header().Set("Cache-Control", "no-store")
+	renderIndex(w, r, h.cfg.HTTP.BaseURL, h.tierOf(r).maxExpiry, entry)
 }
 
 func (h *Handler) Version(w http.ResponseWriter, r *http.Request) {

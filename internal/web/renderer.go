@@ -34,8 +34,8 @@ func writeTemplStatus(w http.ResponseWriter, r *http.Request, status int, comp t
 	_, _ = w.Write(buf.Bytes())
 }
 
-func renderIndex(w http.ResponseWriter, r *http.Request, baseURL string, maxExpiry time.Duration) {
-	writeTempl(w, r, templates.Index(baseURL, maxExpiry), "index")
+func renderIndex(w http.ResponseWriter, r *http.Request, baseURL string, maxExpiry time.Duration, from *paste.Entry) {
+	writeTempl(w, r, templates.Index(baseURL, maxExpiry, from), "index")
 }
 
 func renderHighlightCSS(w http.ResponseWriter, r *http.Request) {

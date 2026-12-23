@@ -1,14 +1,18 @@
 package templates
 
-import "fmt"
+import (
+	"fmt"
 
-templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []ExpiryOption) {
+	"github.com/yaps-sh/yaps/internal/paste"
+)
+
+templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []ExpiryOption, from *paste.Entry) {
 	<main class="editor">
 		<textarea id="content" class="paste-input" aria-label="Paste content" placeholder="Paste or type here" spellcheck="false" autofocus></textarea>
 		<div class="dock-area">
 			<p id="submitError" class="submit-error" role="alert" hidden></p>
 			<div class="dock">
-				<button type="button" class="dock-field" id="langTrigger" aria-label="Choose language" aria-expanded="false" aria-controls="langPanel">
+				<button type="button" class="dock-field" id="langTrigger" data-language={ editorLanguage(from) } aria-label="Choose language" aria-expanded="false" aria-controls="langPanel">
 					@icon("code")
 					<span class="lang-name" id="langName">Language</span>
 				</button>
@@ -31,7 +35,7 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
 						@icon("link-simple")
 						<select id="visibilitySelect" aria-label="Who can see it">
 							for _, opt := range visibilityOptions {
-								<option value={ opt.Value }>{ opt.Label }</option>
+								<option value={ opt.Value } selected?={ from != nil && from.Visibility == paste.Private && opt.Value == paste.Private }>{ opt.Label }</option>
 							}
 						</select>
 					</div>
@@ -47,6 +51,9 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
 	</main>
 	@templ.JSONScript("primary-languages-data", primary)
 	@templ.JSONScript("all-languages-data", all)
+	if from != nil {
+		@templ.JSONScript("duplicate-data", from.Content)
+	}
 	<script nonce={ templ.GetNonce(ctx) }>
         const primaryLanguages = JSON.parse(document.getElementById('primary-languages-data').textContent);
         const allLanguages = JSON.parse(document.getElementById('all-languages-data').textContent);
@@ -66,9 +73,27 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
             const noLanguage = { name: '', aliases: ['none'] };
             let selectedLanguage = '';
 
+            // A textarea turns Windows line endings into \n, so an unedited copy is
+            // sent from the original text.
+            const duplicate = document.getElementById('duplicate-data');
+            const original = duplicate ? JSON.parse(duplicate.textContent) : '';
+            if (duplicate) {
+                textarea.value = original;
+                textarea.setSelectionRange(0, 0);
+            }
+            const unedited = textarea.value;
+
             if (/Mac|iPhone|iPad/.test(navigator.platform)) {
                 document.getElementById('createHint').textContent = '⌘ S';
             }
+
+            function setLanguage(name) {
+                selectedLanguage = name;
+                langName.textContent = name || 'Language';
+                trigger.setAttribute('aria-label', name ? 'Language: ' + name : 'Choose language');
+            }
+
+            setLanguage(trigger.dataset.language);
 
             function renderList(filter) {
                 const q = filter.trim().toLowerCase();
@@ -131,9 +156,7 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
                     btnEl.setAttribute('aria-pressed', String(name === selectedLanguage));
                     btnEl.textContent = name || 'None';
                     btnEl.addEventListener('click', () => {
-                        selectedLanguage = name;
-                        langName.textContent = name || 'Language';
-                        trigger.setAttribute('aria-label', name ? 'Language: ' + name : 'Choose language');
+                        setLanguage(name);
                         closePanel();
                         trigger.focus();
                     });
@@ -195,7 +218,7 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
             }
 
             async function createPaste() {
-                const content = textarea.value;
+                const content = duplicate && textarea.value === unedited ? original : textarea.value;
                 if (content.trim() === '') {
                     return;
                 }
@@ -256,4 +279,12 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
             });
         })();
     	</script>
+}
+
+func editorLanguage(from *paste.Entry) string {
+	if from == nil {
+		return ""
+	}
+
+	return from.DetectedLanguage
 }

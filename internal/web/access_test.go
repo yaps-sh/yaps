@@ -330,3 +330,28 @@ func TestOnlyTheAuthorCanChangeAPaste(t *testing.T) {
 	wantRedirect(t, "delete", author.post("/"+entry.ID+"/delete", nil), "/pastes")
 	wantStatus(t, "deleted", author.get("/"+entry.ID), http.StatusNotFound)
 }
+
+func TestDuplicate(t *testing.T) {
+	in := newInstance(t)
+	author, visitor := in.browser(t), in.browser(t)
+	author.signUp()
+
+	const text = "\r\n<b>one</b>\r\n\ttwo\n"
+	_, private := author.create(fields{"content": text, "visibility": "private"})
+	_, burn := author.create(fields{"content": secret, "burn_after_read": true})
+
+	w := author.get("/?from=" + private.ID)
+	wantStatus(t, "duplicate", w, http.StatusOK)
+	data := regexp.MustCompile(`<script id="duplicate-data"[^>]*>(.*?)</script>`).FindStringSubmatch(strings.ReplaceAll(w.Body.String(), "\n", ""))
+	if data == nil {
+		t.Fatal("the editor has no text to duplicate")
+	}
+
+	var got string
+	if err := json.Unmarshal([]byte(data[1]), &got); err != nil || got != text {
+		t.Errorf("duplicated %q, want %q (%v)", got, text, err)
+	}
+
+	wantStatus(t, "duplicate someone's private paste", visitor.get("/?from="+private.ID), http.StatusNotFound)
+	wantRedirect(t, "duplicate a burn paste", visitor.get("/?from="+burn.ID), "/"+burn.ID)
+}

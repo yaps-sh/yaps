@@ -85,6 +85,13 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice, owner *Ow
 						<span class="label">Raw</span>
 						<kbd>R</kbd>
 					</a>
+					if !entry.BurnAfterRead {
+						<a href={ templ.URL("/?from=" + entry.ID) } class="action" data-key="d" title="Duplicate into the editor">
+							@icon("files")
+							<span class="label">Duplicate</span>
+							<kbd>D</kbd>
+						</a>
+					}
 					<a href="/" class="action" data-key="n" title="New paste">
 						@icon("plus")
 						<span class="label">New paste</span>
