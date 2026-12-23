@@ -29,6 +29,7 @@ type entryState struct {
 type Cache struct {
 	dir      string
 	siteName string
+	missing  []byte
 	sf       singleflight.Group
 	smu      sync.Mutex
 	ids      map[string]*entryState
@@ -44,9 +45,15 @@ func NewCache(dir, siteName string) (*Cache, error) {
 		return nil, fmt.Errorf("ogimage: create cache dir: %w", err)
 	}
 	removeStale(dir)
+	missing, err := generateMissing(siteName)
+	if err != nil {
+		return nil, err
+	}
+
 	return &Cache{
 		dir:      dir,
 		siteName: siteName,
+		missing:  missing,
 		ids:      make(map[string]*entryState),
 	}, nil
 }
@@ -260,8 +267,7 @@ func (c *Cache) Serve(w http.ResponseWriter, r *http.Request, entry *paste.Entry
 	b, err := c.Get(entry)
 	if err != nil {
 		if errors.Is(err, errTombstoned) {
-			w.Header().Set("Cache-Control", "no-store")
-			http.NotFound(w, r)
+			c.ServeMissing(w)
 			return
 		}
 		slog.ErrorContext(r.Context(), "ogimage: generate failed", "id", entry.ID, "err", err)
@@ -272,6 +278,13 @@ func (c *Cache) Serve(w http.ResponseWriter, r *http.Request, entry *paste.Entry
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("ETag", etagFor(b))
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
+}
+
+// ServeMissing answers with 200, because chat apps show a broken image for a 404.
+func (c *Cache) ServeMissing(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(c.missing)
 }
 
 func etagFor(b []byte) string {

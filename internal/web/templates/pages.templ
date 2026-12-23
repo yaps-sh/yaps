@@ -88,6 +88,16 @@ templ ogHead(entry *paste.Entry, baseURL string) {
 	<meta name="twitter:image" content={ ogImageURL(entry, baseURL) }/>
 }
 
+const missingDescription = "It may have expired, been deleted, or never existed."
+
+templ missingHead(pasteURL string) {
+	if pasteURL != "" {
+		@metaHead("Paste not found", missingDescription, pasteURL, "article", "summary_large_image")
+		<meta property="og:image" content={ pasteURL + "/og.png" }/>
+		<meta name="twitter:image" content={ pasteURL + "/og.png" }/>
+	}
+}
+
 const burnDescription = "This paste is deleted after it is read once."
 
 func burnTitle(ctx context.Context) string {
