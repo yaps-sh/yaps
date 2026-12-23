@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -348,11 +349,11 @@ templ CompletedReports(completed []moderation.Completed, page int, more bool) {
 }
 
 // pasteItem goes in a list. Children are put in front of it.
-templ pasteItem(p moderation.Item) {
-	<li>
+templ pasteItem(p moderation.Item, link string, open bool) {
+	<li data-id={ p.ID }>
 		{ children... }
 		<div class="item">
-			<a class="item-link" href={ adminPasteURL(p.ID) }>{ adminPasteName(p.ID, p.Name) }</a>
+			<a class="item-link" href={ templ.URL(link) } aria-current?={ open }>{ adminPasteName(p.ID, p.Name) }</a>
 			<p class="meta">
 				if p.Author != "" || p.Former != "" {
 					<span>{ authorOf(p.Author, p.Former) }</span>
@@ -361,9 +362,9 @@ templ pasteItem(p moderation.Item) {
 				if p.Language != "" {
 					<span>{ p.Language }</span>
 				}
-				<span>{ humanize.Bytes(uint64(p.SizeBytes)) }</span>
-				<span>{ plural(p.ViewCount, "view") }</span>
-				<span>@left(p.ExpiresAt)</span>
+				<span class="extra">{ humanize.Bytes(uint64(p.SizeBytes)) }</span>
+				<span class="extra">{ plural(p.ViewCount, "view") }</span>
+				<span class="extra">@left(p.ExpiresAt)</span>
 			</p>
 		</div>
 		<div class="item-side">
@@ -385,12 +386,12 @@ func filterQuery(f moderation.Filter) url.Values {
 	}
 }
 
-// selectBar belongs in the form with the ID bulk. Its buttons appear once
+// selectBar belongs in a form with data-select. Its buttons appear once
 // something in the form's list is selected.
 templ selectBar(all bool) {
 	<div class="bulk">
-		<label class="check"><input type="checkbox" id="all" checked?={ all }/><span id="selected" aria-live="polite">Select all</span></label>
-		<div class="row tight" id="bulk-actions" hidden?={ !all }>
+		<label class="check"><input type="checkbox" data-all checked?={ all }/><span data-selected aria-live="polite">Select all</span></label>
+		<div class="row tight" data-actions hidden?={ !all }>
 			{ children... }
 		</div>
 	</div>
@@ -398,78 +399,225 @@ templ selectBar(all bool) {
 
 templ selectScript() {
 	<script nonce={ templ.GetNonce(ctx) }>
-		(function () {
-			const form = document.getElementById('bulk');
-			const all = document.getElementById('all');
+		document.querySelectorAll('[data-select]').forEach((form) => {
+			const all = form.querySelector('[data-all]');
 			const boxes = [...form.querySelectorAll('.list input:not(:disabled)')];
 			function update() {
 				const n = boxes.filter((box) => box.checked).length;
 				all.checked = n > 0 && n === boxes.length;
 				all.indeterminate = n > 0 && n < boxes.length;
-				document.getElementById('selected').textContent = n ? n + ' selected' : 'Select all';
-				document.getElementById('bulk-actions').hidden = !n;
+				form.querySelector('[data-selected]').textContent = n ? n + ' selected' : 'Select all';
+				form.querySelector('[data-actions]').hidden = !n;
 			}
 			all.addEventListener('change', () => boxes.forEach((box) => { box.checked = all.checked; }));
 			form.addEventListener('change', update);
 			window.addEventListener('pageshow', update);
 			update();
-		})();
+		});
 	</script>
 }
 
-templ AdminPastes(pastes []moderation.Item, f moderation.Filter, page int, more bool) {
-	@adminPage("Pastes") {
-		<form class="search" action="/admin/pastes">
-			<input class="input" type="search" name="q" value={ f.Search } aria-label="Search pastes" placeholder="Name, ID or author"/>
-			<button class="btn line">Search</button>
-			@filter("type", "Type", typeOptions(), f.Visibility)
-			@filter("status", "Status", statusOptions, f.Status)
-			@filter("author", "Author", authorOptions, f.Author)
-			@filter("sort", "Sort", sortOptions, f.Sort)
-		</form>
-		if len(pastes) == 0 {
-			<p>No pastes match.</p>
-		} else {
-			<form method="post" action="/admin/pastes" id="bulk" class="stack">
-				<input type="hidden" name="next" value={ string(pageURL("/admin/pastes", filterQuery(f), page)) }/>
-				@selectBar(false) {
-					<button type="button" class="btn line compact" data-dialog="hide">Hide</button>
-					<button class="btn line compact" name="action" value="show" formnovalidate>Show again</button>
-					<button type="button" class="btn line compact danger" data-dialog="delete">Delete</button>
-				}
-				<ul class="list">
-					for _, p := range pastes {
-						@pasteItem(p) {
-							<input type="checkbox" name="id" value={ p.ID } aria-label={ "Select " + adminPasteName(p.ID, p.Name) } disabled?={ !p.Evidence.IsZero() }/>
-						}
-					}
-				</ul>
-				@hideDialog("the selected pastes", "")
-				@deleteDialog("the selected pastes", "")
-			</form>
-			@dialogScript()
-			@selectScript()
-		}
-		@adminPager("/admin/pastes", filterQuery(f), page, more)
+type PastesData struct {
+	Pastes []moderation.Item
+	Filter moderation.Filter
+	Page   int
+	More   bool
+	// Open is the paste shown next to the list, or nil.
+	Open        *moderation.Paste
+	Highlighted string
+}
+
+func (d PastesData) url(open string) string {
+	link := string(pageURL("/admin/pastes", filterQuery(d.Filter), d.Page))
+	if open != "" {
+		link += "&open=" + url.QueryEscape(open)
 	}
+
+	return link
+}
+
+func (d PastesData) openID() string {
+	if d.Open == nil {
+		return ""
+	}
+
+	return d.Open.Entry.ID
+}
+
+func (d PastesData) index() int {
+	return slices.IndexFunc(d.Pastes, func(p moderation.Item) bool { return p.ID == d.openID() })
+}
+
+func (d PastesData) position() string {
+	text := fmt.Sprintf("%d of %d", d.index()+1, len(d.Pastes))
+	if d.Page > 1 || d.More {
+		text += " on this page"
+	}
+
+	return text
+}
+
+// after moves on to the next paste. It skips the ones that are logged when an
+// admin opens them, so those are only opened on purpose.
+func (d PastesData) after() afterPaste {
+	stay := d.url(d.openID())
+	after := afterPaste{
+		change: stay,
+		show:   stay,
+		remove: d.url(""),
+		stay:   stay,
+	}
+
+	if i := d.index(); i >= 0 {
+		for _, p := range d.Pastes[i+1:] {
+			if p.Visibility != paste.Private && !p.BurnAfterRead && p.Evidence.IsZero() {
+				after.change = d.url(p.ID)
+				after.remove = after.change
+				break
+			}
+		}
+	}
+
+	return after
+}
+
+templ step(d PastesData, label string, i int) {
+	if i >= 0 && i < len(d.Pastes) {
+		<a class="btn line compact" href={ templ.URL(d.url(d.Pastes[i].ID)) }>{ label }</a>
+	} else {
+		<button type="button" class="btn line compact" disabled>{ label }</button>
+	}
+}
+
+templ AdminPastes(d PastesData) {
+	@adminLayout("Pastes") {
+		<h1 class="review-hide">Pastes</h1>
+		<form class="search review-hide" action="/admin/pastes">
+			<input class="input" type="search" name="q" value={ d.Filter.Search } aria-label="Search pastes" placeholder="Name, ID or author"/>
+			<button class="btn line">Search</button>
+			@filter("type", "Type", typeOptions(), d.Filter.Visibility)
+			@filter("status", "Status", statusOptions, d.Filter.Status)
+			@filter("author", "Author", authorOptions, d.Filter.Author)
+			@filter("sort", "Sort", sortOptions, d.Filter.Sort)
+		</form>
+		if len(d.Pastes) == 0 && d.Open == nil {
+			<p>No pastes match.</p>
+			@adminPager("/admin/pastes", filterQuery(d.Filter), d.Page, d.More)
+		} else {
+			<div class={ "review", templ.KV("has-open", d.Open != nil) }>
+				<div class="review-list stack" id="review-list">
+					@pasteList(d)
+					@adminPager("/admin/pastes", filterQuery(d.Filter), d.Page, d.More)
+				</div>
+				<section class="review-paste stack" aria-label="Open paste">
+					if d.Open == nil {
+						<p>Choose a paste to read it here.</p>
+					} else {
+						<div class="review-bar">
+							<a class="quiet review-back" href={ templ.URL(d.url("")) }>Back to the list</a>
+							if i := d.index(); i >= 0 {
+								<span>{ d.position() }</span>
+								@step(d, "Previous", i-1)
+								@step(d, "Next", i+1)
+							}
+						</div>
+						@pasteDetails(d.Open, d.Highlighted, d.after())
+					}
+				</section>
+			</div>
+			@selectScript()
+			@reviewScript()
+			@dialogScript()
+		}
+	}
+}
+
+templ pasteList(d PastesData) {
+	<form method="post" action="/admin/pastes" data-select class="stack">
+		<input type="hidden" name="next" value={ d.url(d.openID()) }/>
+		@selectBar(false) {
+			<button type="button" class="btn line compact" data-dialog="hide-selected">Hide</button>
+			<button class="btn line compact" name="action" value="show" formnovalidate>Show again</button>
+			<button type="button" class="btn line compact danger" data-dialog="delete-selected">Delete</button>
+		}
+		<ul class="list">
+			for _, p := range d.Pastes {
+				@pasteItem(p, d.url(p.ID), p.ID == d.openID()) {
+					<input type="checkbox" name="id" value={ p.ID } aria-label={ "Select " + adminPasteName(p.ID, p.Name) } disabled?={ !p.Evidence.IsZero() }/>
+				}
+			}
+		</ul>
+		@hideDialog("hide-selected", "the selected pastes", "")
+		@deleteDialog("delete-selected", "the selected pastes", "")
+	</form>
+}
+
+// reviewScript dims pastes that were opened in this browser. Opening a paste
+// loads the page again, so it also keeps the place in the list and what's
+// selected.
+templ reviewScript() {
+	<script nonce={ templ.GetNonce(ctx) }>
+		(function () {
+			const list = document.getElementById('review-list');
+			const form = list.querySelector('form');
+			const rows = [...list.querySelectorAll('li[data-id]')];
+			const read = (store, key, fallback) => {
+				try { return JSON.parse(store.getItem(key)) ?? fallback; } catch { return fallback; }
+			};
+			const write = (store, key, value) => {
+				try { store.setItem(key, JSON.stringify(value)); } catch {}
+			};
+
+			const current = rows.find((row) => row.querySelector('[aria-current]'));
+			let opened = read(localStorage, 'opened-pastes', []);
+			if (current) {
+				opened = [...opened.filter((id) => id !== current.dataset.id), current.dataset.id].slice(-1000);
+				write(localStorage, 'opened-pastes', opened);
+			}
+			rows.forEach((row) => row.classList.toggle('opened', opened.includes(row.dataset.id)));
+
+			const url = new URL(location.href);
+			url.searchParams.delete('open');
+			const page = url.search;
+			const saved = read(sessionStorage, 'paste-list', {});
+			if (saved.page === page) {
+				form.querySelectorAll('[name=id]:not(:disabled)').forEach((box) => { box.checked = saved.selected.includes(box.value); });
+				form.dispatchEvent(new Event('change'));
+				list.scrollTop = saved.top;
+			}
+			const last = current ?? rows.find((row) => saved.page === page && row.dataset.id === saved.open);
+			last?.scrollIntoView({ block: 'nearest' });
+
+			let sent = false;
+			form.addEventListener('submit', () => { sent = true; });
+			window.addEventListener('pagehide', () => {
+				write(sessionStorage, 'paste-list', {
+					page,
+					top: list.scrollTop,
+					open: last?.dataset.id,
+					selected: sent ? [] : [...form.querySelectorAll('[name=id]:checked')].map((box) => box.value),
+				});
+			});
+		})();
+	</script>
 }
 
 // The dialogs have no form of their own, because they belong to the form with
 // the paste IDs. The other buttons in it skip validation, because the fields for
 // hiding are required.
-templ hideDialog(what, reason string) {
-	<dialog id="hide" aria-labelledby="hide-title">
+templ hideDialog(id, what, reason string) {
+	<dialog id={ id } aria-labelledby={ id + "-title" }>
 		<div class="stack">
-			<h2 id="hide-title">Hide { what }?</h2>
+			<h2 id={ id + "-title" }>Hide { what }?</h2>
 			<p>Only admins can open hidden pastes. The author sees the reason, except for child safety.</p>
 			<label class="field">
 				Reason
-				<select name="hide_reason" id="hide-reason" required>
+				<select name="hide_reason" required>
 					<option value="">Choose a reason</option>
 					@options(reasonOptions(), reason)
 				</select>
 			</label>
-			<label class="field" id="hide-note" hidden>
+			<label class="field" data-note hidden>
 				What the author will see
 				<textarea name="note" rows="3" maxlength="300" disabled required></textarea>
 			</label>
@@ -481,8 +629,9 @@ templ hideDialog(what, reason string) {
 	</dialog>
 	<script nonce={ templ.GetNonce(ctx) }>
 		(function () {
-			const reason = document.getElementById('hide-reason');
-			const field = document.getElementById('hide-note');
+			const dialog = document.currentScript.previousElementSibling;
+			const reason = dialog.querySelector('select');
+			const field = dialog.querySelector('[data-note]');
 			function update() {
 				const other = reason.value === 'other';
 				field.hidden = !other;
@@ -495,10 +644,10 @@ templ hideDialog(what, reason string) {
 	</script>
 }
 
-templ deleteDialog(what, reason string) {
-	<dialog id="delete" aria-labelledby="delete-title">
+templ deleteDialog(id, what, reason string) {
+	<dialog id={ id } aria-labelledby={ id + "-title" }>
 		<div class="stack">
-			<h2 id="delete-title">Delete { what }?</h2>
+			<h2 id={ id + "-title" }>Delete { what }?</h2>
 			<p>This can't be undone. To take it down while you decide, hide it instead.</p>
 			<label class="check"><input type="checkbox" name="block" value="1"/>Block this exact text from being posted again</label>
 			@reasonField(reason)
@@ -614,81 +763,101 @@ func afterDelete(p *moderation.Paste) string {
 
 templ AdminPaste(p *moderation.Paste, highlighted string) {
 	@adminLayout(pasteName(p.Entry)) {
-		<div class="heading">
-			<h1>{ pasteName(p.Entry) }</h1>
-			if status := statusOf(p); status != "Visible" {
-				<span class="badge">{ status }</span>
-			}
-		</div>
-		<p class="meta">
-			if p.Entry.Author != "" {
-				<span>By <a href={ templ.URL("/admin/accounts/" + p.Entry.AccountID) } class="strong">{ p.Entry.Author }</a></span>
-			} else if p.Former != "" {
-				<span>By { p.Former }, deleted</span>
-			} else if p.Visitor != "" {
-				<span>By visitor { moderation.ShortVisitor(p.Visitor) }</span>
-			} else {
-				<span>By a visitor</span>
-			}
-			<span>{ whoCanSee(p.Entry.Visibility, 0, p.Entry.BurnAfterRead) }</span>
-			<span>{ lineCount(p.Entry.Content) }, { humanize.Bytes(uint64(p.Entry.SizeBytes)) }</span>
-			<span>{ plural(p.Entry.ViewCount, "view") }</span>
-			if p.Locked() {
-				<span>Kept until @date(p.Evidence)</span>
-			} else {
-				<span>@left(p.Entry.ExpiresAt)</span>
-			}
-		</p>
-		if p.Hidden != "" {
-			<div>
-				<p>Hidden for</p>
-				<p class="strong written">{ cmp.Or(p.Note, moderation.ReasonLabel(p.Hidden)) }</p>
-			</div>
-		}
-		@pasteActions(p)
-		if len(p.Reports) > 0 {
-			<section class="part">
-				<h2>Reports</h2>
-				if open := openReports(p); len(open) > 0 {
-					<form method="post" action={ templ.URL("/admin/pastes/" + p.Entry.ID + "/reports") } id="bulk" class="stack">
-						@selectBar(len(open) == 1) {
-							<button class="btn line compact" name="action" value="resolve">Resolve</button>
-							<button class="btn line compact" name="action" value="dismiss">Dismiss</button>
-						}
-						@pasteReports(open)
-					</form>
-					@selectScript()
-				}
-				if done := completedReports(p); len(done) > 0 {
-					<details class="completed" open?={ len(openReports(p)) == 0 }>
-						<summary>{ fmt.Sprint(len(done)) } completed @icon("caret-down")</summary>
-						@pasteReports(done)
-					</details>
-				}
-			</section>
-		}
-		<section class="code">
-			<div class="code-head">
-				<span>{ p.Entry.DetectedLanguage }</span>
-				<button type="button" class="quiet" id="copy" aria-live="polite">Copy</button>
-				<a href="?view=raw" class="quiet">Raw</a>
-			</div>
-			<div class="paste-code" tabindex="0" role="region" aria-label="Paste content">
-				@templ.Raw(highlighted)
-			</div>
-		</section>
-		<template id="paste-raw">{ p.Entry.Content }</template>
-		<script nonce={ templ.GetNonce(ctx) }>
-			(function () {
-				const button = document.getElementById('copy');
-				button.addEventListener('click', () => {
-					navigator.clipboard.writeText(document.getElementById('paste-raw').content.textContent).then(() => { button.textContent = 'Copied'; });
-				});
-			})();
-		</script>
-		@pasteDialogs(p)
+		@pasteDetails(p, highlighted, afterPaste{change: afterChange(p), show: afterChange(p), remove: afterDelete(p)})
+		@selectScript()
 		@dialogScript()
 	}
+}
+
+// afterPaste is where the admin goes after changing a paste. An empty address
+// leaves it to the handler.
+type afterPaste struct {
+	change string
+	show   string
+	remove string
+	stay   string
+}
+
+templ nextField(next string) {
+	if next != "" {
+		<input type="hidden" name="next" value={ next }/>
+	}
+}
+
+templ pasteDetails(p *moderation.Paste, highlighted string, after afterPaste) {
+	<div class="heading">
+		<h1>{ pasteName(p.Entry) }</h1>
+		if status := statusOf(p); status != "Visible" {
+			<span class="badge">{ status }</span>
+		}
+	</div>
+	<p class="meta">
+		if p.Entry.Author != "" {
+			<span>By <a href={ templ.URL("/admin/accounts/" + p.Entry.AccountID) } class="strong">{ p.Entry.Author }</a></span>
+		} else if p.Former != "" {
+			<span>By { p.Former }, deleted</span>
+		} else if p.Visitor != "" {
+			<span>By visitor { moderation.ShortVisitor(p.Visitor) }</span>
+		} else {
+			<span>By a visitor</span>
+		}
+		<span>{ whoCanSee(p.Entry.Visibility, 0, p.Entry.BurnAfterRead) }</span>
+		<span>{ lineCount(p.Entry.Content) }, { humanize.Bytes(uint64(p.Entry.SizeBytes)) }</span>
+		<span>{ plural(p.Entry.ViewCount, "view") }</span>
+		if p.Locked() {
+			<span>Kept until @date(p.Evidence)</span>
+		} else {
+			<span>@left(p.Entry.ExpiresAt)</span>
+		}
+	</p>
+	if p.Hidden != "" {
+		<div>
+			<p>Hidden for</p>
+			<p class="strong written">{ cmp.Or(p.Note, moderation.ReasonLabel(p.Hidden)) }</p>
+		</div>
+	}
+	@pasteActions(p, after)
+	if len(p.Reports) > 0 {
+		<section class="part">
+			<h2>Reports</h2>
+			if open := openReports(p); len(open) > 0 {
+				<form method="post" action={ templ.URL("/admin/pastes/" + p.Entry.ID + "/reports") } data-select class="stack">
+					@nextField(after.stay)
+					@selectBar(len(open) == 1) {
+						<button class="btn line compact" name="action" value="resolve">Resolve</button>
+						<button class="btn line compact" name="action" value="dismiss">Dismiss</button>
+					}
+					@pasteReports(open)
+				</form>
+			}
+			if done := completedReports(p); len(done) > 0 {
+				<details class="completed" open?={ len(openReports(p)) == 0 }>
+					<summary>{ fmt.Sprint(len(done)) } completed @icon("caret-down")</summary>
+					@pasteReports(done)
+				</details>
+			}
+		</section>
+	}
+	<section class="code">
+		<div class="code-head">
+			<span>{ p.Entry.DetectedLanguage }</span>
+			<button type="button" class="quiet" id="copy" aria-live="polite">Copy</button>
+			<a href={ adminPasteURL(p.Entry.ID) + "?view=raw" } class="quiet">Raw</a>
+		</div>
+		<div class="paste-code" tabindex="0" role="region" aria-label="Paste content">
+			@templ.Raw(highlighted)
+		</div>
+	</section>
+	<template id="paste-raw">{ p.Entry.Content }</template>
+	<script nonce={ templ.GetNonce(ctx) }>
+		(function () {
+			const button = document.getElementById('copy');
+			button.addEventListener('click', () => {
+				navigator.clipboard.writeText(document.getElementById('paste-raw').content.textContent).then(() => { button.textContent = 'Copied'; });
+			});
+		})();
+	</script>
+	@pasteDialogs(p, after)
 }
 
 templ pasteReports(reports []moderation.Report) {
@@ -727,14 +896,14 @@ templ pasteReports(reports []moderation.Report) {
 	}
 }
 
-templ pasteActions(p *moderation.Paste) {
+templ pasteActions(p *moderation.Paste, after afterPaste) {
 	if !p.Locked() || len(visitors(p)) > 0 {
 		<div class="row tight buttons">
 			if !p.Locked() {
 				if p.Hidden != "" && !p.Removed {
 					<form method="post" action="/admin/pastes">
 						<input type="hidden" name="id" value={ p.Entry.ID }/>
-						<input type="hidden" name="next" value={ afterChange(p) }/>
+						@nextField(after.show)
 						<button class="btn line" name="action" value="show">Show again</button>
 					</form>
 				}
@@ -767,20 +936,21 @@ templ moreMenu() {
 	</details>
 }
 
-templ pasteDialogs(p *moderation.Paste) {
+templ pasteDialogs(p *moderation.Paste, after afterPaste) {
 	if !p.Locked() {
 		<form method="post" action="/admin/pastes">
 			<input type="hidden" name="id" value={ p.Entry.ID }/>
-			<input type="hidden" name="next" value={ afterChange(p) }/>
-			@hideDialog(pasteName(p.Entry), reportedReason(p))
+			@nextField(after.change)
+			@hideDialog("hide", pasteName(p.Entry), reportedReason(p))
 		</form>
 		<form method="post" action="/admin/pastes">
 			<input type="hidden" name="id" value={ p.Entry.ID }/>
-			<input type="hidden" name="next" value={ afterDelete(p) }/>
-			@deleteDialog(pasteName(p.Entry), reportedReason(p))
+			@nextField(after.remove)
+			@deleteDialog("delete", pasteName(p.Entry), reportedReason(p))
 		</form>
 		<dialog id="rename" aria-labelledby="rename-title">
 			<form method="post" action={ templ.URL("/admin/pastes/" + p.Entry.ID + "/rename") } class="stack">
+				@nextField(after.stay)
 				<h2 id="rename-title">Rename { pasteName(p.Entry) }?</h2>
 				<label class="field">
 					Filename
@@ -795,6 +965,7 @@ templ pasteDialogs(p *moderation.Paste) {
 		</dialog>
 		<dialog id="evidence" aria-labelledby="evidence-title">
 			<form method="post" action={ templ.URL("/admin/pastes/" + p.Entry.ID + "/evidence") } class="stack">
+				@nextField(after.stay)
 				<h2 id="evidence-title">Keep { pasteName(p.Entry) } as evidence?</h2>
 				<p>Only for child abuse material that you report to the authorities. The paste disappears for everyone but admins and its text is blocked. Nobody can delete it for a year, and then it's deleted automatically. This can't be undone.</p>
 				<div class="row tight end">
@@ -984,7 +1155,7 @@ templ AdminAccount(d AccountData) {
 			} else {
 				<ul class="list">
 					for _, p := range d.Pastes {
-						@pasteItem(p)
+						@pasteItem(p, string(adminPasteURL(p.ID)), false)
 					}
 				</ul>
 			}

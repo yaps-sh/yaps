@@ -1295,6 +1295,20 @@ a.item-link::after {
   accent-color: var(--fg);
 }
 
+.opened .item-link:not([aria-current]) {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.list li:has([aria-current]) {
+  background: var(--hover);
+}
+
+.list li:has([aria-current])::before,
+.list li:has([aria-current]) + li::before {
+  background: none;
+}
+
 .item-side {
   flex: none;
   display: flex;
@@ -1410,6 +1424,101 @@ a.item-link::after {
 .code .paste-code .chroma .ln {
   padding: 0 16px 0 var(--inset);
   cursor: auto;
+}
+
+/* The pastes list with the open paste next to it. Each side scrolls by itself. */
+
+.admin:has(.review) {
+  height: 100%;
+}
+
+.admin .wide:has(.review) {
+  max-width: none;
+  padding-bottom: 0;
+}
+
+.admin .wide:has(.review) .search [type='search'] {
+  flex-basis: 240px;
+}
+
+.review {
+  flex: 1;
+  display: flex;
+  width: 100%;
+  min-height: 0;
+}
+
+.review-list {
+  flex: 0 0 384px;
+  margin-left: calc(-1 * var(--inset));
+  padding: 0 24px 24px var(--inset);
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+}
+
+.review-list .meta {
+  column-gap: 12px;
+}
+
+.review-list .extra {
+  display: none;
+}
+
+.review-paste {
+  flex: 1;
+  min-width: 0;
+  padding: 0 0 24px 28px;
+  overflow-y: auto;
+}
+
+.review-paste > * {
+  flex: none;
+}
+
+.review-paste .paste-code {
+  max-height: none;
+}
+
+.review-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+  font-size: 14px;
+}
+
+.wide a.review-back {
+  display: none;
+  margin-right: auto;
+}
+
+@media (max-width: 1080px) {
+  .admin:has(.review) {
+    height: auto;
+  }
+
+  .admin .wide:has(.review) .search [type='search'] {
+    flex-basis: calc(100% - 100px);
+  }
+
+  .review,
+  .wide a.review-back {
+    display: block;
+  }
+
+  .review-list,
+  .review-paste {
+    margin: 0;
+    padding: 0 0 48px;
+    border: 0;
+  }
+
+  .has-open .review-list,
+  .review:not(.has-open) .review-paste,
+  .wide:has(.has-open) > .review-hide {
+    display: none;
+  }
 }
 
 /* Settings and dialogs */
