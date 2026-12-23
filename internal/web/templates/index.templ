@@ -8,7 +8,7 @@ import (
 
 templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []ExpiryOption, from *paste.Entry) {
 	<main class="editor">
-		<textarea id="content" class="paste-input" aria-label="Paste content" placeholder="Paste or type here" spellcheck="false" autofocus>{ editorText(from) }</textarea>
+		<textarea id="content" class="paste-input" aria-label="Paste content" placeholder="Paste or type here" spellcheck="false" autofocus></textarea>
 		<div class="dock-area">
 			<p id="submitError" class="submit-error" role="alert" hidden></p>
 			<div class="dock">
@@ -51,6 +51,9 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
 	</main>
 	@templ.JSONScript("primary-languages-data", primary)
 	@templ.JSONScript("all-languages-data", all)
+	if from != nil {
+		@templ.JSONScript("duplicate-data", from.Content)
+	}
 	<script nonce={ templ.GetNonce(ctx) }>
         const primaryLanguages = JSON.parse(document.getElementById('primary-languages-data').textContent);
         const allLanguages = JSON.parse(document.getElementById('all-languages-data').textContent);
@@ -69,6 +72,16 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
 
             const noLanguage = { name: '', aliases: ['none'] };
             let selectedLanguage = '';
+
+            // A textarea turns Windows line endings into \n, so an unedited copy is
+            // sent from the original text.
+            const duplicate = document.getElementById('duplicate-data');
+            const original = duplicate ? JSON.parse(duplicate.textContent) : '';
+            if (duplicate) {
+                textarea.value = original;
+                textarea.setSelectionRange(0, 0);
+            }
+            const unedited = textarea.value;
 
             if (/Mac|iPhone|iPad/.test(navigator.platform)) {
                 document.getElementById('createHint').textContent = '⌘ S';
@@ -205,7 +218,7 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
             }
 
             async function createPaste() {
-                const content = textarea.value;
+                const content = duplicate && textarea.value === unedited ? original : textarea.value;
                 if (content.trim() === '') {
                     return;
                 }
@@ -266,15 +279,6 @@ templ index(primary []LanguageOption, all []LanguageOption, expiryOptions []Expi
             });
         })();
     	</script>
-}
-
-func editorText(from *paste.Entry) string {
-	if from == nil {
-		return ""
-	}
-
-	// Browsers drop the first line break in a textarea.
-	return "\n" + from.Content
 }
 
 func editorLanguage(from *paste.Entry) string {
