@@ -2,7 +2,6 @@ package templates
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/yaps-sh/yaps/internal/account"
 )
@@ -14,12 +13,15 @@ type SettingsData struct {
 	Sessions  []account.Session
 }
 
-func passkeyDates(p account.Passkey, now time.Time) string {
-	s := "Added " + formatDate(p.CreatedAt) + ". "
-	if p.LastUsedAt == nil {
-		return s + "Not used yet"
-	}
-	return s + "Last used " + timeAgo(*p.LastUsedAt, now)
+templ passkeyDates(p account.Passkey) {
+	<span class="small meta">
+		<span>Added @date(p.CreatedAt)</span>
+		if p.LastUsedAt == nil {
+			<span>Not used yet</span>
+		} else {
+			<span>Last used @ago(*p.LastUsedAt)</span>
+		}
+	</span>
 }
 
 templ Settings(d SettingsData) {
@@ -34,7 +36,7 @@ templ Settings(d SettingsData) {
 					<ul class="rows">
 						for _, p := range d.Passkeys {
 							<li>
-								<span>{ p.Name }<span class="small">{ passkeyDates(p, time.Now()) }</span></span>
+								<span>{ p.Name }@passkeyDates(p)</span>
 								if len(d.Passkeys) > 1 {
 									<a class="quiet underline" href={ templ.URL("/settings/passkeys/" + p.ID + "/remove") } aria-label={ "Remove " + p.Name }>Remove</a>
 								}
@@ -57,7 +59,7 @@ templ Settings(d SettingsData) {
 								if s.ID == d.Session.ID {
 									<span>{ s.Device }<span class="small">This device</span></span>
 								} else {
-									<span>{ s.Device }<span class="small">Last used { timeAgo(s.LastUsedAt, time.Now()) }</span></span>
+									<span>{ s.Device }<span class="small">Last used @ago(s.LastUsedAt)</span></span>
 									<form method="post" action={ templ.URL(fmt.Sprintf("/settings/sessions/%d/end", s.ID)) }>
 										<button class="quiet underline" aria-label={ "Sign out " + s.Device }>Sign out</button>
 									</form>
@@ -85,7 +87,7 @@ templ RemovePasskey(p account.Passkey) {
 		<main class="page">
 			<div class="prose stack">
 				<h1>Remove this passkey?</h1>
-				<p>{ p.Name }. { passkeyDates(p, time.Now()) }.</p>
+				<p>{ p.Name }@passkeyDates(p)</p>
 				<p>It can't sign you in anymore, and you're signed out everywhere else. You can also delete it from the device or password manager it's saved in.</p>
 				<div class="row">
 					<form method="post"><button class="btn danger">Remove passkey</button></form>

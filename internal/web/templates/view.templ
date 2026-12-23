@@ -1,8 +1,6 @@
 package templates
 
 import (
-	"time"
-
 	"github.com/dustin/go-humanize"
 	"github.com/yaps-sh/yaps/internal/paste"
 )
@@ -49,7 +47,7 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice, owner *Ow
 					<p>{ plural(entry.ViewCount, "view") }</p>
 				}
 				if notice != NoticeBurned {
-					<p id="expiry" data-expires-at={ entry.ExpiresAt.UTC().Format(time.RFC3339) } title={ "Expires " + entry.ExpiresAt.UTC().Format("Jan 2, 2006 15:04 MST") }>{ timeLeft(entry.ExpiresAt, time.Now()) }</p>
+					<p>@left(entry.ExpiresAt)</p>
 				}
 			</div>
 			if owner != nil {
@@ -220,14 +218,6 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice, owner *Ow
             }
             narrow.addEventListener('change', updateCodeFocus);
             updateCodeFocus();
-
-            const expiry = document.getElementById('expiry');
-            if (expiry) {
-                const at = new Date(expiry.dataset.expiresAt);
-                if (!isNaN(at)) {
-                    expiry.title = 'Expires ' + at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-                }
-            }
         })();
 	</script>
 }

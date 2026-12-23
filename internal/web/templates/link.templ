@@ -1,9 +1,6 @@
 package templates
 
-import (
-	"fmt"
-	"github.com/yaps-sh/yaps/internal/account"
-)
+import "github.com/yaps-sh/yaps/internal/account"
 
 func linkPath(token string) string {
 	return "/link/" + token
@@ -16,7 +13,7 @@ templ Link(link *account.Link, token, username, message string) {
 				switch link.Kind {
 					case account.LinkAdmin:
 						<h1>Become an admin of { siteName(ctx) }</h1>
-						<p>This link works once, until { formatDateTime(link.ExpiresAt) }.</p>
+						<p>This link works once, until @dateTime(link.ExpiresAt)</p>
 						@formError(message)
 						if signedInAs := Username(ctx); signedInAs != "" {
 							<form method="post" action={ templ.URL(linkPath(token)) } class="row">
@@ -34,14 +31,14 @@ templ Link(link *account.Link, token, username, message string) {
 							<div class="row"><a href="/" class="btn">New paste</a></div>
 						} else {
 							<h1>You've been invited to { siteName(ctx) }</h1>
-							<p>This invite works once, until { formatDateTime(link.ExpiresAt) }. You'll sign in with a passkey instead of a password.</p>
+							<p>You'll sign in with a passkey instead of a password. This invite works once, until @dateTime(link.ExpiresAt)</p>
 							@formError(message)
 							@signupByLink(token, "Create account")
 							@agreement()
 						}
 					default:
 						<h1>Get back into { username }</h1>
-						<p>Continue to add a new passkey. This link works once, until { formatDateTime(link.ExpiresAt) }.</p>
+						<p>Continue to add a new passkey. This link works once, until @dateTime(link.ExpiresAt)</p>
 						@formError(message)
 						<form method="post" action={ templ.URL(linkPath(token)) } class="row">
 							<button class="btn">Continue</button>
@@ -67,15 +64,12 @@ func linkTitle(link *account.Link) string {
 	}
 }
 
-func deletedOrBlocked(a *account.Account) string {
-	switch {
-	case a.DeletionDueAt != nil:
-		return fmt.Sprintf("Deleted, gone on %s", formatDate(*a.DeletionDueAt))
-	case a.Restriction == account.Suspended:
-		return "Suspended"
-	case a.Restriction == account.SigninBlocked:
-		return "Sign-in blocked"
-	default:
-		return "Active"
+templ accountStatus(a *account.Account) {
+	if a.DeletionDueAt != nil {
+		<span class="badge">Deleted, gone on @date(*a.DeletionDueAt)</span>
+	} else if a.Restriction == account.Suspended {
+		<span class="badge">Suspended</span>
+	} else if a.Restriction == account.SigninBlocked {
+		<span class="badge">Sign-in blocked</span>
 	}
 }

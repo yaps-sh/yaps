@@ -1276,7 +1276,8 @@ a.item-link::after {
 }
 
 .list input,
-.list form {
+.list form,
+.list time {
   position: relative;
   z-index: 1;
 }
@@ -1454,6 +1455,10 @@ a.item-link::after {
 .choice .small {
   display: block;
   color: var(--muted);
+}
+
+.rows .meta {
+  display: flex;
 }
 
 .prose .underline,

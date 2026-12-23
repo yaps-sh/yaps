@@ -1,6 +1,9 @@
 package templates
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 // passkeyForm is handled by passkey.js. kind is "create" or "get".
 templ passkeyForm(kind, action, options, label, busy string) {
@@ -214,11 +217,11 @@ templ Confirm(next, message string) {
 	}
 }
 
-templ Deleted(due string) {
+templ Deleted(due time.Time) {
 	@layout(siteName(ctx)+" - account deleted", nil) {
 		<main class="page">
 			<div class="prose stack">
-				<h1>Your account will be deleted on { due }</h1>
+				<h1>Your account will be deleted on @date(due)</h1>
 				<p>Your pastes are hidden now. To keep your account, sign in before then.</p>
 				<div class="row"><a href="/" class="btn line">New paste</a></div>
 			</div>
@@ -226,12 +229,12 @@ templ Deleted(due string) {
 	}
 }
 
-templ Restore(username, due string) {
+templ Restore(username string, due time.Time) {
 	@layout(siteName(ctx)+" - restore your account", nil) {
 		<main class="page">
 			<div class="prose stack">
 				<h1>Restore your account?</h1>
-				<p>{ username } will be deleted on { due }. Restoring it brings your pastes back.</p>
+				<p>Restoring { username } brings your pastes back. Otherwise it will be deleted on @date(due)</p>
 				<div class="row">
 					<form method="post" action="/restore"><button class="btn">Restore account</button></form>
 					<form method="post" action="/logout"><button class="quiet">Keep deleting</button></form>

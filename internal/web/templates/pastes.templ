@@ -138,8 +138,8 @@ templ OwnPastes(page *paste.Page, filter paste.Filter) {
 											</td>
 											<td>{ s.DetectedLanguage }</td>
 											<td>{ fmt.Sprint(s.ViewCount) }</td>
-											<td>{ timeLeft(s.ExpiresAt, time.Now()) }</td>
-											<td>{ timeAgo(s.CreatedAt, time.Now()) }</td>
+											<td>@left(s.ExpiresAt)</td>
+											<td>@ago(s.CreatedAt)</td>
 										</tr>
 									}
 								</tbody>
@@ -185,8 +185,8 @@ templ SharedPastes(page *paste.Page) {
 												{ s.DetectedLanguage }
 											}
 										</td>
-										<td>{ timeLeft(s.ExpiresAt, time.Now()) }</td>
-										<td>{ timeAgo(s.SharedAt, time.Now()) }</td>
+										<td>@left(s.ExpiresAt)</td>
+										<td>@ago(s.SharedAt)</td>
 										<td>
 											<form method="post" action={ templ.URL("/" + s.ID + "/leave") }>
 												<button class="quiet underline" aria-label={ "Remove " + s.ID + " from this list" }>Remove</button>
@@ -211,7 +211,7 @@ templ Profile(username string, joined time.Time, page *paste.Page) {
 			<div class="wide stack">
 				<div>
 					<h1>{ username }</h1>
-					<p class="small">Joined { formatDate(joined) }</p>
+					<p class="small">Joined @date(joined)</p>
 				</div>
 				<h2>Public pastes</h2>
 				if len(page.Pastes) == 0 {
@@ -233,7 +233,7 @@ templ Profile(username string, joined time.Time, page *paste.Page) {
 										@pasteCell(s)
 										<td>{ s.DetectedLanguage }</td>
 										<td>{ fmt.Sprint(s.ViewCount) }</td>
-										<td>{ timeAgo(s.CreatedAt, time.Now()) }</td>
+										<td>@ago(s.CreatedAt)</td>
 									</tr>
 								}
 							</tbody>

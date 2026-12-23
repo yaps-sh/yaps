@@ -254,7 +254,10 @@ templ Overview(d OverviewData) {
 				<h2>System</h2>
 				<dl>
 					@fact("Version", d.Version)
-					@fact("Running since", formatDate(d.StartedAt))
+					<div>
+						<dt>Running since</dt>
+						<dd>@date(d.StartedAt)</dd>
+					</div>
 					@fact("Sign-ups", d.Signups)
 					@fact("Create limit", d.CreateLimit)
 				</dl>
@@ -302,7 +305,7 @@ templ Reports(pastes []moderation.ReportedPaste, page int, more bool) {
 							if status := pasteStatus(p.Item); status != "Visible" {
 								<span class="badge">{ status }</span>
 							}
-							<span>{ timeAgo(p.ReportedAt, time.Now()) }</span>
+							<span>@ago(p.ReportedAt)</span>
 						</div>
 					</li>
 				}
@@ -334,7 +337,7 @@ templ CompletedReports(completed []moderation.Completed, page int, more bool) {
 						</div>
 						<div class="item-side">
 							<span class="badge">{ outcome(c.Outcome) }</span>
-							<span>{ timeAgo(c.CompletedAt, time.Now()) }</span>
+							<span>@ago(c.CompletedAt)</span>
 						</div>
 					</li>
 				}
@@ -360,14 +363,14 @@ templ pasteItem(p moderation.Item) {
 				}
 				<span>{ humanize.Bytes(uint64(p.SizeBytes)) }</span>
 				<span>{ plural(p.ViewCount, "view") }</span>
-				<span>{ timeLeft(p.ExpiresAt, time.Now()) }</span>
+				<span>@left(p.ExpiresAt)</span>
 			</p>
 		</div>
 		<div class="item-side">
 			if status := pasteStatus(p); status != "Visible" {
 				<span class="badge">{ status }</span>
 			}
-			<span>{ timeAgo(p.CreatedAt, time.Now()) }</span>
+			<span>@ago(p.CreatedAt)</span>
 		</div>
 	</li>
 }
@@ -617,9 +620,9 @@ templ AdminPaste(p *moderation.Paste, highlighted string) {
 			<span>{ lineCount(p.Entry.Content) }, { humanize.Bytes(uint64(p.Entry.SizeBytes)) }</span>
 			<span>{ plural(p.Entry.ViewCount, "view") }</span>
 			if p.Locked() {
-				<span>Kept until { formatDate(p.Evidence) }</span>
+				<span>Kept until @date(p.Evidence)</span>
 			} else {
-				<span>{ timeLeft(p.Entry.ExpiresAt, time.Now()) }</span>
+				<span>@left(p.Entry.ExpiresAt)</span>
 			}
 		</p>
 		if p.Hidden != "" {
@@ -690,7 +693,7 @@ templ pasteReports(reports []moderation.Report) {
 						if r.Outcome != "" {
 							<span class="badge">{ outcome(r.Outcome) }</span>
 						}
-						<span>{ timeAgo(r.CreatedAt, time.Now()) }</span>
+						<span>@ago(r.CreatedAt)</span>
 					</div>
 				</li>
 			}
@@ -810,17 +813,15 @@ templ Accounts(accounts []account.Listed, invites []account.Link, search string,
 								if a.Reports > 0 {
 									<span>Reported { plural(a.Reports, "time") }</span>
 								}
-								<span>Joined { formatDate(a.CreatedAt) }</span>
+								<span>Joined @date(a.CreatedAt)</span>
 							</p>
 						</div>
 						<div class="item-side">
 							if a.Admin {
 								<span class="badge">Admin</span>
 							}
-							if status := deletedOrBlocked(&a.Account); status != "Active" {
-								<span class="badge">{ status }</span>
-							}
-							<span>{ timeAgo(a.LastActive, time.Now()) }</span>
+							@accountStatus(&a.Account)
+							<span>@ago(a.LastActive)</span>
 						</div>
 					</li>
 				}
@@ -835,8 +836,8 @@ templ Accounts(accounts []account.Listed, invites []account.Link, search string,
 				for _, link := range invites {
 					<li>
 						<div class="item">
-							<p class="strong">{ inviteStatus(link) }</p>
-							<p class="meta"><span>Created { formatDate(link.CreatedAt) } by { link.CreatedBy }</span></p>
+							@inviteStatus(link)
+							<p class="meta"><span>Created @date(link.CreatedAt) by { link.CreatedBy }</span></p>
 						</div>
 						if link.UsedBy == "" && !link.Expired() {
 							<form method="post" action={ templ.URL(fmt.Sprintf("/admin/invites/%d/revoke", link.ID)) }>
@@ -850,15 +851,16 @@ templ Accounts(accounts []account.Listed, invites []account.Link, search string,
 	}
 }
 
-func inviteStatus(link account.Link) string {
-	switch {
-	case link.UsedBy != "":
-		return "Used by " + link.UsedBy
-	case link.Expired():
-		return "Expired"
-	default:
-		return "Works until " + formatDate(link.ExpiresAt)
-	}
+templ inviteStatus(link account.Link) {
+	<p class="strong">
+		if link.UsedBy != "" {
+			Used by { link.UsedBy }
+		} else if link.Expired() {
+			Expired
+		} else {
+			Works until @date(link.ExpiresAt)
+		}
+	</p>
 }
 
 templ NewLink(title, text, link, back string) {
@@ -921,12 +923,10 @@ templ AdminAccount(d AccountData) {
 			if d.Account.Admin {
 				<span class="badge">Admin</span>
 			}
-			if status := deletedOrBlocked(d.Account); status != "Active" {
-				<span class="badge">{ status }</span>
-			}
+			@accountStatus(d.Account)
 		</div>
 		<p class="meta">
-			<span>Joined { formatDate(d.Account.CreatedAt) }</span>
+			<span>Joined @date(d.Account.CreatedAt)</span>
 			<span>{ plural(int64(d.Passkeys), "passkey") }</span>
 			<span>{ plural(int64(d.Sessions), "active session") }</span>
 			<span>{ plural(d.CodesLeft, "recovery code") } left</span>
@@ -1065,7 +1065,7 @@ templ accountReports(reports []moderation.Report) {
 					</div>
 					<div class="item-side">
 						<span class="badge">{ outcome(r.Outcome) }</span>
-						<span>{ timeAgo(r.CreatedAt, time.Now()) }</span>
+						<span>@ago(r.CreatedAt)</span>
 					</div>
 				</li>
 			}
@@ -1090,7 +1090,7 @@ templ Blocks(content []moderation.BlockedContent, bans []moderation.Ban) {
 							</th>
 							<td>{ moderation.ReasonLabel(b.Reason) }</td>
 							<td>{ b.By }</td>
-							<td>{ formatDate(b.CreatedAt) }</td>
+							<td>@date(b.CreatedAt)</td>
 							<td>{ fmt.Sprint(b.Tries) }</td>
 							<td>
 								<form method="post" action="/admin/blocks/remove">
@@ -1121,8 +1121,8 @@ templ Blocks(content []moderation.BlockedContent, bans []moderation.Ban) {
 								}
 							</td>
 							<td>{ b.By }</td>
-							<td>{ formatDate(b.CreatedAt) }</td>
-							<td class="strong">{ banEnd(b, time.Now()) }</td>
+							<td>@date(b.CreatedAt)</td>
+							<td class="strong">@banEnd(b)</td>
 							<td>
 								<form method="post" action="/admin/bans/remove">
 									<input type="hidden" name="visitor" value={ b.Visitor }/>
@@ -1137,14 +1137,13 @@ templ Blocks(content []moderation.BlockedContent, bans []moderation.Ban) {
 	}
 }
 
-func banEnd(b moderation.Ban, now time.Time) string {
-	switch {
-	case b.EndsAt.IsZero():
-		return "Never"
-	case !b.EndsAt.After(now):
-		return "Ended"
-	default:
-		return timeLeft(b.EndsAt, now)
+templ banEnd(b moderation.Ban) {
+	if b.EndsAt.IsZero() {
+		Never
+	} else if !b.EndsAt.After(time.Now()) {
+		Ended
+	} else {
+		@left(b.EndsAt)
 	}
 }
 
@@ -1155,11 +1154,11 @@ templ Log(entries []moderation.LogEntry, page int, more bool) {
 			<p>Nothing here yet.</p>
 		} else {
 			@table("Admin log") {
-				@headings("When (UTC)", "Who", "Action", "Paste or account")
+				@headings("When", "Who", "Action", "Paste or account")
 				<tbody>
 					for _, e := range entries {
 						<tr>
-							<td>{ formatDateTime(e.CreatedAt) }</td>
+							<td>@dateTime(e.CreatedAt)</td>
 							<td>{ cmp.Or(e.Actor, "YAPS") }</td>
 							<td class="strong">{ e.Action }</td>
 							<td>
@@ -1195,10 +1194,10 @@ templ Requests(requests []moderation.DataRequest) {
 							</th>
 							<td>{ moderation.RequestKindLabel(r.Kind) }</td>
 							<td class="strong">{ adminRequestStatus(r) }</td>
-							<td>{ formatDate(r.CreatedAt) }</td>
+							<td>@date(r.CreatedAt)</td>
 							<td>
 								if r.Status == moderation.RequestReceived {
-									{ formatDate(r.DueAt()) }
+									@date(r.DueAt())
 								}
 							</td>
 						</tr>
@@ -1228,10 +1227,12 @@ templ Request(r *moderation.DataRequest) {
 	@adminLayout("Data request") {
 				<div>
 					<h1>{ moderation.RequestKindLabel(r.Kind) }</h1>
-					<p class="small">
-						From <a href={ templ.URL("/admin/accounts/" + r.AccountID) } class="strong">{ r.Username }</a>, sent { formatDate(r.CreatedAt) }. { adminRequestStatus(*r) }.
+					<p class="meta">
+						<span>From <a href={ templ.URL("/admin/accounts/" + r.AccountID) } class="strong">{ r.Username }</a></span>
+						<span>Sent @date(r.CreatedAt)</span>
+						<span>{ adminRequestStatus(*r) }</span>
 						if r.Status == moderation.RequestReceived {
-							Answer by { formatDate(r.DueAt()) }.
+							<span>Answer by @date(r.DueAt())</span>
 						}
 					</p>
 				</div>

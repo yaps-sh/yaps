@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/yaps-sh/yaps/internal/account"
 	"github.com/yaps-sh/yaps/internal/config"
@@ -240,7 +239,7 @@ func (h *Handler) RestorePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeTemplStatus(w, r, http.StatusOK, templates.Restore(s.Account.Username, date(*s.Account.DeletionDueAt)), "restore")
+	writeTemplStatus(w, r, http.StatusOK, templates.Restore(s.Account.Username, *s.Account.DeletionDueAt), "restore")
 }
 
 func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
@@ -256,10 +255,6 @@ func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Redirect(w, r, "/pastes", http.StatusSeeOther)
-}
-
-func date(t time.Time) string {
-	return t.UTC().Format("Jan 2, 2006")
 }
 
 func (h *Handler) NotFound(w http.ResponseWriter, r *http.Request) {

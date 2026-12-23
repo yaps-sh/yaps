@@ -20,7 +20,7 @@ templ YourData(requests []moderation.DataRequest, next time.Time, message string
 								<li>
 									<span>
 										{ moderation.RequestKindLabel(r.Kind) }
-										<span class="small">{ requestStatus(r) }</span>
+										@requestStatus(r)
 										if r.Reply != "" {
 											<span class="small">{ r.Reply }</span>
 										}
@@ -36,7 +36,7 @@ templ YourData(requests []moderation.DataRequest, next time.Time, message string
 				<section>
 					<h2>New request</h2>
 					if !next.IsZero() {
-						<p class="small">You can make one request every 30 days. The next one is possible on { formatDate(next) }.</p>
+						<p class="small">You can make one request every 30 days. The next one is possible on @date(next)</p>
 					} else {
 						@formError(message)
 						<form method="post" class="stack">
@@ -62,15 +62,19 @@ templ YourData(requests []moderation.DataRequest, next time.Time, message string
 	}
 }
 
-func requestStatus(r moderation.DataRequest) string {
-	switch {
-	case r.Status == moderation.RequestReceived:
-		return "Sent " + formatDate(r.CreatedAt) + ". An admin will answer by " + formatDate(r.DueAt())
-	case r.Status == moderation.RequestReady && r.HasFile:
-		return "Ready since " + formatDate(r.ClosedAt) + ". The file is deleted after 30 days"
-	case r.Status == moderation.RequestReady:
-		return "Answered " + formatDate(r.ClosedAt) + ". The file was deleted"
-	default:
-		return "Answered " + formatDate(r.ClosedAt)
-	}
+templ requestStatus(r moderation.DataRequest) {
+	<span class="small meta">
+		if r.Status == moderation.RequestReceived {
+			<span>Sent @date(r.CreatedAt)</span>
+			<span>An admin will answer by @date(r.DueAt())</span>
+		} else if r.Status == moderation.RequestReady && r.HasFile {
+			<span>Ready since @date(r.ClosedAt)</span>
+			<span>The file is deleted after 30 days</span>
+		} else {
+			<span>Answered @date(r.ClosedAt)</span>
+			if r.Status == moderation.RequestReady {
+				<span>The file was deleted</span>
+			}
+		}
+	</span>
 }

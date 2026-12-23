@@ -54,6 +54,15 @@ templ layout(title string, head templ.Component) {
 			}
 			{ children... }
 			<script>
+				document.querySelectorAll('time[data-show]').forEach((el) => {
+					const at = new Date(el.dateTime);
+					const full = at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+					if (el.dataset.show === 'date') el.textContent = at.toLocaleDateString(undefined, { dateStyle: 'medium' });
+					if (el.dataset.show === 'datetime') el.textContent = full;
+					// The exact time isn't on the page, so it goes with the UTC one.
+					if (el.dataset.show !== 'datetime') el.title = full + ' (' + el.title + ')';
+				});
+
 				(function () {
 					const menus = document.querySelectorAll('.menu');
 					document.addEventListener('click', (e) => {
