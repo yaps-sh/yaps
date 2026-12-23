@@ -240,6 +240,10 @@ func (p *Paste) Consume(ctx context.Context, id, viewer string) (*Entry, error) 
 	return e, nil
 }
 
+func (p *Paste) IDs(ctx context.Context) ([]string, error) {
+	return p.db.ReadQueries.ListPasteIDs(ctx)
+}
+
 func (p *Paste) StartReaper(ctx context.Context, interval time.Duration) {
 	if interval <= 0 {
 		interval = defaultReaperInterval

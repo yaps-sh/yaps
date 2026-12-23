@@ -149,6 +149,10 @@ func run() error {
 	}
 
 	pasteSvc.SetDeleteHook(deleteImages)
+	if err := removeOrphanImages(ctx, pasteSvc, ogCache); err != nil {
+		slog.Warn("failed to clean up preview images", "err", err)
+	}
+
 	go pasteSvc.StartReaper(ctx, 0)
 
 	// Buffered view counts must be flushed after the HTTP server has drained (so
@@ -266,6 +270,15 @@ func newModeration(
 	alerts := alert.New(cfg.Alerts, cfg.HTTP.BaseURL)
 	go alerts.Run(ctx)
 	return moderation.New(db, key, alerts, deleteImages), nil
+}
+
+func removeOrphanImages(ctx context.Context, pasteSvc *paste.Paste, ogCache *ogimage.Cache) error {
+	ids, err := pasteSvc.IDs(ctx)
+	if err != nil {
+		return err
+	}
+
+	return ogCache.RemoveOrphans(ids)
 }
 
 func closeWithTimeout(name string, close func(ctx context.Context) error) {

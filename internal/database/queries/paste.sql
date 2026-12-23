@@ -51,6 +51,9 @@ WHERE expires_at < @timestamp
   AND NOT EXISTS (SELECT 1 FROM report WHERE report.paste_id = paste.id AND report.closed_at IS NULL)
 RETURNING id;
 
+-- name: ListPasteIDs :many
+SELECT id FROM paste;
+
 -- name: AddViewCount :exec
 UPDATE paste
 SET view_count = view_count + @count
