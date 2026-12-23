@@ -242,6 +242,7 @@ main {
   min-width: 180px;
 }
 
+.site-nav .menu-item,
 .menu-item {
   display: flex;
   align-items: center;
