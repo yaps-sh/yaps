@@ -88,6 +88,42 @@ func removeStale(dir string) {
 	}
 }
 
+// RemoveOrphans deletes the images of pastes that aren't in ids. Only call it
+// before serving requests, or it can delete the image of a new paste.
+func (c *Cache) RemoveOrphans(ids []string) error {
+	// Also matches the temporary files a crash can leave behind.
+	files, err := filepath.Glob(filepath.Join(c.dir, "*.png*"))
+	if err != nil {
+		return fmt.Errorf("ogimage: list cache: %w", err)
+	}
+
+	keep := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		keep[id] = true
+	}
+
+	removed := 0
+	for _, f := range files {
+		id, _, _ := strings.Cut(filepath.Base(f), ".")
+		if keep[id] {
+			continue
+		}
+
+		if rerr := os.Remove(f); rerr != nil {
+			err = errors.Join(err, rerr)
+			continue
+		}
+
+		removed++
+	}
+
+	if removed > 0 {
+		slog.Info("ogimage: removed images of deleted pastes", "count", removed)
+	}
+
+	return err
+}
+
 // name depends on what the image shows, so editing a paste never serves the old one.
 func name(entry *paste.Entry) string {
 	h := sha256.New()
