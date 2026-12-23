@@ -25,6 +25,8 @@ type Report struct {
 	PasteID string
 	Reason  string
 	Hidden  bool
+	// Open counts every open report about the paste, with this one.
+	Open int64
 }
 
 type Notifier struct {
@@ -113,6 +115,7 @@ func (n *Notifier) message(r Report) any {
 			"reason":   r.Reason,
 			"paste_id": r.PasteID,
 			"hidden":   r.Hidden,
+			"open":     r.Open,
 			"url":      link,
 		}
 	}

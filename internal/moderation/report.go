@@ -50,7 +50,8 @@ func (s *Service) Report(ctx context.Context, entry *paste.Entry, r NewReport) e
 		}
 	}
 
-	var first, hidden bool
+	var open int64
+	var isNew, hidden bool
 	err := s.inTx(
 		ctx, func(q *sqlc.Queries) ([]string, error) {
 			// Someone may have burned or deleted it in the meantime.
@@ -63,12 +64,6 @@ func (s *Service) Report(ctx context.Context, entry *paste.Entry, r NewReport) e
 				return nil, sql.ErrNoRows
 			}
 
-			open, err := q.CountOpenReports(ctx, entry.ID)
-			if err != nil {
-				return nil, err
-			}
-
-			first = open == 0
 			repeated, err := q.HasReported(ctx, sqlc.HasReportedParams{
 				PasteID:    entry.ID,
 				Reason:     r.Reason,
@@ -90,6 +85,12 @@ func (s *Service) Report(ctx context.Context, entry *paste.Entry, r NewReport) e
 				Visitor:    nullable(r.Visitor),
 				Now:        formatTime(time.Now()),
 			})
+			if err != nil {
+				return nil, err
+			}
+
+			isNew = true
+			open, err = q.CountOpenReports(ctx, entry.ID)
 			if err != nil || r.Reason != ChildSafety {
 				return nil, err
 			}
@@ -111,11 +112,12 @@ func (s *Service) Report(ctx context.Context, entry *paste.Entry, r NewReport) e
 		return err
 	}
 
-	if s.alerts != nil && (first || hidden) {
+	if s.alerts != nil && isNew {
 		s.alerts.Send(alert.Report{
 			PasteID: entry.ID,
 			Reason:  ReasonLabel(r.Reason),
 			Hidden:  hidden,
+			Open:    open,
 		})
 	}
 
@@ -128,6 +130,8 @@ type ReportedPaste struct {
 	Reasons     []string
 	ChildSafety bool
 	ReportedAt  time.Time
+	// Message is the newest one that says something.
+	Message string
 }
 
 // Reported lists pastes with open reports, child safety first.
@@ -154,10 +158,8 @@ func (s *Service) Reported(ctx context.Context, page int) ([]ReportedPaste, bool
 			},
 			Reports:     row.Reports,
 			ChildSafety: row.ChildSafety != 0,
-		}
-
-		for _, reason := range strings.Split(row.Reasons, ",") {
-			p.Reasons = append(p.Reasons, ReasonLabel(reason))
+			Reasons:     reasonLabels(row.Reasons),
+			Message:     row.Message,
 		}
 
 		err := times{
@@ -172,6 +174,57 @@ func (s *Service) Reported(ctx context.Context, page int) ([]ReportedPaste, bool
 	}
 
 	return out, len(rows) > PageSize, nil
+}
+
+// Completed is what an admin decided about the reports on a paste.
+type Completed struct {
+	PasteID     string
+	PasteName   string
+	Reasons     []string
+	Reports     int64
+	Outcome     string
+	CompletedAt time.Time
+	// Stored is false once the paste is gone.
+	Stored bool
+}
+
+func (s *Service) Completed(ctx context.Context, page int) ([]Completed, bool, error) {
+	rows, err := s.db.ReadQueries.ListCompletedReports(ctx, sqlc.ListCompletedReportsParams{
+		PageSize: PageSize + 1,
+		Skip:     skip(page),
+	})
+	if err != nil {
+		return nil, false, err
+	}
+
+	out := make([]Completed, 0, len(rows))
+	for _, row := range rows[:min(len(rows), PageSize)] {
+		c := Completed{
+			PasteID:   row.PasteID,
+			PasteName: row.PasteName,
+			Reasons:   reasonLabels(row.Reasons),
+			Reports:   row.Reports,
+			Outcome:   row.Decision,
+			Stored:    row.Available != 0,
+		}
+
+		if err := (times{{&row.CompletedAt, &c.CompletedAt}}).parse(); err != nil {
+			return nil, false, err
+		}
+
+		out = append(out, c)
+	}
+
+	return out, len(rows) > PageSize, nil
+}
+
+func reasonLabels(reasons string) []string {
+	var out []string
+	for _, reason := range strings.Split(reasons, ",") {
+		out = append(out, ReasonLabel(reason))
+	}
+
+	return out
 }
 
 func (s *Service) ReportsOf(ctx context.Context, pasteID string) ([]Report, error) {

@@ -123,13 +123,35 @@ SELECT paste.id,
        CAST(max(report.reason = 'child_safety') AS integer) AS child_safety,
        CAST(max(report.created_at) AS text)                 AS reported_at,
        count(*)                                             AS reports,
-       CAST(group_concat(DISTINCT report.reason) AS text)   AS reasons
+       CAST(group_concat(DISTINCT report.reason) AS text)   AS reasons,
+       CAST(coalesce((SELECT latest.message
+                      FROM report AS latest
+                      WHERE latest.paste_id = paste.id
+                        AND latest.closed_at IS NULL
+                        AND latest.message != ''
+                      ORDER BY latest.id DESC
+                      LIMIT 1), '') AS text)                AS message
 FROM report
          JOIN paste ON paste.id = report.paste_id
          LEFT JOIN account ON account.id = paste.account_id
 WHERE report.closed_at IS NULL
 GROUP BY paste.id
 ORDER BY child_safety DESC, reported_at DESC
+LIMIT @page_size OFFSET @skip;
+
+-- name: ListCompletedReports :many
+-- One row for each time an admin decided about a paste, which may be gone since.
+SELECT report.paste_id,
+       CAST(max(report.paste_name) AS text)                                AS paste_name,
+       CAST(report.closed_at AS text)                                      AS completed_at,
+       CAST(report.outcome AS text)                                        AS decision,
+       count(*)                                                            AS reports,
+       CAST(group_concat(DISTINCT report.reason) AS text)                  AS reasons,
+       CAST(EXISTS (SELECT 1 FROM paste WHERE paste.id = report.paste_id) AS integer) AS available
+FROM report
+WHERE report.closed_at IS NOT NULL
+GROUP BY report.paste_id, report.closed_at, report.outcome
+ORDER BY report.closed_at DESC, report.paste_id
 LIMIT @page_size OFFSET @skip;
 
 -- name: ListReportsOfPaste :many
@@ -358,6 +380,9 @@ ORDER BY created_at, id;
 -- name: ListPastesOfAccount :many
 SELECT paste.id,
        paste.filename,
+       paste.detected_language,
+       paste.size_bytes,
+       paste.view_count,
        paste.visibility,
        paste.burn_after_read,
        paste.hidden_reason,

@@ -12,6 +12,7 @@ import (
 
 const (
 	outcomeDismissed = "dismissed"
+	outcomeHidden    = "hidden"
 	outcomeRemoved   = "removed"
 	outcomeEvidence  = "evidence"
 
@@ -131,7 +132,10 @@ func (s *Service) PastesOf(ctx context.Context, accountID string) ([]Item, error
 		item := Item{
 			ID:            row.ID,
 			Name:          deref(row.Filename),
+			Language:      row.DetectedLanguage,
 			Visibility:    row.Visibility,
+			SizeBytes:     row.SizeBytes,
+			ViewCount:     row.ViewCount,
 			BurnAfterRead: row.BurnAfterRead != 0,
 			Hidden:        deref(row.HiddenReason),
 			Removed:       row.RemovedAt != nil,
@@ -199,8 +203,8 @@ func (s *Service) LogOpened(ctx context.Context, actor string, p *Paste) error {
 	return addLog(ctx, s.db.WriteQueries, actor, action, p.Entry.Name(), p.Entry.ID)
 }
 
-// Hide leaves the reports open, so an admin can still decide. The author sees
-// the note, which is required for Other and ignored for every other reason.
+// Hide completes the reports. The author sees the note, which is required for
+// Other and ignored for every other reason.
 func (s *Service) Hide(ctx context.Context, actor string, ids []string, reason, note string) error {
 	if !ValidReason(reason) || (reason == Other && note == "") {
 		return ErrInvalidReason
@@ -226,6 +230,10 @@ func (s *Service) Hide(ctx context.Context, actor string, ids []string, reason, 
 			}
 		}
 
+		if _, err := closeReports(ctx, q, p.ID, outcomeHidden); err != nil {
+			return nil, err
+		}
+
 		return nil, addLog(ctx, q, actor, "Hid a paste", name(p), p.ID)
 	})
 }
@@ -244,7 +252,7 @@ func (s *Service) Show(ctx context.Context, actor string, ids []string) error {
 		}
 
 		action := "Showed a paste again"
-		if closed > 0 {
+		if closed > 0 && p.HiddenReason == nil {
 			action = "Dismissed the reports about a paste"
 		}
 

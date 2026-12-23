@@ -11,6 +11,4 @@ const (
 	NoticeBurnOwner
 	// NoticeBurned is a reader who just confirmed; the paste is already deleted.
 	NoticeBurned
-	// NoticeAdmin is an admin looking at any paste, which never counts as a view.
-	NoticeAdmin
 )

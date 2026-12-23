@@ -25,10 +25,6 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice, owner *Ow
 					<p class="notice" role="status">
 						<strong>This paste has been deleted.</strong> You're the only one who will see it. Copy anything you need before leaving this page.
 					</p>
-				case NoticeAdmin:
-					<p class="notice" role="status">
-						<strong>Admin view.</strong> Opening it here doesn't count as a view or burn it.
-					</p>
 			}
 			<div class="paste-code" role="region" aria-label="Paste content">
 				@templ.Raw(hightlighted)
@@ -56,7 +52,6 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice, owner *Ow
 					<p id="expiry" data-expires-at={ entry.ExpiresAt.UTC().Format(time.RFC3339) } title={ "Expires " + entry.ExpiresAt.UTC().Format("Jan 2, 2006 15:04 MST") }>{ timeLeft(entry.ExpiresAt, time.Now()) }</p>
 				}
 			</div>
-			{ children... }
 			if owner != nil {
 				<div class="actions owner-actions">
 					if !ReadOnly(ctx) {
@@ -105,7 +100,7 @@ templ view(entry *paste.Entry, hightlighted string, notice ViewNotice, owner *Ow
 					</a>
 				}
 			</div>
-			if notice != NoticeBurned && notice != NoticeAdmin {
+			if notice != NoticeBurned {
 				@moderationLinks(entry, owner)
 			}
 		</aside>

@@ -55,14 +55,19 @@ templ layout(title string, head templ.Component) {
 			{ children... }
 			<script>
 				(function () {
-					const menu = document.querySelector('.menu');
+					const menus = document.querySelectorAll('.menu');
 					document.addEventListener('click', (e) => {
-						if (!menu.contains(e.target)) menu.open = false;
+						menus.forEach((menu) => {
+							if (!menu.contains(e.target)) menu.open = false;
+						});
 					});
 					document.addEventListener('keydown', (e) => {
-						if (e.key !== 'Escape' || !menu.open) return;
-						menu.open = false;
-						menu.querySelector('summary').focus();
+						if (e.key !== 'Escape') return;
+						menus.forEach((menu) => {
+							if (!menu.open) return;
+							menu.open = false;
+							menu.querySelector('summary').focus();
+						});
 					});
 				})();
 			</script>

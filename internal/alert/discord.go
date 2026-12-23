@@ -47,6 +47,10 @@ func withComponents(webhook string) string {
 func discordMessage(r Report, pasteURL, reportsURL string) any {
 	color := colorOpen
 	text := fmt.Sprintf("### New report\n**Reason:** %s\n**Paste:** `%s`", r.Reason, r.PasteID)
+	if r.Open > 1 {
+		text += fmt.Sprintf("\n**Open reports:** %d", r.Open)
+	}
+
 	if r.Hidden {
 		color = colorHidden
 		text += "\n-# This paste is hidden until an admin checks it."

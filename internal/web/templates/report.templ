@@ -33,7 +33,7 @@ templ Report(entry *paste.Entry, message string) {
 					if user := Username(ctx); user != "" {
 						<p class="small">You're reporting as { user }. Admins can see that, but the author can't.</p>
 					} else {
-						<p class="small">We keep a scrambled version of your IP address for 60 days to stop abuse. The author can't see who reported it.</p>
+						<p class="small">The author can't see who reported it.</p>
 					}
 					<div class="row">
 						<button class="btn">Send report</button>

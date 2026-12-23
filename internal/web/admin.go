@@ -148,6 +148,11 @@ func (h *Handler) Overview(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Reports(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("status") == "completed" {
+		h.completedReports(w, r)
+		return
+	}
+
 	pastes, more, err := h.moderationSvc.Reported(r.Context(), pageNumber(r))
 	if err != nil {
 		h.fail(w, r, "list reports", err)
@@ -155,6 +160,16 @@ func (h *Handler) Reports(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeTempl(w, r, templates.Reports(pastes, pageNumber(r), more), "reports")
+}
+
+func (h *Handler) completedReports(w http.ResponseWriter, r *http.Request) {
+	completed, more, err := h.moderationSvc.Completed(r.Context(), pageNumber(r))
+	if err != nil {
+		h.fail(w, r, "list completed reports", err)
+		return
+	}
+
+	writeTempl(w, r, templates.CompletedReports(completed, pageNumber(r), more), "completed reports")
 }
 
 func (h *Handler) AdminPastes(w http.ResponseWriter, r *http.Request) {
