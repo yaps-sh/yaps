@@ -65,6 +65,9 @@ func (h *Handler) Router(changelog string, ping func(context.Context) error) htt
 	r.Get("/static/app.css", StaticFile("app.css", "text/css; charset=utf-8"))
 	r.Get("/static/simplewebauthn.min.js", StaticFile("simplewebauthn.min.js", "text/javascript; charset=utf-8"))
 	r.Get("/static/passkey.js", StaticFile("passkey.js", "text/javascript; charset=utf-8"))
+	r.Get("/static/favicon.png", StaticFile("favicon.png", "image/png"))
+	// Browsers ask for this one on raw text, which has no link tag.
+	r.Get("/favicon.ico", StaticFile("favicon.png", "image/png"))
 	r.Handle("/static/fonts/*", StaticFonts())
 	r.Get("/robots.txt", h.RobotsTXT)
 
