@@ -2,6 +2,7 @@
 # keeps its default.
 
 [database]
+# Preview images are stored in "ogimages" in the same folder.
 path = "data/yaps.db"
 
 [http]

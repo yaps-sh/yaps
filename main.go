@@ -136,7 +136,7 @@ func run() error {
 	}
 	defer closeWithTimeout("database", db.Close)
 
-	ogCache, err := ogimage.NewCache("data/ogimages", cfg.SiteName())
+	ogCache, err := ogimage.NewCache(filepath.Join(filepath.Dir(cfg.Database.Path), "ogimages"), cfg.SiteName())
 	if err != nil {
 		return fmt.Errorf("create og image cache: %w", err)
 	}
