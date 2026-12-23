@@ -131,22 +131,54 @@ func Generate(entry *paste.Entry, siteName string) ([]byte, error) {
 		return nil, err
 	}
 
-	img := image.NewRGBA(image.Rect(0, 0, imgWidth, imgHeight))
-	fillRect(img, img.Bounds(), colBg)
-
-	// Card with a 1px edge.
-	fillRoundedRect(img, cardRect, cardRadius, colLine)
-	fillRoundedRect(img, cardRect.Inset(1), cardRadius-1, colCard)
+	img := newCard()
 	fillRect(img, image.Rect(cardRect.Min.X+1, cardRect.Min.Y+titleBarH, cardRect.Max.X-1, cardRect.Min.Y+titleBarH+1), colLine)
 
 	drawTitleBar(img, fs, entry)
 	lines := drawCode(img, fs, entry)
 	drawFooter(img, fs, entry, siteName, lines)
 
+	return encode(img)
+}
+
+// generateMissing is the image for every paste that can't be shown, so it
+// doesn't tell a deleted one from one that never existed.
+func generateMissing(siteName string) ([]byte, error) {
+	fs, err := loadFaces()
+	if err != nil {
+		return nil, err
+	}
+
+	big, err := newFace(sansMedium, 52)
+	if err != nil {
+		return nil, fmt.Errorf("ogimage: new face: %w", err)
+	}
+
+	img := newCard()
+	middle := (cardTop + cardBottom) / 2
+	drawCentered(big, img, "Paste not found", middle, colFg)
+	drawCentered(fs.facts, img, "It may have expired, been deleted, or never existed.", middle+52, colFgMuted)
+	drawSiteName(img, fs, siteName, imgWidth-pageMarginX)
+
+	return encode(img)
+}
+
+// newCard is an empty card with a 1px edge.
+func newCard() *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, imgWidth, imgHeight))
+	fillRect(img, img.Bounds(), colBg)
+	fillRoundedRect(img, cardRect, cardRadius, colLine)
+	fillRoundedRect(img, cardRect.Inset(1), cardRadius-1, colCard)
+
+	return img
+}
+
+func encode(img *image.RGBA) ([]byte, error) {
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, img); err != nil {
 		return nil, fmt.Errorf("ogimage: encode png: %w", err)
 	}
+
 	return buf.Bytes(), nil
 }
 
@@ -303,9 +335,12 @@ func drawFooter(img *image.RGBA, fs *faces, entry *paste.Entry, siteName string,
 	statsW := measureString(fs.facts, stats)
 	statsX := imgWidth - pageMarginX - statsW
 	drawString(fs.facts, img, stats, statsX, footerBaseline, colFgMuted)
+	drawSiteName(img, fs, siteName, statsX-siteNameGap)
+}
 
-	// Two-tone wordmark: "yaps" + ".sh", "paste" + ".example.com".
-	name := truncateToWidth(fs.brand, siteName, statsX-siteNameGap-pageMarginX)
+// drawSiteName draws the two-tone wordmark: "yaps" + ".sh", "paste" + ".example.com".
+func drawSiteName(img *image.RGBA, fs *faces, siteName string, maxX int) {
+	name := truncateToWidth(fs.brand, siteName, maxX-pageMarginX)
 	head, tail := name, ""
 	if i := strings.Index(name, "."); i > 0 {
 		head, tail = name[:i], name[i:]
@@ -451,6 +486,10 @@ func drawString(face font.Face, dst *image.RGBA, s string, x, y int, col color.C
 		Dot:  fixed.P(x, y),
 	}
 	d.DrawString(s)
+}
+
+func drawCentered(face font.Face, dst *image.RGBA, s string, y int, col color.Color) {
+	drawString(face, dst, s, (imgWidth-measureString(face, s))/2, y, col)
 }
 
 func measureString(face font.Face, s string) int {

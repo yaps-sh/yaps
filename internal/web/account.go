@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/yaps-sh/yaps/internal/account"
 	"github.com/yaps-sh/yaps/internal/config"
 	"github.com/yaps-sh/yaps/internal/web/templates"
@@ -270,5 +271,10 @@ func (h *Handler) notFound(w http.ResponseWriter, r *http.Request, paste bool) {
 		return
 	}
 
-	writeTemplStatus(w, r, http.StatusNotFound, templates.NotFound(paste, url.QueryEscape(path)), "not found")
+	pasteURL := ""
+	if paste {
+		pasteURL = h.cfg.HTTP.BaseURL + "/" + chi.URLParam(r, "id")
+	}
+
+	writeTemplStatus(w, r, http.StatusNotFound, templates.NotFound(pasteURL, url.QueryEscape(path)), "not found")
 }

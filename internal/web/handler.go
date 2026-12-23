@@ -473,6 +473,11 @@ func (h *Handler) OGImage(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 
 	entry, err := h.pasteSvc.Get(r.Context(), id, viewerID(r))
+	if errors.Is(err, sql.ErrNoRows) {
+		h.ogCache.ServeMissing(w)
+		return
+	}
+
 	if err != nil {
 		h.writeFetchError(w, r, id, err)
 		return

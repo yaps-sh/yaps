@@ -115,12 +115,14 @@ func TestReportsHideAndRestore(t *testing.T) {
 
 	wantStatus(t, "report child safety", visitor.post(path+"/report", url.Values{"reason": {moderation.ChildSafety}}), http.StatusOK)
 	for name, b := range map[string]*browser{"visitor": visitor, "author": author} {
-		for _, view := range []string{path, path + "?view=raw", path + "/og.png"} {
+		for _, view := range []string{path, path + "?view=raw"} {
 			w := b.get(view)
 			if w.Code != http.StatusNotFound || contains(w, secret) {
 				t.Errorf("%s got %s: status %d", name, view, w.Code)
 			}
 		}
+
+		wantMissingImage(t, b, p.ID)
 	}
 
 	change(url.Values{"action": {"show"}})

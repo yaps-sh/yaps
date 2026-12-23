@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"html"
@@ -180,6 +181,16 @@ func wantRedirect(t *testing.T, what string, w *httptest.ResponseRecorder, to st
 	}
 }
 
+// wantMissingImage checks that a paste's image is the one for a paste that never existed.
+func wantMissingImage(t *testing.T, b *browser, id string) {
+	t.Helper()
+	missing := b.get("/neverexisted/og.png")
+	wantStatus(t, "image of a missing paste", missing, http.StatusOK)
+	if w := b.get("/" + id + "/og.png"); w.Code != missing.Code || !bytes.Equal(w.Body.Bytes(), missing.Body.Bytes()) {
+		t.Errorf("the image of %s doesn't look like a missing paste's: status %d", id, w.Code)
+	}
+}
+
 func contains(w *httptest.ResponseRecorder, text string) bool {
 	return strings.Contains(html.UnescapeString(w.Body.String()), text)
 }
@@ -234,7 +245,7 @@ func TestWhoCanOpenAPaste(t *testing.T) {
 	}
 
 	for _, id := range []string{private.ID, burn.ID} {
-		for _, path := range []string{"/" + id, "/" + id + ".go", "/" + id + "?view=raw", "/" + id + "/og.png"} {
+		for _, path := range []string{"/" + id, "/" + id + ".go", "/" + id + "?view=raw"} {
 			for name, b := range map[string]*browser{"stranger": stranger, "visitor": visitor} {
 				w := b.get(path)
 				if w.Code != http.StatusNotFound || contains(w, secret) || w.Header().Get("Cache-Control") != "no-store" {
@@ -243,6 +254,8 @@ func TestWhoCanOpenAPaste(t *testing.T) {
 			}
 		}
 
+		wantMissingImage(t, stranger, id)
+		wantMissingImage(t, visitor, id)
 		wantStatus(t, "burn as a stranger", stranger.post("/"+id, nil), http.StatusNotFound)
 	}
 
